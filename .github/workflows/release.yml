@@ -140,12 +140,11 @@ jobs:
       - run: |
           awk -v head="## $GITHUB_REF_NAME" '$0 == head { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
           if ! grep -q '[^[:space:]]' notes.md; then echo "CHANGELOG.md has no ## $GITHUB_REF_NAME section"; exit 1; fi
-      # A pre-release on either track while the game is unfinished; a tag with
-      # -exp (v0.6-exp.1) is the experimental track's.
+      # A tag with -exp (v0.6-exp.1) is the experimental track's, a pre-release.
       - run: |
-          title="GH Classic"
-          case "$GITHUB_REF_NAME" in *-exp*) title="GH Classic Experimental" ;; esac
-          gh release create "$GITHUB_REF_NAME" packages/* --repo "$GITHUB_REPOSITORY" --draft --prerelease \
-            --title "$title ${GITHUB_REF_NAME#v} (work in progress)" --notes-file notes.md
+          title="GH Classic" pre=""
+          case "$GITHUB_REF_NAME" in *-exp*) title="GH Classic Experimental" pre="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" packages/* --repo "$GITHUB_REPOSITORY" --draft $pre \
+            --title "$title ${GITHUB_REF_NAME#v}" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}

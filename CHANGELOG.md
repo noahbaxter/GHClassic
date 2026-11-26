@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.3
+
+### Changes
+- The update prompt can now download the new version directly, open its GitHub page, or be ignored
+
 ## v0.9.2
 
 ### New
