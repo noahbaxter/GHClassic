@@ -912,13 +912,15 @@ def write_licenses(dest, version):
 
 def release_portable(out, version):
     """A folder to unzip anywhere: the game, its icon and PUT_DISC_HERE, whose
-    presence makes the game keep its settings and saves beside it too."""
+    presence makes the game keep its settings and saves beside it too, and
+    recomplauncher.json, which RecompLauncher installs it by."""
     name = "GHClassic-experimental" if experimental(version) else "GHClassic"
     stage = out / name
     (stage / "PUT_DISC_HERE").mkdir(parents=True)
     (stage / "PUT_DISC_HERE" / PLACEHOLDER).write_text("")
     shutil.copy2(game_binary(), stage)
     shutil.copy2(GAME / "icon.png", stage)
+    shutil.copy2(ROOT / "config" / "recomplauncher.json", stage)
     write_licenses(stage, version)
     archive = out / f"{name}-{'windows' if WINDOWS else 'linux'}-x64-{version}.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
