@@ -50,6 +50,9 @@ namespace gh2::save
     // set none, so it plays with the game's settings.
     std::optional<int> profilePref(int profile, const std::string &key);
     void keepProfilePref(int profile, const std::string &key, int value);
+    // One kept as words (highway/fret_colors.h).
+    std::optional<std::string> profilePrefText(int profile, const std::string &key);
+    void keepProfilePrefText(int profile, const std::string &key, const std::string &value);
 
     // The profile seat `seat` plays as, none for a guest; and the one its
     // controller is to play as from now (a profile plays on one controller,
