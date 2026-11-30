@@ -239,13 +239,14 @@ namespace gh2::guitar
                 return true;
             const guest::GameGem gem(rdram, game);
             const uint8_t slots = gem.slots() & 0x1fu;
-            if (gem.tick() <= after || !isTap(track, static_cast<uint32_t>(gem.tick()), gem.slots()) ||
+            // An open tap off the rope: it runs between frets.
+            if (slots == 0u || gem.tick() <= after || !isTap(track, static_cast<uint32_t>(gem.tick()), gem.slots()) ||
                 (!kRopeChords && (slots & (slots - 1u)) != 0u) ||
                 (!kRopeSustains && !gem.noSustain() && gem.lengthMs() > 0u))
                 return false;
             const float held = !gem.noSustain() ? float(gem.lengthMs()) : 0.0f;
-            // Each fret's place across, an open's the middle lane's, and its
-            // tail's end: a chord whose frets end apart keeps each one's.
+            // Each fret's place across, and its tail's end: a chord whose
+            // frets end apart keeps each one's.
             const Gh2Gem *chart = chartGem(track, static_cast<uint32_t>(gem.tick()), gem.slots());
             const bool split = held > 0.0f && chart && chart->split();
             std::vector<float> lanes, tails;
@@ -255,11 +256,6 @@ namespace gh2::guitar
                     lanes.push_back(float(fret - 2) * kLaneWidth);
                     tails.push_back((gem.ms() + (split ? chart->laneMs[size_t(fret)] : held)) * unitsPerMs);
                 }
-            if (lanes.empty())
-            {
-                lanes.push_back(0.0f);
-                tails.push_back((gem.ms() + held) * unitsPerMs);
-            }
             Tap &tap = s_taps[game] = {track, gem.ms() * unitsPerMs, lanes, tails, unitsPerMs};
             join(game, tap);
             return true;
