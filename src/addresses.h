@@ -190,6 +190,8 @@ namespace gh2
         uint32_t performerGetMultiplier; // Performer::GetMultiplier
         uint32_t starPowerHit;           // StarPower::Hit
         uint32_t starPowerMissOrPass;    // StarPower::MissOrPass
+        uint32_t starPowerPoll;          // StarPower::Poll(const SongPos &)
+        uint32_t starPowerAddValue;      // StarPower::AddValue(float)
         uint32_t crowdRatingConfigure; // CrowdRating::Configure(Difficulty), as each song's players are made
         uint32_t trackCtor;          // Track::Track
         uint32_t trackSetupFade;     // Track::SetupFade
@@ -617,6 +619,8 @@ namespace gh2
         .performerGetMultiplier = 0x10f1a0u,
         .starPowerHit = 0x11e2b8u,
         .starPowerMissOrPass = 0x11e6a8u,
+        .starPowerPoll = 0x11dd30u,
+        .starPowerAddValue = 0x11eee8u,
         .crowdRatingConfigure = 0x124988u,
         .trackCtor = 0x14fa70u,
         .trackSetupFade = 0x150908u,
