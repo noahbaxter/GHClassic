@@ -68,6 +68,6 @@ namespace gh2
             projection[3 * 4 + 2] = cz + k * (f + n) / (f - n);
             projection[3 * 4 + 3] = 1.0f;
         }
-        return multiply(camera.view, projection);
+        return multiply(multiply(camera.view, projection), camera.warp);
     }
 }

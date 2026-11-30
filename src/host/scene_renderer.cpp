@@ -3615,12 +3615,13 @@ namespace gh2
                 // The camera's rect, as PsCam::Select sets its viewport and
                 // scissor (0x19c504).
                 const float *rect = frame.cameras[draw.camera].rect;
+                const float *clip = frame.cameras[draw.camera].clip;
                 VkViewport viewport{rect[0] * w + (shifted ? jitter[0] : 0.0f),
                                     rect[1] * h + (shifted ? jitter[1] : 0.0f), rect[2] * w, rect[3] * h, 0.0f, 1.0f};
-                const int32_t x0 = static_cast<int32_t>(std::clamp(rect[0], 0.0f, 1.0f) * w);
-                const int32_t y0 = static_cast<int32_t>(std::clamp(rect[1], 0.0f, 1.0f) * h);
-                const int32_t x1 = static_cast<int32_t>(std::clamp(rect[0] + rect[2], 0.0f, 1.0f) * w);
-                const int32_t y1 = static_cast<int32_t>(std::clamp(rect[1] + rect[3], 0.0f, 1.0f) * h);
+                const int32_t x0 = static_cast<int32_t>(std::clamp(std::max(rect[0], clip[0]), 0.0f, 1.0f) * w);
+                const int32_t y0 = static_cast<int32_t>(std::clamp(std::max(rect[1], clip[1]), 0.0f, 1.0f) * h);
+                const int32_t x1 = static_cast<int32_t>(std::clamp(std::min(rect[0] + rect[2], clip[2]), 0.0f, 1.0f) * w);
+                const int32_t y1 = static_cast<int32_t>(std::clamp(std::min(rect[1] + rect[3], clip[3]), 0.0f, 1.0f) * h);
                 VkRect2D scissor{{x0, y0}, {static_cast<uint32_t>(x1 > x0 ? x1 - x0 : 0),
                                             static_cast<uint32_t>(y1 > y0 ? y1 - y0 : 0)}};
                 vkCmdSetViewport(cmd, 0, 1, &viewport);
