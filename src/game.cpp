@@ -22,6 +22,7 @@
 #include "content/setlists.h"
 #include "content/songs.h"
 #include "content/practice_sounds.h"
+#include "content/preview_song.h"
 #include "content/song_speed.h"
 #include "content/status_line.h"
 #include "ui/background_save.h"
@@ -45,6 +46,7 @@
 #include "highway/extended/guitar/tap_gems.h"
 #include "highway/extended/guitar/tap_line.h"
 #include "highway/fret_colors.h"
+#include "highway/preview_frame.h"
 #include "highway/gem_looks.h"
 #include "gh1/install.h"
 #include "gh80s/install.h"
@@ -129,6 +131,7 @@ namespace
         gh2::installClassicLogo();
         gh2::installGh2x();
         gh2::installCustomSongs();
+        gh2::preview_song::install();
         gh2::song_speed::install(runtime, gh2::kSlus21447);
         gh2::practice_sounds::install(runtime, gh2::kSlus21447);
         gh2::installHiddenGuitars();
@@ -201,10 +204,12 @@ namespace
         // After the note engine, whose hook on BeatMatcher::Swing it wraps:
         // a strum it drops never reaches the engine.
         gh2::installStrumLimit(runtime, gh2::kSlus21447);
+        gh2::preview_song::installInput(runtime, gh2::kSlus21447);
         gh2::installNoFail(runtime, gh2::kSlus21447);
         gh2::installTourOrHigher(runtime, gh2::kSlus21447);
         gh2::installNoteSpeed(runtime, gh2::kSlus21447);
         gh2::installFretColors(runtime, gh2::kSlus21447);
+        gh2::installPreviewFrame(runtime, gh2::kSlus21447);
         gh2::installRetrack(runtime, gh2::kSlus21447);
         gh2::slider_scale::install(runtime, gh2::kSlus21447);
         gh2::installMovies(runtime, gh2::kSlus21447);

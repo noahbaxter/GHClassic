@@ -312,6 +312,7 @@ set(GHC_GAME_SOURCES
     src/content/songs.cpp
     src/content/song_speed.cpp
     src/content/practice_sounds.cpp
+    src/content/preview_song.cpp
     src/content/status_line.cpp
     src/content/tour_or_higher.cpp
     src/content/vgs.cpp
@@ -393,6 +394,7 @@ set(GHC_GAME_SOURCES
     src/highway/gem_looks.cpp
     src/highway/note_speed.cpp
     src/highway/note_styles.cpp
+    src/highway/preview_frame.cpp
     src/highway/retrack.cpp
     src/gh1/band.cpp
     src/gh1/cameras.cpp

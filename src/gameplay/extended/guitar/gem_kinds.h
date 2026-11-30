@@ -16,6 +16,8 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 class PS2Runtime;
 struct R5900Context;
@@ -42,6 +44,10 @@ namespace gh2::guitar
     // difficulty with such a gem's. And whether it is a tap.
     const Gh2Gem *chartGem(uint32_t track, uint32_t tick, uint8_t frets);
     bool isTap(uint32_t track, uint32_t tick, uint8_t frets);
+    // The HIGHWAY menu's preview (content/preview_song.h): its gems from each
+    // range's first tick to before its second read as taps on whatever
+    // frets they are asked after with (its tap run's, opens' too).
+    void previewTaps(std::vector<std::pair<uint32_t, uint32_t>> ranges);
 
     // GuitarTrackWatcherImpl's gem i (its GameGem), that gem as its chart has
     // it (chartGem), the watcher's now in ms, by its clock, and its gem

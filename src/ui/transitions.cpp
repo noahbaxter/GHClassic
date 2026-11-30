@@ -5,6 +5,7 @@
 #include "milo/layout.h"
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
+#include "script.h"
 
 #include <algorithm>
 #include <string>
@@ -89,6 +90,18 @@ namespace gh2::transitions
             return true;
         }
 
+        // {ghc_turn_out <screen>}: a screen turned out again, from where its
+        // Exit began. GamePanel::Exit (0x106d50) clears every task
+        // (TaskMgr::ClearTasks), the turn among them, which GHScreen's Exit
+        // had begun before its panels': its fade alone was left.
+        script::Node turnOut(const script::Call &call)
+        {
+            const uint32_t screen = call.object(1);
+            if (screen != 0u && load<uint32_t>(call.rdram, screen + kAnimate) != 0u)
+                call.runtime->callGuestFunction(call.rdram, call.ctx, s_addresses->ghScreenAnimateTransition, {screen, 0u});
+            return {};
+        }
+
         // UITrigger::IsBlocking: what PanelDir::Entering and Exiting
         // (0x210720, 0x2107a0) ask of each component, holding a screen and
         // its input while one's animation plays, the store's grate 1.2 s.
@@ -123,5 +136,6 @@ namespace gh2::transitions
         Override<CheckTag>::install(runtime, addresses.ghScreenCheckAnimateTransition, check);
         EntryHook<BlockingTag>::install(runtime, addresses.uiTriggerIsBlocking, onIsBlocking);
         EntryHook<SelectTag>::install(runtime, addresses.uiComponentSendSelect, onSendSelect);
+        script::addCommand("ghc_turn_out", turnOut);
     }
 }

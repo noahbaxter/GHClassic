@@ -11,6 +11,7 @@
 #include "dev/draw_dump.h"
 #include "guest.h"
 #include "highway/fret_colors.h"
+#include "highway/preview_frame.h"
 #include "milo/layout.h"
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
@@ -69,6 +70,7 @@ namespace gh2
                 camera.zRange[i] = load<float>(rdram, cam + milo::camera::kZRange + i * 4u);
             for (uint32_t i = 0; i < 4; ++i)
                 camera.rect[i] = load<float>(rdram, cam + milo::camera::kRect + i * 4u);
+            framePreviewCamera(rdram, camera);
             camera.target = load<uint32_t>(rdram, cam + milo::camera::kTargetTex);
             if (camera.target != 0u)
             {

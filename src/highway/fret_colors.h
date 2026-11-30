@@ -100,8 +100,14 @@ namespace gh2
     };
     Tint tintOf(const float *rgb);
 
+    // The menu's preview (content/preview_song.h), its track drawn in this
+    // seat's colors; -1 once it goes.
+    void previewFretColors(uint8_t *rdram, int seat);
     // The seat whose track is being drawn, -1 outside one.
     int drawingTrackSeat();
+    // The seat whose profile a player's track goes by: under the menu's
+    // preview, its one track is the previewing seat's.
+    int trackSeat(int player);
 
     // A pass of `mesh` on `mat` in the color its fret has on the track being
     // drawn, or its star meter's. Its geometry is replaced only where its

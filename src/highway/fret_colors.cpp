@@ -17,6 +17,7 @@
 #include "guest.h"
 #include "highway/gem_looks.h"
 #include "highway/note_styles.h"
+#include "highway/preview_frame.h"
 #include "hook.h"
 #include "milo/layout.h"
 #include "render/frame.h"
@@ -100,6 +101,7 @@ namespace gh2
         bool s_tinting = false, s_drawingBonus = false;
         int s_drawingSeat = -1;
         uint32_t s_drawingRails = 0u;
+        int s_previewSeat = -1;
         std::array<bool, kPlayers> s_bonus{};
         std::array<int, kPlayers> s_meters{kStock, kStock};
         // What each mesh or material is a piece of, till the track goes; each
@@ -298,10 +300,13 @@ namespace gh2
         // own; the band's, P1's.
         int meterColor(uint8_t *rdram, uint32_t mat)
         {
-            if (s_meters[0] == kStock && s_meters[1] == kStock)
+            if (s_previewSeat < 0 && s_meters[0] == kStock && s_meters[1] == kStock)
                 return kStock;
             const int seat = meterSeat(rdram, mat);
-            return seat < 0 ? kStock : s_meters[static_cast<size_t>(seat == kBandMeter ? 0 : seat)];
+            if (seat < 0)
+                return kStock;
+            return s_previewSeat >= 0 ? seatColors(s_previewSeat).starPower
+                                      : s_meters[static_cast<size_t>(seat == kBandMeter ? 0 : seat)];
         }
 
         // A piece of co-op's one meter, which stands in the middle of the
@@ -396,7 +401,12 @@ namespace gh2
             const int player = static_cast<int>(runtime->callGuestFunction(
                 rdram, ctx, s_addresses->trackConfigPlayer, {args.a[0] + kTrackConfig}));
             args.restore(ctx);
-            const int seat = player;
+            const int seat = trackSeat(player);
+            if (s_previewSeat >= 0 && player == 0)
+            {
+                previewTrackDrawn(rdram, ctx, runtime, args.a[0]);
+                args.restore(ctx);
+            }
             s_look = {drawnNoteStyle(seat), seatColors(seat)};
             s_tinting = s_look.colors != kStockColors || restyles(s_look.style);
             const bool seated = player >= 0 && player < kPlayers;
@@ -548,16 +558,32 @@ namespace gh2
         return Tint::kLane;
     }
 
+    void previewFretColors(uint8_t *rdram, int seat)
+    {
+        s_previewSeat = seat;
+        startPreviewFrame(rdram, seat >= 0);
+        s_pieces.clear();
+        s_meterSeats.clear();
+        s_ringArt.fill(nullptr);
+    }
+
     int drawingTrackSeat()
     {
         return s_drawingSeat;
+    }
+
+    int trackSeat(int player)
+    {
+        return s_previewSeat >= 0 && player == 0 ? s_previewSeat : player;
     }
 
     void tintFretDraw(uint8_t *rdram, uint32_t mesh, uint32_t mat, DrawCall &draw)
     {
         const uint32_t meshObject = mesh + ::milo::mesh::kObjectBase;
         const std::string_view meshName = objectName(rdram, meshObject), matName = objectName(rdram, mat);
-        if ((s_meters[0] != kStock || s_meters[1] != kStock) && meterSeat(rdram, mat) == kBandMeter)
+        framePreviewMeterDraw(meshName, rdram, draw);
+        if (s_previewSeat < 0 && (s_meters[0] != kStock || s_meters[1] != kStock) &&
+            meterSeat(rdram, mat) == kBandMeter)
             return splitBandMeter(draw);
         if (const int meter = meterColor(rdram, mat); meter != kStock)
             return turnPass(draw, meter, false, false);
