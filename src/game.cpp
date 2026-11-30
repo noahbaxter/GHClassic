@@ -44,6 +44,7 @@
 #include "gameplay/extended/guitar/sustain_hold.h"
 #include "highway/extended/guitar/tap_gems.h"
 #include "highway/extended/guitar/tap_line.h"
+#include "highway/fret_colors.h"
 #include "highway/gem_looks.h"
 #include "gh1/install.h"
 #include "gh80s/install.h"
@@ -203,6 +204,7 @@ namespace
         gh2::installNoFail(runtime, gh2::kSlus21447);
         gh2::installTourOrHigher(runtime, gh2::kSlus21447);
         gh2::installNoteSpeed(runtime, gh2::kSlus21447);
+        gh2::installFretColors(runtime, gh2::kSlus21447);
         gh2::installRetrack(runtime, gh2::kSlus21447);
         gh2::slider_scale::install(runtime, gh2::kSlus21447);
         gh2::installMovies(runtime, gh2::kSlus21447);

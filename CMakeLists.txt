@@ -389,8 +389,10 @@ set(GHC_GAME_SOURCES
     src/highway/extended/guitar/tap_gems.cpp
     src/highway/extended/guitar/tap_line.cpp
     src/highway/extended/guitar/tap_pieces.cpp
+    src/highway/fret_colors.cpp
     src/highway/gem_looks.cpp
     src/highway/note_speed.cpp
+    src/highway/note_styles.cpp
     src/highway/retrack.cpp
     src/gh1/band.cpp
     src/gh1/cameras.cpp

@@ -119,6 +119,8 @@ namespace gh2
         uint32_t songDbGetBaseMaxPoints;      // SongDB::GetBaseMaxPoints(int player) const: its stars' measure
         uint32_t gemManagerAdvanceEnd;        // GemManager::AdvanceEnd, which adds the next gem to the track
         uint32_t gemManagerOnMissPhrase;      // GemManager::OnMissPhrase(int gem)
+        uint32_t gemManagerSetBonusGems;      // GemManager::SetBonusGems(bool, const PlayerState &)
+        uint32_t gemManagerStartBonusSparkle; // GemManager::StartBonusSparkle, as star power goes on
         uint32_t gemSetType;                  // Gem::SetType(GemRep::Type), each of its reps'
         uint32_t rndLineSetMat;               // RndLine::SetMat(RndMat *)
         uint32_t checkForPitchBend; // TrackWatcherImpl::CheckForPitchBend
@@ -559,6 +561,8 @@ namespace gh2
         .songDbGetBaseMaxPoints = 0x11cee8u,
         .gemManagerAdvanceEnd = 0x156868u,
         .gemManagerOnMissPhrase = 0x1570b0u,
+        .gemManagerSetBonusGems = 0x156f10u,
+        .gemManagerStartBonusSparkle = 0x157560u,
         .gemSetType = 0x157b60u,
         .rndLineSetMat = 0x1bc980u,
         .checkForPitchBend = 0x248e38u,
