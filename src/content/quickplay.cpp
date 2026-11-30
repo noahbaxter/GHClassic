@@ -483,13 +483,13 @@ namespace gh2::quickplay
             if (op == "boot_outfit")
                 return {script::symbol(call.rdram, call.ctx, call.runtime, bootOutfit(campaigns::active())),
                         script::kSymbol};
-            // The outfit picked is kept from run to run (the rest this run's
-            // alone): the guitarist the hub stands and the main menu loads
-            // ahead (preshow_guitarist.dta).
+            // The picks are kept from run to run: the outfit is the guitarist
+            // the hub stands and the main menu loads ahead
+            // (preshow_guitarist.dta); one from a disc gone since is dropped
+            // where it is used (quickplay_setup.dta ghc_qp_recall).
             static const bool s_seeded = []
             {
-                if (const std::string outfit = save::state("quickplay", "outfit"); !outfit.empty())
-                    s_picked["outfit"] = outfit;
+                s_picked = save::stateSection("quickplay");
                 return true;
             }();
             (void)s_seeded;
@@ -498,8 +498,7 @@ namespace gh2::quickplay
                 if (call.size() > 3)
                 {
                     s_picked[call.symbol(2)] = call.symbol(3);
-                    if (call.symbol(2) == "outfit")
-                        save::keepState("quickplay", "outfit", call.symbol(3));
+                    save::keepState("quickplay", call.symbol(2), call.symbol(3));
                 }
                 const auto it = s_picked.find(call.symbol(2));
                 return {script::symbol(call.rdram, call.ctx, call.runtime, it != s_picked.end() ? it->second : ""),

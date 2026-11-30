@@ -37,23 +37,30 @@
 ; guitarist is always {ghc_qp_outfit}; the rest not yet picked is the first
 ; recall's, the hub's song's casting (GameConfig::SetQuickplay, 0x126828),
 ; kept as picked: else each song would play its own, a custom song's own
-; cast (custom/cast.h).
+; cast (custom/cast.h). Picks are kept from run to run, so one from a disc
+; gone since is taken as none: a guitar the config lacks, a venue game not
+; mounted, and that game's venue with it.
 {func ghc_qp_recall
    {game set_quickplay}
    {game set_character {ghc_qp_outfit} TRUE}
-   {if_else {quickplay picked guitar}
+   {if_else {&& {quickplay picked guitar}
+                {find_exists $syscfg guitars {quickplay pick guitar} skins {quickplay pick skin}}}
       {game set_guitar {quickplay pick guitar} {quickplay pick skin}}
       {do
          {quickplay pick guitar {game get_guitar}}
          {quickplay pick skin {game get_guitar_skin}}
       }
    }
-   {if_else {quickplay picked venue}
-      {game set_venue {quickplay pick venue}}
-      {quickplay pick venue {game get_venue}}
-   }
-   {if {! {quickplay picked venue_game}}
-      {quickplay pick venue_game {ghc_venue_game {campaigns active}}}
+   {if_else {&& {quickplay picked venue_game}
+                {== {ghc_venue_game {quickplay pick venue_game}} {quickplay pick venue_game}}}
+      {if_else {quickplay picked venue}
+         {game set_venue {quickplay pick venue}}
+         {quickplay pick venue {game get_venue}}
+      }
+      {do
+         {quickplay pick venue {game get_venue}}
+         {quickplay pick venue_game {ghc_venue_game {campaigns active}}}
+      }
    }
 }
 ; The song started: with song defaults, cast as its own game casts it, in
