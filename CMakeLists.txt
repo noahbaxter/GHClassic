@@ -620,7 +620,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     src/ui/dta/quickplay_setup.dta src/ui/dta/multiplayer.dta src/ui/dta/preshow_guitarist.dta src/ui/dta/in_song.dta
     src/content/guitar_copy.dta src/hub/preshow_picks.dta src/ui/dta/game_settings.dta src/ui/dta/photo_mode.dta
     src/ui/dta/note_streak.dta src/ui/dta/streak_counter.dta src/ui/dta/song_progress.dta src/ui/dta/faceoff_hud.dta src/ui/dta/no_fail.dta src/ui/dta/crowd_presence.dta src/ui/dta/players.dta
-    src/ui/dta/controllers.dta src/ui/dta/profiles.dta)
+    src/ui/dta/controllers.dta src/ui/dta/profiles.dta src/ui/dta/fret_colors.dta)
 file(READ src/ui/dta/shared/box.dta GHC_BOX_DTA)
 file(READ src/ui/dta/note_streak.dta GHC_NOTE_STREAK_DTA)
 file(READ src/ui/dta/streak_counter.dta GHC_STREAK_COUNTER_DTA)
@@ -632,6 +632,7 @@ file(READ src/ui/dta/game_settings.dta GHC_GAME_SETTINGS_DTA)
 file(READ src/ui/dta/photo_mode.dta GHC_PHOTO_MODE_DTA)
 file(READ src/ui/dta/players.dta GHC_PLAYERS_DTA)
 file(READ src/ui/dta/profiles.dta GHC_PROFILES_DTA)
+file(READ src/ui/dta/fret_colors.dta GHC_FRET_COLORS_DTA)
 file(READ src/ui/dta/controllers.dta GHC_CONTROLLERS_DTA)
 configure_file(src/ui/dta/dta.h.in "${GHC_DTA_DIR}/dta.h" @ONLY)
 file(READ config/settings.template.ini GHC_SETTINGS_TEMPLATE)

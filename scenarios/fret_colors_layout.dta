@@ -1,0 +1,107 @@
+; The HIGHWAY menu's layout: resting on a color, picking one, then each row of
+; its list, stepping the note style.
+#include common/first_boot.dta
+(device guitar)
+(press down guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{ui goto_screen main_screen}
+(wait_screen main_screen 10)
+(wait 1.5)
+(press start guitar)
+(wait 0.8)
+(press down guitar)
+(wait 0.3)
+(press down guitar)
+(wait 0.4)
+(expect {ghc_profile_panel get pick} 2)
+(press green guitar)
+(wait_screen ghc_fret_colors_screen 15)
+(wait 1.5)
+(press down guitar)
+(wait 0.4)
+(shot on_color)
+(press green guitar)
+(wait 0.4)
+(shot picking_color)
+(press red guitar)
+(wait 0.3)
+{ghc_fret_colors_screen set row 7}
+{ghc_fret_colors_panel paint}
+(wait 0.3)
+(shot on_list)
+(press down guitar)
+(wait 0.3)
+(expect {ghc_fret_colors_screen get row} 8)
+(press green guitar)
+(wait 0.3)
+(press up guitar)
+(wait 0.4)
+(expect {ghc_profile note_style 0} 1)
+(shot picking_style)
+(press green guitar)
+(wait 0.3)
+(press down guitar)
+(wait 0.3)
+(expect {ghc_fret_colors_screen get row} 9)
+(expect {ghc_profile pref 0 rope} 2)
+; The tap rope, rails and then one line, paused once its taps are on.
+(wait 2.5)
+(press yellow guitar)
+(wait 0.3)
+(shot rope_rails)
+(press green guitar)
+(wait 0.3)
+(press up guitar)
+(wait 0.4)
+(expect {ghc_profile pref 0 rope} 1)
+(shot rope_line)
+(press yellow guitar)
+(press green guitar)
+(wait 0.3)
+(press down guitar)
+(wait 0.3)
+(expect {ghc_fret_colors_screen get row} 10)
+(press green guitar)
+(wait 0.3)
+(press up guitar)
+(wait 0.4)
+(expect {ghc_profile pref 0 speed} 65)
+(expect {ghc_fret_colors_screen get paused} 0)
+(shot tuning_speed)
+(record on speed_loop)
+(wait 7)
+(record off)
+(press green guitar)
+(wait 0.3)
+(press down guitar)
+(wait 0.3)
+(expect {ghc_fret_colors_screen get row} 11)
+(shot on_length)
+; The shortest and longest highway the row steps to.
+{ghc_profile set_pref 0 length 50}
+{ghc_fret_colors_panel paint}
+(wait 0.5)
+(shot length_5)
+{ghc_profile set_pref 0 length 200}
+{ghc_fret_colors_panel paint}
+(wait 0.5)
+(shot length_20)
+{ghc_profile set_pref 0 length 110}
+{ghc_fret_colors_panel paint}
+; The loop in the stock style, then paused by yellow, and on the star power
+; row.
+{ghc_profile set_note_style 0 0}
+{ghc_fret_colors_panel paint}
+(record on loop)
+(wait 7)
+(record off)
+(press yellow guitar)
+(wait 0.3)
+(expect {ghc_fret_colors_screen get paused} 1)
+(shot paused)
+{ghc_fret_colors_screen set row 6}
+{ghc_fret_colors_panel paint}
+(wait 0.3)
+(shot star_power_row)
+(quit)

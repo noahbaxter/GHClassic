@@ -33,10 +33,12 @@
 #include "gameplay/extended/guitar/gem_kinds.h"
 #include "guest.h"
 #include "guest/beatmatch.h"
+#include "highway/fret_colors.h"
 #include "highway/gem_looks.h"
 #include "hook.h"
 #include "milo/layout.h"
 #include "render/native_mesh.h"
+#include "save/profiles.h"
 #include "settings/settings.h"
 
 #include "ps2_runtime.h"
@@ -308,7 +310,7 @@ namespace gh2::guitar
 
         void ride(uint8_t *rdram, uint32_t mesh, const MeshData &geometry, std::vector<std::shared_ptr<const MeshData>> &out)
         {
-            const int rope = settings::get(settings::kTapRope);
+            const int rope = seatTapRope(drawingTrackSeat());
             if (s_taps.empty() || geometry.verts.empty() || rope == settings::kRopeOff)
                 return;
             const auto strips = rope == settings::kRopeLine ? std::span(kStrips).first(1) : std::span(kStrips).last(2);
@@ -447,6 +449,13 @@ namespace gh2::guitar
             s_taps.clear(), s_onTrack.clear(), s_runs.clear(), s_gone.clear();
             s_dividersMat = 0u;
         }
+    }
+
+    int seatTapRope(int seat)
+    {
+        const auto profile = save::seatProfile(seat);
+        const auto own = profile ? save::profilePref(*profile, "rope") : std::nullopt;
+        return std::clamp(own.value_or(settings::get(settings::kTapRope)), int(settings::kRopeOff), int(settings::kRopeRails));
     }
 
     void installTapLine(PS2Runtime &runtime, const Addresses &addresses)

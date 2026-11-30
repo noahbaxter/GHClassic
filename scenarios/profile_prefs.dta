@@ -1,9 +1,9 @@
-; A profile's own lefty, note speed and highway length (save/profiles.h),
-; set on its player's Start poster (ui/dta/profiles.dta): green tunes a
-; speed or length, strumming steps it, green keeps it and red puts it back;
-; green flips LEFTY FLIP, ticked in its box. Then a co-op song, each
-; player's highway built with their own (highway/note_speed.cpp): P1 lefty
-; at 8.0 and 13.0, P2 at 15.0 and 6.0.
+; A profile's own lefty, note speed and highway length (save/profiles.h):
+; the speed and length on its HIGHWAY screen (ui/dta/fret_colors.dta), where
+; green tunes one, strumming steps it, green keeps it and red puts it back;
+; LEFTY FLIP on its player's Start poster (ui/dta/profiles.dta), ticked in
+; its box. Then a co-op song, each player's highway built with their own
+; (highway/note_speed.cpp): P1 lefty at 8.0 and 13.0, P2 at 15.0 and 6.0.
 #include common/first_boot.dta
 (device guitar)
 (device guitar2)
@@ -30,8 +30,15 @@
 (wait 0.4)
 (expect {ghc_profile_panel get pick} 2)
 (press green guitar)
+(wait_screen ghc_fret_colors_screen 15)
+(wait 1.5)
+(press up guitar)
+(wait 0.3)
+(press up guitar)
+(wait 0.3)
+(expect {ghc_fret_colors_screen get row} 10)
+(press green guitar)
 (wait 0.4)
-(expect {ghc_profile_panel get tuning} speed)
 (press up guitar)
 (wait 0.3)
 (press up guitar)
@@ -66,15 +73,19 @@
 (wait 0.3)
 (press green guitar)
 (wait 0.4)
-(press up guitar)
-(wait 0.4)
-(press up guitar)
+(shot p1_set)
+(press red guitar)
+(wait_screen main_screen 10)
+(wait 1)
+(press start guitar)
+(wait 0.8)
+(press down guitar)
 (wait 0.4)
 (expect {ghc_profile_panel get pick} 1)
 (press green guitar)
 (wait 0.6)
 (expect {options get_lefty 0} 1)
-(shot p1_set)
+(shot p1_lefty)
 (record off)
 (expect {ghc_profile pref 0 speed} 80)
 (expect {ghc_profile pref 0 length} 130)

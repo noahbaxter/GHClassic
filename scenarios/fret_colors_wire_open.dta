@@ -1,0 +1,45 @@
+; The Wire note style on a custom chart with opens, taps and a HOPO
+; (open_chords' own): its gems coming, an open tap, an open held and burning.
+(songs open_chords)
+#include common/first_boot.dta
+(device guitar)
+(press down guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{ghc_profile set_note_style 0 6}
+(expect {ghc_profile note_style 0} 6)
+{gamecfg set mode quickplay}
+{setlist select custom}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+(press green guitar)
+(wait_screen qp_diff_screen)
+(wait 1)
+(press green guitar)
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0} 30)
+(expect {ghc_play gems} 9)
+{ghc_play strum 0 0}
+{ghc_play strum 1 0}
+{ghc_play strum 0 2000}
+{ghc_play strum 0 3000}
+{ghc_play strum 4 0}
+{ghc_play hammer 5 0}
+{ghc_play strum 6 0}
+{ghc_play strum 7 0}
+{ghc_play strum 8 0}
+(wait_until {> {ghc_play now} 1200} 30)
+(shot opens_coming)
+(wait_until {> {ghc_play now} 2400} 30)
+(shot opens_and_tap_coming)
+(wait_until {> {ghc_play now} 3600} 30)
+(shot tap_coming)
+(wait_until {> {ghc_play now} 4600} 30)
+(shot open_tap)
+(wait_until {> {ghc_play now} 8450} 30)
+(shot open_held)
+(wait_until {> {ghc_play now} 8900} 30)
+(shot open_burning)
+(wait_until {ghc_play idle} 30)
+(quit)

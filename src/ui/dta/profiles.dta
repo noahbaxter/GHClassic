@@ -384,9 +384,9 @@
       ; light and stickers, so the screen stays where it is. The profile's
       ; name barred across the face's eyes, the seat's ring on its emblem,
       ; then its rows: CHANGE PROFILE, to the profile screen; the player's
-      ; LEFTY FLIP, ticked in its box; their NOTE SPEED and HWY LENGTH, each
-      ; tuned by strumming once picked, a profile's alone
-      ; (highway/note_speed.h); then DROP OUT, signing out and freeing the
+      ; LEFTY FLIP, ticked in its box; HIGHWAY, the profile's colors, notes,
+      ; note speed and highway length (fret_colors.dta); then DROP OUT,
+      ; signing out and freeing the
       ; seat, P2 moving up for P1, the last one out back to the splash. This
       ; panel works them, from the seat's controller alone.
       (poster FALSE)
@@ -397,47 +397,15 @@
       ; text group. The first's height under the title's and each next's,
       ; in the dialog's units, their size against the title's, and the
       ; picked one's scale.
-      (rows (ghc_profile_change ghc_profile_lefty ghc_profile_speed ghc_profile_length ghc_profile_drop))
+      (rows (ghc_profile_change ghc_profile_lefty ghc_profile_frets ghc_profile_drop))
       (row_top -12)
       (row_pitch -28)
       (row_size 0.75)
       (row_focus 1.12)
-      ; The picked row. A speed or length is a profile's alone.
+      ; The picked row. HIGHWAY is a profile's alone.
       (pick 0)
-      (usable
-         ($i)
-         {do
-            ($row {elem [rows] $i})
-            {cond
-               ({|| {== $row ghc_profile_speed} {== $row ghc_profile_length}} {>= {ghc_profile current [seat]} 0})
-               (TRUE TRUE)
-            }
-         }
-      )
-      ; Row $i's text: a speed or length with its setting after it, as Game
-      ; Settings shows it, between arrows while it is tuned.
-      (row_text
-         ($i)
-         {do
-            ($row {elem [rows] $i})
-            ($key {cond ({== $row ghc_profile_speed} speed) ({== $row ghc_profile_length} length) (TRUE "")})
-            ($value {if_else {== $key ""} "" {ghc_profile shown {ghc_profile pref [seat] $key}}})
-            {cond
-               ({== $key ""} {localize $row})
-               ({== $key [tuning]} {sprint {localize $row} "  < " $value " >"})
-               (TRUE {sprint {localize $row} "  " $value})
-            }
-         }
-      )
-      ; A speed or length being tuned: its key, and its setting as it was
-      ; picked, which red puts back. Strumming steps it [tune_step] tenths,
-      ; from [tune_min] to [tune_max] (Clone Hero's 5 to 20, and Game
-      ; Settings' length).
-      (tuning "")
-      (tune_was 0)
-      (tune_step 5)
-      (tune_min 50)
-      (tune_max 200)
+      (usable ($i) {|| {!= {elem [rows] $i} ghc_profile_frets} {>= {ghc_profile current [seat]} 0}})
+      (row_text ($i) {localize {elem [rows] $i}})
       ; LEFTY FLIP's box, on the help bar after its row's text: the gap to
       ; it, its width and height and its line's, in the help bar's units;
       ; the rows' middle (the title's height on the help bar) and the
@@ -486,7 +454,6 @@
             {{dialog find dl_button1.btn} set_showing FALSE}
             {{dialog find dl_button2.btn} set_showing FALSE}
          }
-         {set [tuning] ""}
          {$this build_rows}
          {$this pick_row 0}
          {$this header $seat}
@@ -681,34 +648,13 @@
             {foreach $box (prof_chk prof_chk_in prof_chk_on prof_plate) {ghc_box_show $this $box FALSE}}
          }
       )
-      ; A press on the poster from its seat: strumming a tuned setting steps
-      ; it, green keeps it and red puts it back.
+      ; A press on the poster from its seat.
       (poster_button
          ($button)
          {do
             ($row {elem [rows] [pick]})
             ($strum {|| {== $button kPad_DUp} {== $button kPad_DDown}})
             {cond
-               ({&& {!= [tuning] ""} $strum}
-                  {ghc_profile set_pref [seat] [tuning]
-                     {max [tune_min]
-                        {min [tune_max]
-                           {'+' {ghc_profile pref [seat] [tuning]}
-                              {'*' [tune_step] {if_else {== $button kPad_DUp} 1 -1}}}}}}
-                  {ghc_toggle}
-                  {$this show_row [pick]}
-               )
-               ({&& {!= [tuning] ""} {|| {== $button kPad_X} {== $button kPad_Tri}}}
-                  {if_else {== $button kPad_X}
-                     {ghc_select}
-                     {do
-                        {ghc_back}
-                        {ghc_profile set_pref [seat] [tuning] [tune_was]}
-                     }
-                  }
-                  {set [tuning] ""}
-                  {$this show_row [pick]}
-               )
                ($strum
                   {do
                      ($k {$this next_row {if_else {== $button kPad_DUp} -1 1}})
@@ -727,20 +673,17 @@
                   {options set_lefty [seat] {! {options get_lefty [seat]}}}
                   {$this lefty_box}
                )
-               ({&& {== $button kPad_X} {|| {== $row ghc_profile_speed} {== $row ghc_profile_length}}}
-                  {ghc_select}
-                  {set [tuning] {if_else {== $row ghc_profile_speed} speed length}}
-                  {set [tune_was] {ghc_profile pref [seat] [tuning]}}
-                  {$this show_row [pick]}
-               )
                ({== $button kPad_X}
                   {ghc_select}
                   {do
                      ($seat [seat])
                      {$this shut}
-                     {if_else {== $row ghc_profile_change}
-                        {ghc_profile_screen show $seat {ui current_screen} {ui current_screen}}
-                        {do
+                     {cond
+                        ({== $row ghc_profile_change}
+                           {ghc_profile_screen show $seat {ui current_screen} {ui current_screen}})
+                        ({== $row ghc_profile_frets}
+                           {ghc_fret_colors_screen show $seat {ui current_screen}})
+                        (TRUE
                            ; The drop takes effect a poll on: the corner
                            ; stays blank till poll sees it, never showing
                            ; who left.
@@ -753,17 +696,12 @@
                            }
                            ; The last one out: back to the splash.
                            {if {== [held] "|"} {ui goto_screen splash_screen}}
-                        }
+                        )
                      }
                   }
                )
             }
          }
-      )
-      ; Row $k's text as its setting now is.
-      (show_row
-         ($k)
-         {{$this find {sprint "ghc_row" $k ".lbl"}} set_localized_text {$this row_text $k}}
       )
       (shut
          {$this release}

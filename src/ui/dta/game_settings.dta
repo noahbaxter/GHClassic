@@ -829,15 +829,18 @@
 ; The section's end goes round again, as Select's restart, not to the
 ; game's end screen (game.dta's practice_end); its hits made the best. Gone
 ; round from the practice panel's poll: the game left from its own task
-; frees that task as it runs.
+; frees that task as it runs. The HIGHWAY menu's autoplayed preview
+; (fret_colors.dta) plays as practice too and makes no best.
 {set $ghc_practice_end FALSE}
 {amend game
    (practice_end
-      {set $ghc_practice_best {max $ghc_practice_best {ghc_practice_hit_pct}}}
-      ; A full combo as every song keeps one (save/results.cpp): no miss,
-      ; and every hit one streak, which a stray strum would have ended.
-      {if {&& {> {player0 gems_hit} 0} {== {player0 gems_passed} 0} {== {player0 longest_streak} {player0 gems_hit}}}
-         {set $ghc_practice_fc TRUE}
+      {if {! $ghc_fret_quiet}
+         {set $ghc_practice_best {max $ghc_practice_best {ghc_practice_hit_pct}}}
+         ; A full combo as every song keeps one (save/results.cpp): no miss,
+         ; and every hit one streak, which a stray strum would have ended.
+         {if {&& {> {player0 gems_hit} 0} {== {player0 gems_passed} 0} {== {player0 longest_streak} {player0 gems_hit}}}
+            {set $ghc_practice_fc TRUE}
+         }
       }
       {set $ghc_practice_end TRUE}
    )
