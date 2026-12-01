@@ -23,6 +23,7 @@
 #include "ps2x/iop/iop_subsystem.h"
 #include "synth/adpcm.h"
 #include "synth/module.h"
+#include "synth/sound_banks.h"
 
 #include <algorithm>
 #include <array>
@@ -267,6 +268,7 @@ namespace gh2
         EntryHook<PollTag>::install(runtime, addresses.ctlClientPoll, deliver);
         EntryHook<StreamPollTag>::install(runtime, addresses.streamEEPoll, lockClock);
         runtime.replaceFunction(addresses.spuStartSend, spuStartSend);
+        synth::installSoundBanks(runtime, addresses);
         setAudioSource(&synth::render);
     }
 

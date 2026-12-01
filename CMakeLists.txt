@@ -455,6 +455,7 @@ set(GHC_GAME_SOURCES
     src/streak/note_streak.cpp
     src/synth/module.cpp
     src/synth/reverb.cpp
+    src/synth/sound_banks.cpp
     src/synth/spu.cpp
     src/synth/synth.cpp
     src/synth/timeline.cpp
