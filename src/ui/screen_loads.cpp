@@ -161,6 +161,28 @@ namespace gh2::screen_loads
             return {};
         }
 
+        // UIManager's: which part of a screen change it is in, 0 for none.
+        constexpr uint32_t kChange = 0x28u;
+        // LoadMgr's loaders still to run: an STL list, its node at +0x2c.
+        constexpr uint32_t kLoaders = 0x2cu;
+
+        // Host paced through a screen change, a song's loading screen among
+        // them, and while anything loads behind the menus. Looked at as each
+        // frame's UI begins; a change asked for within one is from then on.
+        void pace(uint8_t *rdram, PS2Runtime *runtime, bool changing)
+        {
+            const uint32_t loaders = s_addresses->theLoadMgr + kLoaders;
+            const bool menus = s_meta != 0u && load<int32_t>(rdram, s_meta + kLoads) >= 1;
+            runtime->eeScheduler().setHostPaced(changing || (menus && load<uint32_t>(rdram, loaders) != loaders));
+        }
+        struct FrameTag;
+        void onFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            pace(rdram, runtime, load<uint32_t>(rdram, GPR_U32(ctx, 4) + kChange) != 0u);
+        }
+        struct ChangeTag;
+        void onChange(uint8_t *rdram, R5900Context *, PS2Runtime *runtime) { pace(rdram, runtime, true); }
+
         struct LoadMgrPollTag;
         struct ScreenEnterTag;
         struct ScreenExitTag;
@@ -175,6 +197,8 @@ namespace gh2::screen_loads
         script::addCommand("ghc_preload", preload);
         script::addCommand("ghc_preloaded", preloaded);
         script::addCommand("ghc_unpreload", unpreload);
+        EntryHook<FrameTag>::install(runtime, addresses.uiManagerPoll, onFrame);
+        EntryHook<ChangeTag>::install(runtime, addresses.uiGotoScreen, onChange);
         Unpaced<LoadMgrPollTag>::install(runtime, addresses.loadMgrPoll);
         Unpaced<ScreenEnterTag>::install(runtime, addresses.ghScreenEnter);
         Unpaced<ScreenExitTag>::install(runtime, addresses.ghScreenExit);
