@@ -1,0 +1,39 @@
+; song_loading false, out of a song straight to the song list (no
+; meta_loading_screen, ui/loading.h): the song's own panels (its chart's, its
+; sounds') are let go, not kept as the menus' are (ui/screen_loads.h). Kept,
+; the next song played the last one's chart: here Expert's 32 gems again
+; where Easy has 16.
+(songs songs)
+(setting song_loading false)
+#include common/first_boot.dta
+{quickplay song_defaults 0}
+{gamecfg set mode quickplay}
+{setlist select custom}
+{{game get_player_config 0} set_difficulty expert}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+(press green)
+(wait_screen qp_diff_screen)
+(wait 1)
+{{game get_player_config 0} set autoplay TRUE}
+(press green)
+(wait_screen game_screen 60)
+(wait_screen endgame_screen 120)
+(expect {game get_difficulty 0} 3)
+(expect {player0 gems_hit} 32)
+(wait 1)
+{meta_loading_goto qp_selsong_screen}
+(wait_screen qp_selsong_screen 30)
+(wait 2)
+{{game get_player_config 0} set_difficulty easy}
+(press green)
+(wait_screen qp_diff_screen)
+(wait 1)
+{{game get_player_config 0} set autoplay TRUE}
+(press green)
+(wait_screen game_screen 60)
+(wait_screen endgame_screen 120)
+(expect {game get_difficulty 0} 0)
+(expect {player0 gems_hit} 16)
+(quit)

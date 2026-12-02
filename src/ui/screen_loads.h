@@ -21,9 +21,14 @@
 
 #include "addresses.h"
 
+#include <cstdint>
+
 class PS2Runtime;
 
 namespace gh2::screen_loads
 {
     void install(PS2Runtime &runtime, const Addresses &addresses);
+
+    // Whether a screen of the menus is up, or being left: meta loaded.
+    bool menusUp(uint8_t *rdram);
 }

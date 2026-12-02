@@ -469,6 +469,7 @@ set(GHC_GAME_SOURCES
     src/ui/list_scroll.cpp
     src/ui/transitions.cpp
     src/ui/press_size.cpp
+    src/ui/loading.cpp
     src/ui/screen_loads.cpp
     src/guest/bin_reads.cpp
     src/ui/text_fit.cpp

@@ -27,6 +27,12 @@ namespace gh2::screen_loads
         PS2Runtime::RecompiledFunction s_checkUnload = nullptr;
         uint32_t s_meta = 0u;
         std::vector<uint32_t> s_kept;
+        // The change now was asked for with the menus up. Out of a song
+        // straight into them (ui/loading.h, no meta_loading_screen between)
+        // the menus load before the song's panels are let go, which are
+        // the song's still and never kept: kept, the next song played the
+        // last one's chart.
+        bool s_fromMenus = false;
 
         bool isMeta(uint8_t *rdram, uint32_t panel)
         {
@@ -98,7 +104,7 @@ namespace gh2::screen_loads
                 args.restore(ctx);
                 return false;
             }
-            if (s_meta == 0u || load<int32_t>(rdram, s_meta + kLoads) < 1)
+            if (!menusUp(rdram) || !s_fromMenus)
                 return false;
             if (std::find(s_kept.begin(), s_kept.end(), panel) == s_kept.end())
                 s_kept.push_back(panel);
@@ -172,8 +178,7 @@ namespace gh2::screen_loads
         void pace(uint8_t *rdram, PS2Runtime *runtime, bool changing)
         {
             const uint32_t loaders = s_addresses->theLoadMgr + kLoaders;
-            const bool menus = s_meta != 0u && load<int32_t>(rdram, s_meta + kLoads) >= 1;
-            runtime->eeScheduler().setHostPaced(changing || (menus && load<uint32_t>(rdram, loaders) != loaders));
+            runtime->eeScheduler().setHostPaced(changing || (menusUp(rdram) && load<uint32_t>(rdram, loaders) != loaders));
         }
         struct FrameTag;
         void onFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
@@ -181,12 +186,18 @@ namespace gh2::screen_loads
             pace(rdram, runtime, load<uint32_t>(rdram, GPR_U32(ctx, 4) + kChange) != 0u);
         }
         struct ChangeTag;
-        void onChange(uint8_t *rdram, R5900Context *, PS2Runtime *runtime) { pace(rdram, runtime, true); }
+        void onChange(uint8_t *rdram, R5900Context *, PS2Runtime *runtime)
+        {
+            s_fromMenus = menusUp(rdram);
+            pace(rdram, runtime, true);
+        }
 
         struct LoadMgrPollTag;
         struct ScreenEnterTag;
         struct ScreenExitTag;
     }
+
+    bool menusUp(uint8_t *rdram) { return s_meta != 0u && load<int32_t>(rdram, s_meta + kLoads) >= 1; }
 
     void install(PS2Runtime &runtime, const Addresses &addresses)
     {

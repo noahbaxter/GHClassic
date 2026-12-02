@@ -537,9 +537,10 @@ namespace gh2::scenario
                     s_shooting = true;
                     return;
                 }
-                else if (verb == "songs")
+                else if (verb == "songs" || verb == "setting")
                 {
-                    // Read by ghc.py before the run, as the folders setting.
+                    // Read by ghc.py before the run, as the folders setting
+                    // or the one named.
                 }
                 else if (verb == "needs")
                 {

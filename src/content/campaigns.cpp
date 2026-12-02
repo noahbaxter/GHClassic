@@ -958,7 +958,7 @@ namespace gh2::campaigns
                 return {script::symbol(call.rdram, call.ctx, call.runtime, active()), script::kSymbol};
             // The game whose screens are around the song in play (lookFor).
             if (op == "look")
-                return {script::symbol(call.rdram, call.ctx, call.runtime, s_campaigns[s_lookFrom].game), script::kSymbol};
+                return {script::symbol(call.rdram, call.ctx, call.runtime, look()), script::kSymbol};
             if (op == "has")
                 return {indexOf(call.symbol(2)) ? 1u : 0u, script::kInt};
             if (op == "first_character" || op == "second_character")
@@ -1393,6 +1393,7 @@ namespace gh2::campaigns
     {
         return s_campaigns[s_active].game;
     }
+    const std::string &look() { return s_campaigns[s_lookFrom].game; }
 
     bool career()
     {

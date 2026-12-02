@@ -1,6 +1,7 @@
 ; A quickplay song in another game's venue shows that game's loading and
 ; pause screens, and the menus' game's come back with the song list: GH1's
 ; basement and the 80s' first venue under GH2's menus.
+(setting song_loading true)
 #include common/first_boot.dta
 (needs gh1 gh80s)
 {quickplay song_defaults 0}
