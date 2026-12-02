@@ -14,6 +14,7 @@
 #include "milo/layout.h"
 #include "movie/movie.h"
 #include "script.h"
+#include "synth/synth.h"
 
 #include <SDL3/SDL.h>
 
@@ -763,6 +764,11 @@ namespace gh2::scenario
             }
             std::cerr << "[script] " << line << std::endl;
             return {};
+        });
+        // {ghc_loudest}: the loudest the mix has been since the last one, in
+        // thousandths of full scale: a [sound] is a cue asked for, this one heard.
+        script::addCommand("ghc_loudest", [](const script::Call &) -> script::Node {
+            return {static_cast<uint32_t>(synth::takePeak() * 1000.0f), script::kInt};
         });
         // {ghc_star_power player0}: that player's guitar tilted, star power
         // deployed if ready.

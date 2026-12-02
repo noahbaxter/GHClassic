@@ -76,6 +76,13 @@
             )
          )
       )
+      ; With no loading screen, what any difficulty's song has loading
+      ; behind this (ui/loading.h). Song defaults cast the song as
+      ; it starts, so theirs waits.
+      (TRANSITION_COMPLETE_MSG
+         {if {! {quickplay song_defaults}} {do {ghc_qp_cast} {ghc_song_ahead}}}
+         kDataUnhandled
+      )
       ; Straight to the song, with what the setup picked
       ; (quickplay_setup.dta).
       (SELECT_START_MSG {ghc_qp_play} kDataUnhandled)

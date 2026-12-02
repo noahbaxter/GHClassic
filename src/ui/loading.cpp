@@ -74,8 +74,24 @@ namespace gh2::loading
             return script::Node{settings::authentic(key) ? 1u : 0u, script::kInt};
         }
 
-        // UIManager's: which part of a change it is in, and the screen up.
+        // {ghc_song_ahead}: with no posters, the parts of a song that are the
+        // same on any difficulty (its notes and audio are not) loading behind
+        // the screen up, let go once that is left, by when the song's screen
+        // has taken them if it is the next. UIManager's: which part of a
+        // change it is in, and the screen up.
         constexpr uint32_t kChange = 0x28u, kCurrent = 0x40u;
+        uint32_t s_aheadOf = 0u; // the screen up as it began
+        bool s_asked = false;
+        script::Node songAhead(const script::Call &call)
+        {
+            if (on())
+                return {};
+            script::runKept(call.rdram, call.ctx, call.runtime,
+                            "{if {! {exists ghc_ahead}} {new GHScreen ghc_ahead (panels world_panel track_panel hud mtv_overlay_panel)}}"
+                            "{ghc_preload ghc_ahead}");
+            s_asked = true;
+            return {};
+        }
 
         // A song left past meta_loading_screen: the bank loader's reset, as
         // that screen's, once the song's screen is gone.
@@ -101,6 +117,20 @@ namespace gh2::loading
                 script::runKept(rdram, ctx, runtime, "{{game get_bank_loader} reset}");
                 args.restore(ctx);
             }
+            if (!s_asked && s_aheadOf == 0u)
+                return;
+            if (s_asked)
+            {
+                s_asked = false;
+                s_aheadOf = current;
+                return;
+            }
+            if (current == s_aheadOf)
+                return;
+            s_aheadOf = 0u;
+            const EntryArgs args(ctx);
+            script::runKept(rdram, ctx, runtime, "{ghc_unpreload ghc_ahead}");
+            args.restore(ctx);
         }
 
         struct ExitingTag;
@@ -179,6 +209,7 @@ namespace gh2::loading
     {
         s_addresses = &addresses;
         script::addCommand("ghc_loading", part);
+        script::addCommand("ghc_song_ahead", songAhead);
         EntryHook<FrameTag>::install(runtime, addresses.uiManagerPoll, onFrame);
         Override<ExitingTag>::install(runtime, addresses.ghScreenExiting, onExiting);
         Override<GotoTag>::install(runtime, addresses.uiGotoScreen, onGoto);

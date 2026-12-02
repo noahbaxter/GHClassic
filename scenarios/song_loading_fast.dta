@@ -1,0 +1,76 @@
+; song_loading false (ui/loading.h): quickplay goes from the difficulty
+; straight to the song, the parts of it any difficulty has loaded behind the
+; menus. A difficulty picked once they are is the one played; the menus'
+; sounds are still heard with a song's loading beside them
+; (synth/sound_banks.h); and backed out of, another song is the one that
+; comes. Quit, the song goes straight back to the song list, past
+; meta_loading_screen, whose menus' sounds and next song are heard.
+(setting song_loading false)
+#include common/first_boot.dta
+{quickplay song_defaults 0}
+{gamecfg set mode quickplay}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{ui goto_screen ghc_qp_setup_screen}
+(wait_screen ghc_qp_setup_screen)
+(wait 1)
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 1)
+(press green)
+(wait_screen qp_diff_screen)
+(wait_until {ghc_preloaded ghc_ahead} 20)
+; Backed out, and the next song down.
+(press red)
+(wait_screen qp_selsong_screen)
+(wait 1)
+(press down)
+(wait 0.5)
+(press green)
+(wait_screen qp_diff_screen)
+(wait_until {ghc_preloaded ghc_ahead} 20)
+; The menus' sounds with its parts loaded, their music gone: the select alone.
+{meta_music stop}
+(wait 2)
+{ghc_loudest}
+(wait 0.3)
+(expect {< {ghc_loudest} 5} 1)
+; From Expert up to Easy.
+(press up)
+(wait 0.3)
+(expect {> {ghc_loudest} 20} 1)
+(press up)
+(wait 0.3)
+(press up)
+(wait 0.3)
+{ghc_loudest}
+(press green)
+(wait 0.3)
+(expect {> {ghc_loudest} 20} 1)
+(wait_screen game_screen 20)
+(expect {game get_song} mother)
+(expect {game get_difficulty 0} 0)
+(wait 25)
+; Easy's notes: Expert's are 2245 by here.
+(expect {player0 score} 1122 40)
+; Quit, as the pause menu's: no meta_loading_screen between, the song list
+; in under 2 s where with it 4.8.
+{meta_loading_nosave_goto qp_selsong_screen}
+(wait_until {&& {== {ui current_screen} qp_selsong_screen} {! {ui in_transition}}} 2)
+(wait 1)
+{meta_music stop}
+(wait 2)
+{ghc_loudest}
+(press down)
+(wait 0.3)
+(expect {> {ghc_loudest} 20} 1)
+(press green)
+(wait_screen qp_diff_screen)
+(wait_until {ghc_preloaded ghc_ahead} 20)
+(press green)
+(wait_screen game_screen 20)
+(wait 8)
+{ghc_loudest}
+(wait 1)
+(expect {> {ghc_loudest} 20} 1)
+(quit)

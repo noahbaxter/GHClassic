@@ -34,12 +34,17 @@ namespace gh2::screen_loads
         // last one's chart.
         bool s_fromMenus = false;
 
-        bool isMeta(uint8_t *rdram, uint32_t panel)
+        // A song's, which one may be loading ahead of behind the menus
+        // (ui/loading.h): never kept, or they stay when it is left.
+        constexpr const char *kSong[] = {"world_panel", "track_panel", "hud", "mtv_overlay_panel"};
+
+        bool named(uint8_t *rdram, uint32_t panel, const char *is)
         {
             const uint32_t object = load<uint32_t>(rdram, panel);
             const uint32_t name = object != 0u ? load<uint32_t>(rdram, object + milo::object::kName) : 0u;
-            return name != 0u && std::strcmp(reinterpret_cast<const char *>(getMemPtr(rdram, name)), "meta") == 0;
+            return name != 0u && std::strcmp(reinterpret_cast<const char *>(getMemPtr(rdram, name)), is) == 0;
         }
+        bool isMeta(uint8_t *rdram, uint32_t panel) { return named(rdram, panel, "meta"); }
 
         // The scene a panel's (file ...) names now, as UIPanel::Load
         // (0x20e2a0) evaluates it: its type's (file ...), "" for none. Some
@@ -104,7 +109,8 @@ namespace gh2::screen_loads
                 args.restore(ctx);
                 return false;
             }
-            if (!menusUp(rdram) || !s_fromMenus)
+            if (!menusUp(rdram) || !s_fromMenus ||
+                std::any_of(std::begin(kSong), std::end(kSong), [&](const char *song) { return named(rdram, panel, song); }))
                 return false;
             if (std::find(s_kept.begin(), s_kept.end(), panel) == s_kept.end())
                 s_kept.push_back(panel);
