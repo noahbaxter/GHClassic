@@ -56,6 +56,7 @@ namespace gh2::scripted_play
         std::vector<Action> s_queue; // by time, those at one time in the order given
         uint32_t s_player = 0u;      // the Player the last hit, miss or pass went to
         int s_hits = 0, s_misses = 0, s_passes = 0; // Player::Hit, Miss and Pass calls this song
+        bool s_starOn = false;       // its star power, as last logged
 
         GuitarTrackWatcherImpl watcher(uint8_t *rdram)
         {
@@ -240,10 +241,20 @@ namespace gh2::scripted_play
                 s_worst = 0.0f;
                 s_hits = s_misses = s_passes = 0;
                 s_player = 0u;
+                s_starOn = false;
             }
             else if (now >= s_last)
                 s_frame = std::min(now - s_last, 100.0f);
             s_last = now;
+            if (s_player)
+            {
+                // star power going on or off, to the log
+                const bool on =
+                    guest::StarPower(rdram, load<uint32_t>(rdram, s_player + 0xa4u)).active();
+                if (on != s_starOn)
+                    std::cerr << "[play] star " << (on ? "on" : "off") << " at " << matcher.now() << " ms" << std::endl;
+                s_starOn = on;
+            }
             if (s_queue.empty() || s_queue.front().at > now + s_frame / 2.0f)
                 return;
             const EntryArgs args(ctx);
@@ -271,7 +282,10 @@ namespace gh2::scripted_play
                 s_player = GPR_U32(ctx, 4);
             (Kind == 0 ? s_hits : Kind == 1 ? s_misses : Kind == 2 ? s_passes : s_hits) += Kind < 3 ? 1 : 0;
             std::cerr << "[play] " << kNames[Kind] << " gem " << static_cast<int32_t>(GPR_U32(ctx, 5)) << " at "
-                      << BeatMatcher(rdram, s_matcher).now() << " ms" << std::endl;
+                      << BeatMatcher(rdram, s_matcher).now() << " ms";
+            if (Kind == 1 || Kind == 2)
+                std::cerr << ", given " << ctx->f[12] << " ms";
+            std::cerr << std::endl;
         }
 
         struct HitLogTag;

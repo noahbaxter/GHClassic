@@ -55,6 +55,22 @@
 {ui goto_screen main_screen}
 (wait_screen main_screen 30)
 
+; Behind the Mask: phrases back to back, the second's first gem (392) right
+; at the first's end. Retail puts it in the second phrase as its first gem
+; (prototype: in no phrase, and the gem after it the phrase's first).
+{{game get_player_config 0} set_difficulty expert}
+{game set_song behindthemask}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+(print {ghc_play dump})
+(expect {ghc_play gem 391 phrase} 6)
+(expect {ghc_play gem 392 phrase} 3)
+(expect {ghc_play gem 393 phrase} 2)
+{ui goto_screen main_screen}
+(wait_screen main_screen 30)
+
 {{game get_player_config 0} set_difficulty easy}
 {game set_song barkatthemoon}
 {game set_quickplay}
