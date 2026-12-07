@@ -5,6 +5,9 @@
 //   gem is in the window loses the phrase, even if the gem is then hit.
 //   GH2 lets that one gem off, so hitting it still starts the phrase
 //   (Player::Penalize, GH1 0x1182c0).
+// - A miss whose gem is more than 500 ms ahead goes to star power as the
+//   gem before it, so a strum in the gap before a phrase does not lose it
+//   (Penalize, retail 0x116720). GH2 has no such rule.
 // - A hit scores at the multiplier from before it, so the 10th, 20th and
 //   30th gem of a streak score one multiplier lower than in GH2
 //   (Player::UpdateMultiplier, GH1 0x118bc8, kept from one hit to the
@@ -42,16 +45,40 @@ namespace gh2::gh1_rules
 
         const Addresses *s_addresses = nullptr;
 
+        // The time Player::Penalize was given, for onIsStarPhraseStart.
+        float s_penalizeMs = 0.0f;
+
+        struct PenalizeTag;
+        void onPenalize(uint8_t *, R5900Context *ctx, PS2Runtime *)
+        {
+            s_penalizeMs = ctx->f[12];
+        }
+
         // GH1 has no phrase start: Penalize always passes the gem on to
         // MissOrPass, Pass leaves it there, and StarPower::Hit takes a phrase
-        // up from state 0 alone, which onStarPowerHit does.
+        // up from state 0 alone, which onStarPowerHit does. Penalize hands
+        // MissOrPass the gem before instead when the missed gem is more than
+        // 500 ms ahead. MissOrPass (0x1117dc) takes its gem from $s4, which
+        // Penalize does not read again.
         struct IsStarPhraseStartTag;
-        bool onIsStarPhraseStart(uint8_t *, R5900Context *ctx, PS2Runtime *)
+        bool onIsStarPhraseStart(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t ra = GPR_U32(ctx, 31);
             if (ra != s_addresses->penalizeAsksStarPhraseStart && ra != s_addresses->passAsksStarPhraseStart &&
                 ra != s_addresses->starPowerHitAsksStarPhraseStart)
                 return false;
+            if (ra == s_addresses->penalizeAsksStarPhraseStart)
+            {
+                const uint32_t db = GPR_U32(ctx, 4), track = GPR_U32(ctx, 5);
+                const int32_t gem = static_cast<int32_t>(GPR_U32(ctx, 6));
+                if (gem != -1)
+                {
+                    runtime->callGuestFunction(rdram, ctx, s_addresses->songDbGetGems, {db, track});
+                    const Vector<GameGem> gems(rdram, GPR_U32(ctx, 2));
+                    if (gem < gems.size() && gems[gem].ms() - s_penalizeMs > 500.0f)
+                        SET_GPR_U32(ctx, 20, static_cast<uint32_t>(gem - 1));
+                }
+            }
             SET_GPR_U32(ctx, 2, 0u);
             leave(ctx);
             return true;
@@ -168,6 +195,7 @@ namespace gh2::gh1_rules
     void installStarPower(PS2Runtime &runtime, const Addresses &addresses)
     {
         s_addresses = &addresses;
+        EntryHook<PenalizeTag>::install(runtime, addresses.playerPenalize, gh1Only<onPenalize>);
         Override<IsStarPhraseStartTag>::install(runtime, addresses.songDbIsStarPhraseStart, gh1Only<onIsStarPhraseStart>);
         EntryHook<PlayerHitTag>::install(runtime, addresses.playerHit, gh1Only<onPlayerHit>);
         EntryHook<PlayerPollTag>::install(runtime, addresses.playerPoll, onPlayerPoll);
