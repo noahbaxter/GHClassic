@@ -1,0 +1,68 @@
+; GH1's charts under its note engine, against the gems retail GH1 itself
+; loads (read from the running retail game under PCSX2, gh1test.py gems; see
+; .planning/note-engine/gh1-retail-behaviour.md). The Sep 2005 prototype's
+; rules differ on each:
+; - Killer Queen: one-fret gems 160 and 161 ticks apart are HOPOs (prototype:
+;   159 and under). Gem 1 is one, 160 ticks after gem 0.
+; - Cowboys from Hell: a single fret after a chord holding it is no HOPO
+;   (prototype: one unless the frets are the same). Gem 178, green 120 ticks
+;   after green and yellow.
+; - Cheat on the Church: a note 121 ticks long has no sustain (prototype: one
+;   from 121). Gem 345.
+; - Bark at the Moon on easy: notes starting up to 10 ticks apart are one
+;   chord (prototype: the same tick only). Gems 63 and 64.
+; Each song's gems also go to the log ({ghc_play dump}).
+(needs gh1)
+#include common/first_boot.dta
+{note_engine set gh1}
+
+{{game get_player_config 0} set_difficulty expert}
+{game set_song killerqueen}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+(print {ghc_play dump})
+(expect {ghc_play gems} 403)
+(expect {ghc_play hopos} 167)
+(expect {ghc_play gem 1 hopo} 1)
+{ui goto_screen main_screen}
+(wait_screen main_screen 30)
+
+{{game get_player_config 0} set_difficulty expert}
+{game set_song cowboysfromhell}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+(print {ghc_play dump})
+(expect {ghc_play gems} 1401)
+(expect {ghc_play hopos} 931)
+(expect {ghc_play gem 178 hopo} 0)
+{ui goto_screen main_screen}
+(wait_screen main_screen 30)
+
+{{game get_player_config 0} set_difficulty expert}
+{game set_song cheatonthechurch}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+(print {ghc_play dump})
+(expect {ghc_play gems} 862)
+(expect {ghc_play hopos} 213)
+(expect {ghc_play gem 345 nosustain} 1)
+{ui goto_screen main_screen}
+(wait_screen main_screen 30)
+
+{{game get_player_config 0} set_difficulty easy}
+{game set_song barkatthemoon}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+(print {ghc_play dump})
+(expect {ghc_play gems} 507)
+(expect {ghc_play gem 63 frets} 2)
+(expect {ghc_play gem 64 frets} 2)
+(quit)
