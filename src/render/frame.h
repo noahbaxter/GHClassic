@@ -2,6 +2,7 @@
 
 #include "render/scene.h"
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
@@ -82,6 +83,10 @@ namespace gh2
         // its venues' scenes have a PostProc): a menu with a character in
         // it has none.
         bool venue = false;
+        // What a song loading behind the menus will draw once it starts
+        // (ui/loading.h), its meshes and materials alone: uploaded a little
+        // a frame until then, and kept meanwhile. Null for none.
+        std::shared_ptr<const std::vector<DrawCall>> ahead;
         // The 360's luminance map for its post stage, null for none
         // (render/look.h).
         std::shared_ptr<const TextureData> luminance;
@@ -185,6 +190,21 @@ namespace gh2
 
     // The frame built before it. Game thread only.
     Frame &previous();
+
+    // What each frame from its BeginDrawing on has as Frame::ahead. Game
+    // thread only.
+    std::shared_ptr<const std::vector<DrawCall>> &ahead();
+
+    // The renderer's word back on Frame::ahead: how many of that list's
+    // draws it has yet to upload, as of the last frame that carried it.
+    // Any thread.
+    void aheadSeen(const std::vector<DrawCall> *list, size_t left);
+    // How many of `list`'s draws are still to upload: SIZE_MAX until a frame
+    // carrying it has been drawn. Any thread.
+    size_t aheadLeft(const std::vector<DrawCall> *list);
+    // The most meshes and textures a frame that drew a venue has uploaded
+    // (exchanged for 0 to start again). Any thread.
+    std::atomic<uint32_t> &mostMade();
 
     // `camera`'s index in the building frame; consecutive draws through the
     // same camera share one.

@@ -29,6 +29,8 @@
 (press green)
 (wait_screen qp_diff_screen)
 (wait_until {ghc_preloaded ghc_ahead} 20)
+; What it will draw uploaded behind the menus (render/frame.h, ahead).
+(wait_until {== {ghc_ahead_left} 0} 10)
 ; The menus' sounds with its parts loaded, their music gone: the select alone.
 {meta_music stop}
 (wait 2)
@@ -44,13 +46,18 @@
 (press up)
 (wait 0.3)
 {ghc_loudest}
+{ghc_most_made}
 (press green)
 (wait 0.3)
 (expect {> {ghc_loudest} 20} 1)
 (wait_screen game_screen 20)
+; Its first frames upload what the difficulty adds (notes, gems), not the
+; venue: 431 meshes and 150 textures in one when they did.
+(wait 2)
+(expect {< {ghc_most_made} 100} 1)
 (expect {game get_song} mother)
 (expect {game get_difficulty 0} 0)
-(wait 25)
+(wait 23)
 ; Easy's notes: Expert's are 2245 by here.
 (expect {player0 score} 1122 40)
 ; Quit, as the pause menu's: no meta_loading_screen between, the song list

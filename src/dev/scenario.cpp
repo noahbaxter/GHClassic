@@ -13,6 +13,7 @@
 #include "host/vulkan_frontend.h"
 #include "milo/layout.h"
 #include "movie/movie.h"
+#include "render/frame.h"
 #include "script.h"
 #include "synth/synth.h"
 
@@ -769,6 +770,16 @@ namespace gh2::scenario
         // thousandths of full scale: a [sound] is a cue asked for, this one heard.
         script::addCommand("ghc_loudest", [](const script::Call &) -> script::Node {
             return {static_cast<uint32_t>(synth::takePeak() * 1000.0f), script::kInt};
+        });
+        // {ghc_ahead_left}: the draws of a song loading behind the menus the
+        // renderer has yet to upload, -1 with none loading (render/frame.h).
+        // {ghc_most_made}: the most meshes and textures one frame drawing a
+        // venue has uploaded since the last one asked.
+        script::addCommand("ghc_ahead_left", [](const script::Call &) -> script::Node {
+            return {ahead() ? static_cast<uint32_t>(aheadLeft(ahead().get())) : static_cast<uint32_t>(-1), script::kInt};
+        });
+        script::addCommand("ghc_most_made", [](const script::Call &) -> script::Node {
+            return {mostMade().exchange(0u), script::kInt};
         });
         // {ghc_star_power player0}: that player's guitar tilted, star power
         // deployed if ready.

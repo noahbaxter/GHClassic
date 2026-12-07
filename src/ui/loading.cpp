@@ -7,11 +7,18 @@
 #include "milo/layout.h"
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
+#include "render/frame.h"
+#include "render/mesh_capture.h"
+#include "render/native_mat.h"
 #include "script.h"
 #include "settings/settings.h"
 #include "ui/screen_loads.h"
 
+#include <chrono>
+#include <memory>
+#include <set>
 #include <string>
+#include <vector>
 
 namespace gh2::loading
 {
@@ -74,23 +81,160 @@ namespace gh2::loading
             return script::Node{settings::authentic(key) ? 1u : 0u, script::kInt};
         }
 
-        // {ghc_song_ahead}: with no posters, the parts of a song that are the
-        // same on any difficulty (its notes and audio are not) loading behind
-        // the screen up, let go once that is left, by when the song's screen
-        // has taken them if it is the next. UIManager's: which part of a
-        // change it is in, and the screen up.
+        // A song's screen: the panels of it that are the same on any
+        // difficulty (its notes and audio are not), which can load ahead
+        // behind the menus, and the screen they load ahead as.
+        struct SongScreen
+        {
+            const char *screen, *ahead;
+            std::vector<std::string> panels;
+        };
+        const SongScreen kSongScreens[] = {
+            {"game_screen", "ghc_ahead", {"world_panel", "track_panel", "hud", "mtv_overlay_panel"}},
+            {"practice_game_screen", "ghc_practice_ahead", {"practice_panel", "track_panel", "hud", "mtv_overlay_panel"}}};
+        const SongScreen *songScreenNamed(const std::string &name)
+        {
+            for (const SongScreen &song : kSongScreens)
+                if (name == song.screen)
+                    return &song;
+            return nullptr;
+        }
+
+        // {ghc_song_ahead [screen]}: with no posters, those of that song
+        // screen's (game_screen's if none) loading behind the screen up, let
+        // go once that is left, by when the song's screen has taken them if
+        // it is the next. UIManager's: which part of a change it is in, and
+        // the screen up.
         constexpr uint32_t kChange = 0x28u, kCurrent = 0x40u;
         uint32_t s_aheadOf = 0u; // the screen up as it began
+        const SongScreen *s_ahead = nullptr;
         bool s_asked = false;
         script::Node songAhead(const script::Call &call)
         {
-            if (on())
+            const SongScreen *song = songScreenNamed(call.size() > 1 ? call.symbol(1) : "game_screen");
+            if (on() || !song || (s_ahead && s_ahead != song))
                 return {};
+            std::string panels;
+            for (const std::string &panel : song->panels)
+                panels += " " + panel;
             script::runKept(call.rdram, call.ctx, call.runtime,
-                            "{if {! {exists ghc_ahead}} {new GHScreen ghc_ahead (panels world_panel track_panel hud mtv_overlay_panel)}}"
-                            "{ghc_preload ghc_ahead}");
+                            std::string("{if {! {exists ") + song->ahead + "}} {new GHScreen " + song->ahead +
+                                " (panels" + panels + ")}} {ghc_preload " + song->ahead + "}");
+            s_ahead = song;
             s_asked = true;
             return {};
+        }
+
+        // What a song will draw, for the renderer to upload before it does
+        // (render/frame.h, ahead): every mesh under its panels' directories,
+        // each with its material's passes, taken once they have loaded. A
+        // directory is walked once: it lists itself among its own. Behind
+        // the menus as its parts load ahead, and as its screen is changed
+        // to, the rest: that change waits until all of it is up.
+        std::vector<uint32_t> s_warmMeshes;
+        std::set<uint32_t> s_warmDirs;
+        std::set<std::string> s_walked; // the panels walked
+        constexpr const char *kWarm =
+            "{func ghc_warm_dir ($dir)"
+            " {if $dir {do {$dir iterate Mesh $m {ghc_warm_mesh $m}}"
+            " {$dir iterate ObjectDir $d {if {ghc_warm_new $d} {ghc_warm_dir $d}}}}}}";
+        // The mesh, from the Hmx::Object script has: the whole object it is
+        // part of, as a cast finds it (PsMesh::Copy, 0x19dc78).
+        script::Node warmMesh(const script::Call &call)
+        {
+            const uint32_t object = call.object(1);
+            if (object != 0u)
+                s_warmMeshes.push_back(object +
+                                       static_cast<int32_t>(load<int16_t>(call.rdram, load<uint32_t>(call.rdram, object))));
+            return {};
+        }
+        script::Node warmNew(const script::Call &call)
+        {
+            return {s_warmDirs.insert(call.object(1)).second ? 1u : 0u, script::kInt};
+        }
+        script::Node warmDone(const script::Call &call)
+        {
+            auto draws = ahead() ? std::make_shared<std::vector<DrawCall>>(*ahead())
+                                 : std::make_shared<std::vector<DrawCall>>();
+            for (const uint32_t mesh : s_warmMeshes)
+            {
+                std::shared_ptr<const MeshData> geometry =
+                    capturedMesh(call.rdram, load<uint32_t>(call.rdram, mesh + milo::mesh::kOwner));
+                if (!geometry || geometry->verts.empty() || geometry->indices.empty())
+                    continue;
+                uint32_t mat = load<uint32_t>(call.rdram, mesh + milo::mesh::kMat);
+                if (mat == 0u)
+                    mat = load<uint32_t>(call.rdram, s_addresses->defaultMat);
+                for (; mat != 0u; mat = nextPass(call.rdram, mat))
+                {
+                    DrawCall &draw = draws->emplace_back();
+                    draw.mesh = geometry;
+                    draw.material = readMaterial(call.rdram, mat);
+                }
+            }
+            ahead() = std::move(draws);
+            s_warmMeshes.clear();
+            s_warmDirs.clear();
+            return {};
+        }
+
+        // Those of `panels` not walked yet added to what is uploaded ahead.
+        void walk(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, const std::vector<std::string> &panels)
+        {
+            std::string text;
+            for (const std::string &panel : panels)
+                if (s_walked.insert(panel).second)
+                    text += "{ghc_warm_dir {" + panel + " loaded_dir}}";
+            if (!text.empty())
+                script::runKept(rdram, ctx, runtime, text + "{ghc_warm_done}");
+        }
+        // {ghc_walk_ahead}: the song's parts loaded ahead, once they have.
+        script::Node walkAhead(const script::Call &call)
+        {
+            if (s_ahead)
+                walk(call.rdram, call.ctx, call.runtime, s_ahead->panels);
+            return {};
+        }
+        void letGo()
+        {
+            ahead().reset();
+            s_walked.clear();
+        }
+
+        // UIScreen::ArePanelsLoaded for a song's screen: not until what it
+        // draws is on the GPU too, its panels all walked, or kGateFor after
+        // they loaded for a renderer that never says so.
+        constexpr auto kGateFor = std::chrono::seconds(3);
+        PS2Runtime::RecompiledFunction s_arePanelsLoaded = nullptr;
+        uint32_t s_gated = 0u; // the song screen waited on
+        std::chrono::steady_clock::time_point s_gatedSince;
+        struct LoadedTag;
+        bool onArePanelsLoaded(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const uint32_t screen = GPR_U32(ctx, 4);
+            const SongScreen *song = songScreenNamed(nameOf(rdram, screen));
+            if (!song)
+                return false;
+            const EntryArgs args(ctx);
+            bool ready = runtime->callGuestFunction(rdram, ctx, s_addresses->uiScreenArePanelsLoaded, {screen},
+                                                    s_arePanelsLoaded) != 0u;
+            if (ready)
+            {
+                const auto now = std::chrono::steady_clock::now();
+                if (s_gated != screen)
+                {
+                    s_gated = screen;
+                    s_gatedSince = now;
+                    std::vector<std::string> panels = song->panels;
+                    panels.push_back("game");
+                    walk(rdram, ctx, runtime, panels);
+                }
+                ready = !ahead() || aheadLeft(ahead().get()) == 0u || now - s_gatedSince >= kGateFor;
+            }
+            args.restore(ctx);
+            SET_GPR_U32(ctx, 2, ready ? 1u : 0u);
+            leave(ctx);
+            return true;
         }
 
         // A song left past meta_loading_screen: the bank loader's reset, as
@@ -117,19 +261,38 @@ namespace gh2::loading
                 script::runKept(rdram, ctx, runtime, "{{game get_bank_loader} reset}");
                 args.restore(ctx);
             }
-            if (!s_asked && s_aheadOf == 0u)
-                return;
+            // A song's screen up draws all it was waited on for itself.
+            const bool song = songScreenNamed(nameOf(rdram, current)) != nullptr;
+            if (song && s_gated != 0u)
+            {
+                s_gated = 0u;
+                letGo();
+            }
+            // One cut off by another change waits afresh the next time.
+            else if (!song)
+                s_gated = 0u;
             if (s_asked)
             {
                 s_asked = false;
                 s_aheadOf = current;
                 return;
             }
-            if (current == s_aheadOf)
+            if (s_aheadOf == 0u)
                 return;
-            s_aheadOf = 0u;
             const EntryArgs args(ctx);
-            script::runKept(rdram, ctx, runtime, "{ghc_unpreload ghc_ahead}");
+            if (current == s_aheadOf)
+            {
+                if (s_walked.empty())
+                    script::runKept(rdram, ctx, runtime, std::string("{if {ghc_preloaded ") + s_ahead->ahead +
+                                                             "} {ghc_walk_ahead}}");
+                args.restore(ctx);
+                return;
+            }
+            if (!song)
+                letGo();
+            script::runKept(rdram, ctx, runtime, std::string("{ghc_unpreload ") + s_ahead->ahead + "}");
+            s_aheadOf = 0u;
+            s_ahead = nullptr;
             args.restore(ctx);
         }
 
@@ -210,6 +373,13 @@ namespace gh2::loading
         s_addresses = &addresses;
         script::addCommand("ghc_loading", part);
         script::addCommand("ghc_song_ahead", songAhead);
+        script::addCommand("ghc_warm_mesh", warmMesh);
+        script::addCommand("ghc_warm_new", warmNew);
+        script::addCommand("ghc_warm_done", warmDone);
+        script::addCommand("ghc_walk_ahead", walkAhead);
+        script::runWhenUiReady(kWarm);
+        s_arePanelsLoaded = runtime.lookupFunction(addresses.uiScreenArePanelsLoaded);
+        Override<LoadedTag>::install(runtime, addresses.uiScreenArePanelsLoaded, onArePanelsLoaded);
         EntryHook<FrameTag>::install(runtime, addresses.uiManagerPoll, onFrame);
         Override<ExitingTag>::install(runtime, addresses.ghScreenExiting, onExiting);
         Override<GotoTag>::install(runtime, addresses.uiGotoScreen, onGoto);

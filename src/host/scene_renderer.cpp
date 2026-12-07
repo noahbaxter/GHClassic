@@ -45,6 +45,10 @@ namespace gh2
         using Clock = std::chrono::steady_clock;
         constexpr auto kEvictAfter = std::chrono::seconds(60);
         constexpr uint64_t kScanEvery = 8;     // frames between walks of the caches
+        // How long a frame spends at most uploading what a song loading
+        // behind the menus will draw (Frame::ahead), past which it starts
+        // nothing more: a 360 venue's 150 MB over half a second or so.
+        constexpr auto kAheadTime = std::chrono::milliseconds(3);
 
         // Each frame writes its bones and lighting to its own slot's buffer,
         // so a slot is reused only after its frame has retired.
@@ -887,6 +891,7 @@ namespace gh2
         // a smooth TextureData's), and clamped between two levels.
         VkSampler samplers[4]{};
         std::unordered_map<const TextureData *, GpuTexture> textures;
+        bool madeInVenue = false; // the frame before drew a venue: what it uploaded counts for mostMade
         // What an untextured pass samples, so every pass multiplies by a
         // texture.
         std::shared_ptr<const TextureData> white;
@@ -2556,12 +2561,45 @@ namespace gh2
                 vmaDestroyBuffer(allocator, mesh.tangents, mesh.tangentMemory);
         }
 
+        // Frame::ahead's meshes and maps, uploaded for up to kAheadTime this
+        // frame, those already up kept as if drawn, so the song's first frame
+        // has nothing left to upload. The draws still to go. Called outside
+        // the render pass.
+        size_t uploadAhead(VkCommandBuffer cmd, const std::vector<DrawCall> &draws, uint64_t serial)
+        {
+            const Clock::time_point until = Clock::now() + kAheadTime;
+            size_t left = 0;
+            for (const DrawCall &draw : draws)
+            {
+                const bool room = Clock::now() < until;
+                const Material &m = draw.material;
+                const bool shaded = x360 && shadedX360(draw);
+                const bool mesh = draw.mesh && !draw.mesh->transient;
+                if (!room && !((!m.texture || textures.contains(m.texture.get())) &&
+                               (!shaded || shadings.contains(m.shading.get())) &&
+                               (!mesh || meshes.contains(draw.mesh.get()))))
+                {
+                    ++left;
+                    continue;
+                }
+                if (m.texture)
+                    gpuTexture(cmd, m.texture, serial);
+                if (shaded)
+                    gpuShading(cmd, m.shading, serial);
+                GpuMesh *gpu = mesh ? gpuMesh(draw.mesh, serial) : nullptr;
+                if (gpu && shaded && m.shading->normal)
+                    tangents(*gpu);
+            }
+            return left;
+        }
+
         // The mesh's tangent stream, built the first time it is asked for.
         VkBuffer tangents(GpuMesh &mesh)
         {
             if (mesh.tangents == VK_NULL_HANDLE)
             {
                 const std::vector<float> built = buildTangents(*mesh.source);
+                stats.uploadBytes += built.size() * sizeof(float);
                 if (!createBuffer(built.data(), built.size() * sizeof(float), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
                                   mesh.tangents, mesh.tangentMemory))
                     mesh.tangents = VK_NULL_HANDLE;
@@ -3128,6 +3166,11 @@ namespace gh2
         State &s = *m_state;
         if (!s.ensureAttachments(target, width, height))
             return false;
+        const uint32_t made = s.madeInVenue ? s.stats.meshesCreated + s.stats.texturesCreated : 0u;
+        for (uint32_t most = mostMade(); made > most && !mostMade().compare_exchange_weak(most, made);)
+        {
+        }
+        s.madeInVenue = frame.venue;
         s.stats.meshesCreated = s.stats.texturesCreated = s.stats.evicted = 0u;
         s.stats.uploadBytes = 0u;
         s.frameAt = Clock::now();
@@ -3142,6 +3185,8 @@ namespace gh2
                 frame.draws[i].material.texture ? frame.draws[i].material.texture : s.white;
             drawTextures[i] = s.gpuTexture(cmd, data, serial);
         }
+        if (frame.ahead)
+            aheadSeen(frame.ahead.get(), s.uploadAhead(cmd, *frame.ahead, serial));
 
         // Which draws x360 shading takes, with their map sets.
         std::vector<char> x360Draws(frame.draws.size(), 0);
