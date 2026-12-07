@@ -804,3 +804,8 @@
       )
    )
 }
+; A career's venue and guitarist are picked before its song list: with no
+; loading screen, what any of its songs has loading behind it (ui/loading.h).
+{amend sel_song_screen
+   (TRANSITION_COMPLETE_MSG {ghc_song_ahead} kDataUnhandled)
+}

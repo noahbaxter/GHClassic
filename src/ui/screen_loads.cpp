@@ -36,7 +36,7 @@ namespace gh2::screen_loads
 
         // A song's, which one may be loading ahead of behind the menus
         // (ui/loading.h): never kept, or they stay when it is left.
-        constexpr const char *kSong[] = {"world_panel", "track_panel", "hud", "mtv_overlay_panel"};
+        constexpr const char *kSong[] = {"world_panel", "practice_panel", "track_panel", "hud", "mtv_overlay_panel"};
 
         bool named(uint8_t *rdram, uint32_t panel, const char *is)
         {
