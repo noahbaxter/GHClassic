@@ -22,13 +22,12 @@
 // - A strum whose nearest gem is already played is an overstrum, unless
 //   that gem was just hammered and is still within slop. GH2 aims the
 //   strum at the gem after instead (Swing, GH1 0x280b38).
-// - Every miss counts: GH2 drops one within 50 ms of the last. A miss on a
-//   gem already hit or passed goes to the gem after it. GH2 does that only
-//   for a passed gem (SendMiss, GH1 0x282160).
-// - A HOPO-able gem is passed at slop, where GH2 waits 60 ms more. A gem
-//   waiting on a strum's late frets is passed on time like any other, then
-//   hit if the frets still come in time. GH2 holds the pass until the
-//   strum resolves (CheckForPasses, GH1 0x2818e8, GH2 GemCanBePassed).
+// - A miss on a gem already hit or passed goes to the gem after it. GH2
+//   does that only for a passed gem. Both drop a miss within 50 ms of the
+//   last (SendMiss, GH1 retail 0x2641e0).
+// - A HOPO-able gem is passed at slop, where GH2 waits 60 ms more. Both
+//   hold the pass of a gem waiting on a strum's late frets until the strum
+//   resolves (CheckForPasses, retail 0x263c6c, GH2 GemCanBePassed).
 // - A strum waiting on its frets misses when its 60 ms run out, before the
 //   poll passes gems, and after a hammered gem too. GH2 lets that one go
 //   (TrackBeatMatcher::Poll, GH1 0x280a10).
@@ -183,13 +182,11 @@ namespace gh2::gh1_rules
             return false;
         }
 
-        // Every miss counts, and one on a gem already hit or passed goes to
-        // the gem after.
+        // A miss on a gem already hit or passed goes to the gem after.
         struct SendMissTag;
         void onSendMiss(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
             const TrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
-            watcher.setLastMissMs(-10000.0f);
             const int32_t gem = static_cast<int32_t>(GPR_U32(ctx, 6));
             if (gem != -1 && gem == std::max(watcher.lastHit(), watcher.lastPassed()) && gem + 1 < watcher.gems().size())
                 SET_GPR_U32(ctx, 6, static_cast<uint32_t>(gem + 1));
@@ -201,15 +198,6 @@ namespace gh2::gh1_rules
         {
             const TrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
             ctx->f[0] = watcher.slop() - watcher.sync();
-            leave(ctx);
-            return true;
-        }
-
-        // A gem waiting on a strum's frets is passed on time.
-        struct GemCanBePassedTag;
-        bool onGemCanBePassed(uint8_t *, R5900Context *ctx, PS2Runtime *)
-        {
-            SET_GPR_U32(ctx, 2, 1u);
             leave(ctx);
             return true;
         }
@@ -248,7 +236,6 @@ namespace gh2::gh1_rules
         Override<SwingTag>::install(runtime, addresses.guitarWatcherSwing, gh1Only<onSwing>);
         EntryHook<SendMissTag>::install(runtime, addresses.trackWatcherSendMiss, gh1Only<onSendMiss>);
         Override<SlopTag>::install(runtime, addresses.guitarWatcherSlop, gh1Only<onSlop>);
-        Override<GemCanBePassedTag>::install(runtime, addresses.guitarWatcherGemCanBePassed, gh1Only<onGemCanBePassed>);
         EntryHook<PollTag>::install(runtime, addresses.trackWatcherPoll, gh1Only<onPoll>);
         EntryHook<FretTimeoutTag>::install(runtime, addresses.guitarWatcherCheckForFretTimeout, gh1Only<onCheckForFretTimeout>);
     }
