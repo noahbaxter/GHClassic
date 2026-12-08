@@ -14,8 +14,10 @@
 //   {ghc_play now}                    the time now
 //   {ghc_play gems}                   how many gems the track has
 //   {ghc_play hopos}                  how many of them are HOPOs
-//   {ghc_play gem <i> ms|frets|hopo|played|low|high}  low and high: its lowest
-//                                     and highest fret, as a bit mask
+//   {ghc_play gem <i> ms|frets|hopo|nosustain|phrase|played|low|high}  low
+//                                     and high: its lowest and highest fret,
+//                                     as a bit mask; phrase: its star phrase
+//                                     flags (1 first, 2 in, 4 last)
 //   {ghc_play find lone|hammer|run|repeat <ms>}  the first such gem from then
 //                                     on, or -1. lone: one fret, no HOPO, 400 ms
 //                                     from any other gem. hammer: a one-fret
@@ -42,15 +44,29 @@
 //   {ghc_play pad_lift <ms> <frets>}  a DualShock letting go of those frets
 //   {ghc_play play <i> <count>}       that many gems from it strummed on time,
 //                                     each with only its own frets held
-//   {ghc_play mark <ms> <var> score|streak}  $var set to player 0's then, in
-//                                     order with the actions at that ms
+//   {ghc_play strum_at <ms> <frets>}  every fret let go, those of the bit mask
+//                                     pressed, a strum: 0 strums on no fret
+//   {ghc_play press_at <ms> <frets>}  the bit mask's frets pressed then
+//   {ghc_play strum_only <ms>}        a strum on the frets held
+//   {ghc_play tilt <ms>}              the guitar tilted: star power, if ready
+//   {ghc_play mark <ms> <var> score|streak|hit|miss|pass}  $var set to player
+//                                     0's score or streak then, or how many
+//                                     Player::Hit, Miss or Pass calls this
+//                                     song, in order with the actions at that ms
+//   {ghc_play count hit|miss|pass}    those calls so far this song; each is
+//                                     logged with its gem and time, as is
+//                                     StarPower::MissOrPass's
+//   {ghc_play star energy|state|on}   player 0's star power meter, phrase
+//                                     state (0 none, 1 missed, 2 in, 3 won),
+//                                     and whether it is on
 //   {ghc_play scoring crowd|stars <difficulty>}  the live config's crowd range
 //                                     low end, or top star threshold
 //   {ghc_play idle}                   TRUE once every action has gone in
 //   {ghc_play worst}                  the furthest a strum or fret press has
 //                                     gone in from its time this song, ms: past
 //                                     a frame's half, the game stalled
-//   {ghc_play dump}                   every gem to the log
+//   {ghc_play dump}                   every gem to the log, with its tick,
+//                                     HOPO, no-sustain and phrase flags
 
 #include "addresses.h"
 

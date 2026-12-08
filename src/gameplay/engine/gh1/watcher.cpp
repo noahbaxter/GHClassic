@@ -1,13 +1,11 @@
-// GH1's guitar watcher (TrackBeatMatcher, GH1 debug 0x2805f0): GH2's with
-// these differences, each put back here.
+// GH1's guitar watcher (TrackBeatMatcher, GH1 debug 0x2805f0, retail
+// 0x262d10): GH2's with these differences, each put back here.
 //
-// - A gem is a HOPO when it is one fret, not the same frets as the gem
-//   before, and at most 159 ticks after it (or the song's own threshold,
-//   where it sets one other than 170). GH2's must share no fret with
-//   the gem before and be under the song's hopo_threshold, 170 unless the
-//   song sets one (GameGemList::WillBeNoStrum, GH1 0x277e58).
-// - A gem under 121 ticks long has no sustain. GH2's parser cuts at 160
-//   and under (GH1 0x27f2a8, GH2 0x245ff8).
+// Retail GH1 makes HOPOs and cuts sustains as GH2 does: one fret sharing
+// none with the gem before and under 170 ticks after it, no sustain under
+// 161 ticks (WillBeNoStrum, retail 0x25b5f0; DifficultyParser 0x261c08).
+// The Sep 2005 prototype's 159, same-frets test and 121 are not retail's.
+//
 // - Once every fret is let go, no hammer-on or pull-off counts until the
 //   next strum. A strum counts here even if BeatMatcher::Swing drops it
 //   inside its 52 ms limit. GH2 has no such lock (GuitarController::OnMsg,
@@ -24,13 +22,12 @@
 // - A strum whose nearest gem is already played is an overstrum, unless
 //   that gem was just hammered and is still within slop. GH2 aims the
 //   strum at the gem after instead (Swing, GH1 0x280b38).
-// - Every miss counts: GH2 drops one within 50 ms of the last. A miss on a
-//   gem already hit or passed goes to the gem after it. GH2 does that only
-//   for a passed gem (SendMiss, GH1 0x282160).
-// - A HOPO-able gem is passed at slop, where GH2 waits 60 ms more. A gem
-//   waiting on a strum's late frets is passed on time like any other, then
-//   hit if the frets still come in time. GH2 holds the pass until the
-//   strum resolves (CheckForPasses, GH1 0x2818e8, GH2 GemCanBePassed).
+// - A miss on a gem already hit or passed goes to the gem after it. GH2
+//   does that only for a passed gem. Both drop a miss within 50 ms of the
+//   last (SendMiss, GH1 retail 0x2641e0).
+// - A HOPO-able gem is passed at slop, where GH2 waits 60 ms more. Both
+//   hold the pass of a gem waiting on a strum's late frets until the strum
+//   resolves (CheckForPasses, retail 0x263c6c, GH2 GemCanBePassed).
 // - A strum waiting on its frets misses when its 60 ms run out, before the
 //   poll passes gems, and after a hammered gem too. GH2 lets that one go
 //   (TrackBeatMatcher::Poll, GH1 0x280a10).
@@ -53,7 +50,6 @@
 #include "ps2_runtime_macros.h"
 
 #include <algorithm>
-#include <bit>
 #include <cmath>
 #include <unordered_map>
 
@@ -62,14 +58,9 @@ namespace gh2::gh1_rules
     namespace
     {
         using guest::BeatMatcher;
-        using guest::GameGem;
         using guest::GameGemList;
         using guest::GuitarTrackWatcherImpl;
-        using guest::MultiGemInfo;
         using guest::TrackWatcherImpl;
-
-        constexpr int32_t kGh1HopoTicks = 159, kGh2HopoTicks = 170;
-        constexpr int32_t kGh1SustainTicks = 121;
 
         const Addresses *s_addresses = nullptr;
         // Each guitar watcher's: a strum since every fret was last let go.
@@ -81,28 +72,6 @@ namespace gh2::gh1_rules
             const guest::Object::Virtual getNow = watcher.parent().getNow();
             runtime->callGuestFunction(rdram, ctx, getNow.function, {getNow.self});
             return ctx->f[0];
-        }
-
-        // Asked of each gem as the chart is read: GH1's HOPO rule, and its
-        // sustain cutoff alongside. A song's own threshold in place of
-        // GH2's 170 (a custom song's, or songs.dta's) stands for GH1's 159.
-        struct WillBeNoStrumTag;
-        bool onWillBeNoStrum(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
-        {
-            const GameGemList list(rdram, GPR_U32(ctx, 4));
-            const MultiGemInfo info(rdram, GPR_U32(ctx, 5));
-            info.setNoSustain(info.ticks() < kGh1SustainTicks);
-            bool hopo = false;
-            if (list.size() > 0)
-            {
-                const GameGem last = list[list.size() - 1];
-                const int32_t own = list.hopoThreshold();
-                hopo = info.slots() != last.slots() && std::popcount(info.slots()) == 1 &&
-                       info.tick() - last.tick() <= (own == kGh2HopoTicks ? kGh1HopoTicks : own);
-            }
-            SET_GPR_U32(ctx, 2, hopo ? 1u : 0u);
-            leave(ctx);
-            return true;
         }
 
         // s_strummed, for the lock once every fret is let go: cleared with a
@@ -213,13 +182,11 @@ namespace gh2::gh1_rules
             return false;
         }
 
-        // Every miss counts, and one on a gem already hit or passed goes to
-        // the gem after.
+        // A miss on a gem already hit or passed goes to the gem after.
         struct SendMissTag;
         void onSendMiss(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
             const TrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
-            watcher.setLastMissMs(-10000.0f);
             const int32_t gem = static_cast<int32_t>(GPR_U32(ctx, 6));
             if (gem != -1 && gem == std::max(watcher.lastHit(), watcher.lastPassed()) && gem + 1 < watcher.gems().size())
                 SET_GPR_U32(ctx, 6, static_cast<uint32_t>(gem + 1));
@@ -231,15 +198,6 @@ namespace gh2::gh1_rules
         {
             const TrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
             ctx->f[0] = watcher.slop() - watcher.sync();
-            leave(ctx);
-            return true;
-        }
-
-        // A gem waiting on a strum's frets is passed on time.
-        struct GemCanBePassedTag;
-        bool onGemCanBePassed(uint8_t *, R5900Context *ctx, PS2Runtime *)
-        {
-            SET_GPR_U32(ctx, 2, 1u);
             leave(ctx);
             return true;
         }
@@ -273,13 +231,11 @@ namespace gh2::gh1_rules
         EntryHook<FretButtonUpTag>::install(runtime, addresses.guitarWatcherFretButtonUp, onFretButtonUp);
         EntryHook<PadPressTag>::install(runtime, addresses.beatMatcherSwing, gh1Only<onPadPress>);
         Override<WatcherTypeTag>::install(runtime, addresses.controllerTypeToTrackWatcherType, gh1Only<onWatcherType>);
-        Override<WillBeNoStrumTag>::install(runtime, addresses.willBeNoStrum, gh1Only<onWillBeNoStrum>);
         Override<TryToHopoTag>::install(runtime, addresses.guitarWatcherTryToHopo, gh1Only<onTryToHopo>);
         Override<CanHopoTag>::install(runtime, addresses.guitarWatcherCanHopo, gh1Only<onCanHopo>);
         Override<SwingTag>::install(runtime, addresses.guitarWatcherSwing, gh1Only<onSwing>);
         EntryHook<SendMissTag>::install(runtime, addresses.trackWatcherSendMiss, gh1Only<onSendMiss>);
         Override<SlopTag>::install(runtime, addresses.guitarWatcherSlop, gh1Only<onSlop>);
-        Override<GemCanBePassedTag>::install(runtime, addresses.guitarWatcherGemCanBePassed, gh1Only<onGemCanBePassed>);
         EntryHook<PollTag>::install(runtime, addresses.trackWatcherPoll, gh1Only<onPoll>);
         EntryHook<FretTimeoutTag>::install(runtime, addresses.guitarWatcherCheckForFretTimeout, gh1Only<onCheckForFretTimeout>);
     }

@@ -2,6 +2,8 @@
 
 #include "guest/beatmatch.h"
 #include "guest/data_array.h"
+#include "guest/song_db.h"
+#include "guest/star_power.h"
 #include "hook.h"
 #include "script.h"
 
@@ -32,6 +34,8 @@ namespace gh2::scripted_play
             kPadTap,  // `slots` pressed on a DualShock, each a swing
             kPadLift, // `slots` let go on a DualShock
             kMark,    // $var set to player 0's score or streak
+            kTilt,    // the guitar tilted up and back: star power deploys if ready
+            kStrumOnly, // a strum on the frets held, none pressed or let go
         };
 
         struct Action
@@ -40,7 +44,7 @@ namespace gh2::scripted_play
             Kind kind;
             uint32_t slots = 0u;
             std::string var;
-            bool streak = false;
+            std::string what = "score"; // a mark's: score, streak, or a count of hit, miss or pass
         };
 
         const Addresses *s_addresses = nullptr;
@@ -50,6 +54,9 @@ namespace gh2::scripted_play
         float s_frame = 0.0f;      // and how far it moved
         float s_worst = 0.0f;      // the furthest a strum or fret press has gone in from its time, this song
         std::vector<Action> s_queue; // by time, those at one time in the order given
+        uint32_t s_player = 0u;      // the Player the last hit, miss or pass went to
+        int s_hits = 0, s_misses = 0, s_passes = 0; // Player::Hit, Miss and Pass calls this song
+        bool s_starOn = false;       // its star power, as last logged
 
         GuitarTrackWatcherImpl watcher(uint8_t *rdram)
         {
@@ -188,11 +195,31 @@ namespace gh2::scripted_play
                 break;
             case Kind::kMark:
                 what = "mark";
-                script::run(pad.rdram, pad.ctx, pad.runtime,
-                            "{set $" + action.var + " {player0 " + (action.streak ? "current_streak" : "score") + "}}");
+                if (action.what == "hit" || action.what == "miss" || action.what == "pass")
+                    script::run(pad.rdram, pad.ctx, pad.runtime,
+                                "{set $" + action.var + " " +
+                                    std::to_string(action.what == "hit" ? s_hits : action.what == "miss" ? s_misses : s_passes) +
+                                    "}");
+                else
+                    script::run(pad.rdram, pad.ctx, pad.runtime,
+                                "{set $" + action.var + " {player0 " +
+                                    (action.what == "streak" ? "current_streak" : "score") + "}}");
+                break;
+            case Kind::kStrumOnly:
+                what = "strum";
+                pad.strum();
+                break;
+            case Kind::kTilt:
+                what = "tilt";
+                if (s_player)
+                {
+                    pad.runtime->callGuestFunction(pad.rdram, pad.ctx, s_addresses->playerSetMercurySwitch, {s_player, 1u});
+                    pad.runtime->callGuestFunction(pad.rdram, pad.ctx, s_addresses->playerSetMercurySwitch, {s_player, 0u});
+                }
                 break;
             }
-            if (action.kind != Kind::kRelease && action.kind != Kind::kPadLift && action.kind != Kind::kMark)
+            if (action.kind != Kind::kRelease && action.kind != Kind::kPadLift && action.kind != Kind::kMark &&
+                action.kind != Kind::kTilt)
                 s_worst = std::max(s_worst, std::abs(now - action.at));
             std::cerr << "[play] " << what << " at " << now << " ms, " << now - action.at << " from " << action.at
                       << std::endl;
@@ -212,10 +239,22 @@ namespace gh2::scripted_play
                 s_held = 0u;
                 s_frame = 0.0f;
                 s_worst = 0.0f;
+                s_hits = s_misses = s_passes = 0;
+                s_player = 0u;
+                s_starOn = false;
             }
             else if (now >= s_last)
                 s_frame = std::min(now - s_last, 100.0f);
             s_last = now;
+            if (s_player)
+            {
+                // star power going on or off, to the log
+                const bool on =
+                    guest::StarPower(rdram, load<uint32_t>(rdram, s_player + 0xa4u)).active();
+                if (on != s_starOn)
+                    std::cerr << "[play] star " << (on ? "on" : "off") << " at " << matcher.now() << " ms" << std::endl;
+                s_starOn = on;
+            }
             if (s_queue.empty() || s_queue.front().at > now + s_frame / 2.0f)
                 return;
             const EntryArgs args(ctx);
@@ -228,6 +267,31 @@ namespace gh2::scripted_play
             }
             args.restore(ctx);
         }
+
+        // Player::Hit(float ms, int gem, ...), Miss and Pass(float ms, int
+        // gem), and StarPower::MissOrPass(int gem): each to the log with the
+        // song time, so a scenario's log shows what the rules made of its
+        // actions. The gem StarPower is given is the one a phrase is lost on.
+        template <int Kind>
+        void onPlayerEvent(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
+        {
+            static constexpr const char *kNames[] = {"hit", "miss", "pass", "star missorpass"};
+            if (!s_matcher)
+                return;
+            if (Kind < 3)
+                s_player = GPR_U32(ctx, 4);
+            (Kind == 0 ? s_hits : Kind == 1 ? s_misses : Kind == 2 ? s_passes : s_hits) += Kind < 3 ? 1 : 0;
+            std::cerr << "[play] " << kNames[Kind] << " gem " << static_cast<int32_t>(GPR_U32(ctx, 5)) << " at "
+                      << BeatMatcher(rdram, s_matcher).now() << " ms";
+            if (Kind == 1 || Kind == 2)
+                std::cerr << ", given " << ctx->f[12] << " ms";
+            std::cerr << std::endl;
+        }
+
+        struct HitLogTag;
+        struct MissLogTag;
+        struct PassLogTag;
+        struct StarMissLogTag;
 
         struct DtorTag;
         void onDtor(uint8_t *, R5900Context *ctx, PS2Runtime *)
@@ -298,9 +362,14 @@ namespace gh2::scripted_play
                 return script::floatNode(s_worst);
             if (op == "dump")
             {
+                // and its star phrase flags (SongDB's: 1 first, 2 in, 4 last)
+                const guest::SongDbTrack phrases =
+                    guest::SongDb(call.rdram, load<uint32_t>(call.rdram, s_addresses->theSongDb)).track(track.track());
                 for (int i = 0; i < count; ++i)
-                    std::cerr << "[play] gem " << i << " " << gems[i].ms() << " ms, frets " << int(gems[i].slots())
-                              << (gems[i].hopo() ? " hopo" : "") << std::endl;
+                    std::cerr << "[play] gem " << i << " " << gems[i].ms() << " ms, tick " << gems[i].tick()
+                              << ", frets " << int(gems[i].slots()) << (gems[i].hopo() ? " hopo" : "")
+                              << (gems[i].noSustain() ? " nosustain" : "") << " phrase " << int(phrases.flags(i))
+                              << std::endl;
                 return integer(count);
             }
             if (op == "find" && track.address)
@@ -330,8 +399,41 @@ namespace gh2::scripted_play
             }
             if (op == "mark")
             {
-                queue({call.number(2), Kind::kMark, 0u, call.symbol(3), call.symbol(4) == "streak"});
+                queue({call.number(2), Kind::kMark, 0u, call.symbol(3), call.symbol(4)});
                 return integer(1);
+            }
+            if (op == "strum_only")
+            {
+                queue({call.number(2), Kind::kStrumOnly});
+                return integer(1);
+            }
+            if (op == "strum_at" || op == "press_at")
+            {
+                queue({call.number(2), op == "strum_at" ? Kind::kStrum : Kind::kPress,
+                       static_cast<uint32_t>(call.number(3))});
+                return integer(1);
+            }
+            if (op == "tilt")
+            {
+                queue({call.number(2), Kind::kTilt});
+                return integer(1);
+            }
+            if (op == "count")
+            {
+                const std::string what = call.symbol(2);
+                return integer(what == "hit" ? s_hits : what == "miss" ? s_misses : s_passes);
+            }
+            if (op == "star")
+            {
+                // Player 0's StarPower (Player+0xa4): its energy (*+0x70),
+                // state (+0x58: none, missed, in a phrase, captured), on (+0x2c).
+                if (!s_player)
+                    return integer(-1);
+                const guest::StarPower star(call.rdram, load<uint32_t>(call.rdram, s_player + 0xa4u));
+                const std::string what = call.symbol(2);
+                if (what == "energy")
+                    return script::floatNode(load<float>(call.rdram, load<uint32_t>(call.rdram, star.address + 0x70u)));
+                return integer(what == "state" ? star.state() : star.active() ? 1 : 0);
             }
             const int i = static_cast<int>(call.number(2));
             if (op == "gem" && gemAt(i))
@@ -349,6 +451,12 @@ namespace gh2::scripted_play
                 }
                 if (field == "hopo")
                     return integer(gems[i].hopo() ? 1 : 0);
+                if (field == "nosustain")
+                    return integer(gems[i].noSustain() ? 1 : 0);
+                if (field == "phrase")
+                    return integer(guest::SongDb(call.rdram, load<uint32_t>(call.rdram, s_addresses->theSongDb))
+                                       .track(track.track())
+                                       .flags(i));
                 if (field == "played")
                     return integer(track.played(i) ? 1 : 0);
             }
@@ -387,5 +495,9 @@ namespace gh2::scripted_play
         script::addCommand("ghc_play", command);
         EntryHook<PollTag>::install(runtime, addresses.beatMatcherPoll, onPoll);
         EntryHook<DtorTag>::install(runtime, addresses.beatMatcherDtor, onDtor);
+        EntryHook<HitLogTag>::install(runtime, addresses.playerHit, onPlayerEvent<0>);
+        EntryHook<MissLogTag>::install(runtime, addresses.playerMiss, onPlayerEvent<1>);
+        EntryHook<PassLogTag>::install(runtime, addresses.playerPass, onPlayerEvent<2>);
+        EntryHook<StarMissLogTag>::install(runtime, addresses.starPowerMissOrPass, onPlayerEvent<3>);
     }
 }

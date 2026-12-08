@@ -180,9 +180,10 @@ namespace gh2
         uint32_t songDbIsInStarPhrase;
         uint32_t penalizeAsksStarPhraseStart; // where Player::Penalize's IsStarPhraseStart returns to
         uint32_t passAsksStarPhraseStart;     // and Player::Pass's
-        uint32_t starPowerHitAsksStarPhraseStart; // and StarPower::Hit's
         uint32_t playerHit;              // Player::Hit
-        uint32_t playerPoll;             // Player::Poll
+        uint32_t playerMiss;             // Player::Miss(float ms, int gem)
+        uint32_t playerPass;             // Player::Pass(float ms, int gem)
+        uint32_t playerPoll;            // Player::Poll
         uint32_t playerIsInBounds;       // Player::IsInBounds(const GameGem &)
         uint32_t gameConfigGetPracticeBounds; // GameConfig::GetPracticeBounds(int &, int &)
         uint32_t enterAsksPracticeBounds;     // where GamePanel::Enter's GetPracticeBounds returns to
@@ -619,8 +620,9 @@ namespace gh2
         .songDbIsInStarPhrase = 0x11da90u,
         .penalizeAsksStarPhraseStart = 0x1117d0u,
         .passAsksStarPhraseStart = 0x111410u,
-        .starPowerHitAsksStarPhraseStart = 0x11e468u,
         .playerHit = 0x1111d0u,
+        .playerMiss = 0x111320u,
+        .playerPass = 0x111358u,
         .playerPoll = 0x1110d8u,
         .playerIsInBounds = 0x111448u,
         .gameConfigGetPracticeBounds = 0x127008u,

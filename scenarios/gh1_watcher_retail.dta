@@ -1,0 +1,94 @@
+; GH1's watcher against retail GH1 (.planning/note-engine/gh1-retail-behaviour.md):
+; Even Rats on expert, the same gems and inputs the retail game was played
+; with under PCSX2 (gh1test.py watcher). The gems around each case are played
+; on time; each case's hits, misses and passes are counted from 50 ms before
+; its gem to 450 ms after.
+;
+; close, gem 733: a strum on no fret 70 ms after it, orange pressed at +104
+; (a wrong fret on the waiting strum: a miss), a strum at +137 (outside the
+; window: a miss 33 ms after the first). Retail drops the second.
+; spaced, gem 764: the same, the second strum at +237. Both count.
+; pending, gems 767 and 984: a strum on no fret at +84, the gem's fret at
+; +134, inside the strum's 60 ms. Retail holds the pass while the strum waits,
+; so the gem is hit and never passed.
+(needs gh1)
+#include common/first_boot.dta
+{note_engine set gh1}
+{gamecfg set mode quickplay}
+{quickplay song_defaults 0}
+{{game get_player_config 0} set_difficulty expert}
+{game set_song evenrats}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+{player0 set_crowd_rating_active FALSE}
+
+{ghc_play play 700 33}
+{set $t {ghc_play gem 733 ms}}
+{ghc_play release {+ {ghc_play gem 732 ms} 150}}
+{ghc_play mark {- $t 50} close_m0 miss}
+{ghc_play mark {- $t 50} close_p0 pass}
+{ghc_play strum_at {+ $t 70} 0}
+{ghc_play press_at {+ $t 104} 16}
+{ghc_play strum_only {+ $t 137}}
+{ghc_play release {+ $t 400}}
+{ghc_play mark {+ $t 450} close_m1 miss}
+{ghc_play mark {+ $t 450} close_p1 pass}
+
+{ghc_play play 734 30}
+{set $t {ghc_play gem 764 ms}}
+{ghc_play release {+ {ghc_play gem 763 ms} 150}}
+{ghc_play mark {- $t 50} spaced_m0 miss}
+{ghc_play mark {- $t 50} spaced_p0 pass}
+{ghc_play strum_at {+ $t 70} 0}
+{ghc_play press_at {+ $t 104} 16}
+{ghc_play strum_only {+ $t 237}}
+{ghc_play release {+ $t 400}}
+{ghc_play mark {+ $t 450} spaced_m1 miss}
+{ghc_play mark {+ $t 450} spaced_p1 pass}
+
+{ghc_play play 765 2}
+{set $t {ghc_play gem 767 ms}}
+{ghc_play release {+ {ghc_play gem 766 ms} 150}}
+{ghc_play mark {- $t 50} pend_m0 miss}
+{ghc_play mark {- $t 50} pend_p0 pass}
+{ghc_play mark {- $t 50} pend_h0 hit}
+{ghc_play strum_at {+ $t 84} 0}
+{ghc_play press_at {+ $t 134} {ghc_play gem 767 low}}
+{ghc_play release {+ $t 400}}
+{ghc_play mark {+ $t 450} pend_m1 miss}
+{ghc_play mark {+ $t 450} pend_p1 pass}
+{ghc_play mark {+ $t 450} pend_h1 hit}
+
+{ghc_play play 768 216}
+{set $t {ghc_play gem 984 ms}}
+{ghc_play release {+ {ghc_play gem 983 ms} 150}}
+{ghc_play mark {- $t 50} pend2_m0 miss}
+{ghc_play mark {- $t 50} pend2_p0 pass}
+{ghc_play mark {- $t 50} pend2_h0 hit}
+{ghc_play strum_at {+ $t 84} 0}
+{ghc_play press_at {+ $t 134} {ghc_play gem 984 low}}
+{ghc_play release {+ $t 400}}
+{ghc_play mark {+ $t 450} pend2_m1 miss}
+{ghc_play mark {+ $t 450} pend2_p1 pass}
+{ghc_play mark {+ $t 450} pend2_h1 hit}
+
+(wait_until {ghc_play idle} 400)
+(wait 0.5)
+(print close {- $close_m1 $close_m0} {- $close_p1 $close_p0} spaced {- $spaced_m1 $spaced_m0} {- $spaced_p1 $spaced_p0})
+(print pending {- $pend_m1 $pend_m0} {- $pend_p1 $pend_p0} {- $pend_h1 $pend_h0} pending2 {- $pend2_m1 $pend2_m0} {- $pend2_p1 $pend2_p0} {- $pend2_h1 $pend2_h0})
+; Retail: close, one miss and the pass; spaced, two misses and the pass.
+(expect {- $close_m1 $close_m0} 1)
+(expect {- $close_p1 $close_p0} 1)
+(expect {- $spaced_m1 $spaced_m0} 2)
+(expect {- $spaced_p1 $spaced_p0} 1)
+; Retail: each pending gem hit, never passed, no miss.
+(expect {- $pend_h1 $pend_h0} 1)
+(expect {- $pend_p1 $pend_p0} 0)
+(expect {- $pend_m1 $pend_m0} 0)
+(expect {- $pend2_h1 $pend2_h0} 1)
+(expect {- $pend2_p1 $pend2_p0} 0)
+(expect {- $pend2_m1 $pend2_m0} 0)
+(expect {< {ghc_play worst} 20} 1)
+(quit)
