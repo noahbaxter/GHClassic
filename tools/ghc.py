@@ -573,6 +573,8 @@ def arm(out, scenario=None, speed=None, secs=30, disc=None, shot_every=60, env=N
         if songs := re.findall(r"^\(songs ([^)]*)\)", Path(scenario).read_text(), re.M):
             here = Path(scenario).resolve().parent
             settings = ["folders=" + ";".join(str(here / s.strip()) for s in songs), *settings]
+        settings = [*(f"{k}={v}" for k, v in re.findall(r"^\(setting (\w+) ([^)]*)\)", Path(scenario).read_text(), re.M)),
+                    *settings]
     # --set's lines, over the defaults.
     if settings:
         (out / "settings.ini").write_text("".join(f"{s.replace('=', ' = ', 1)}\n" for s in settings))
@@ -595,7 +597,8 @@ def arm(out, scenario=None, speed=None, secs=30, disc=None, shot_every=60, env=N
     if record:
         Path(record).mkdir(parents=True, exist_ok=True)
         cmd += ["--record", str(Path(record).resolve())]
-    cmd += ["--fast-boot", "--seed", "1", "--hidden", "--mute", "--save", str(out / "save.bin"),
+    # boot=true is a boot with its logos and intro movie, to test it.
+    cmd += [*([] if "boot=true" in settings else ["--fast-boot"]), "--seed", "1", "--hidden", "--mute", "--save", str(out / "save.bin"),
             "--settings", str(out / "settings.ini"), "--shots", str(out / "frames"), "--shot-every", str(shot_every)]
 
     # Frames are named by seconds since here, on the clock their mtimes use.

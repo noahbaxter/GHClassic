@@ -27,7 +27,6 @@ namespace gh2::settings
         kFxVolume,
         kStereo,
         kMaintainPitch, // a song at another speed keeps its pitch (content/song_speed.h)
-        kFastBoot,   // straight to the main menu, past the logos and splash
         kLefty,      // player 1's frets mirrored
         kLeftyP2,
         kTrueLeftyFlip, // a lefty player's guitarist plays left-handed too
@@ -70,7 +69,25 @@ namespace gh2::settings
         kPracticeMetronome, // practice clicks each beat, its bar's first another click (content/practice_sounds.h)
         kPracticeNoteClick, // practice clicks each note as it reaches the strikeline
         kPracticeSoloStems, // practice plays the part alone with drum clicks where it can, else the whole song
+        kLoading,     // kLoadingFast or kLoadingAuthentic: what the three below follow on auto
+        kBoot,        // a PartLoading: the logos and the intro movie (ui/fast_boot.h)
+        kSongLoading, // posters into songs and back to the menus (ui/loading.h)
+        kSaving,      // GH2's saving screen, or the card icon in the corner (ui/background_save.h)
         kKeyCount,
+    };
+
+    enum Loading
+    {
+        kLoadingFast,
+        kLoadingAuthentic,
+    };
+
+    // kBoot's, kSongLoading's and kSaving's: as kLoading, the PS2's, or ours.
+    enum PartLoading
+    {
+        kPartAuto,
+        kPartAuthentic,
+        kPartFast,
     };
 
     enum MenuMusic
@@ -179,6 +196,9 @@ namespace gh2::settings
     // defaults has the 360's venue and guitars whatever the pickers say. It
     // can change from one song to the next.
     bool hd(Look look);
+    // Whether kBoot, kSongLoading or kSaving is as the PS2 had it, its
+    // screens up as long, rather than skipped or cut short.
+    bool authentic(Key part);
     // Who says what is played. Until one is given, nothing is the 360's.
     void setPlaying(std::function<Playing()> now);
     // Whether settings.ini holds the key, rather than it taking its default.

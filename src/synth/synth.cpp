@@ -23,7 +23,9 @@
 #include "ps2x/iop/iop_subsystem.h"
 #include "synth/adpcm.h"
 #include "synth/module.h"
+#include "synth/sound_banks.h"
 
+#include <atomic>
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -50,6 +52,8 @@ namespace gh2
         uint8_t *s_rdram = nullptr;
         synth::Module s_module;
         std::vector<synth::Reply> s_held;
+        std::atomic<bool> s_listening{false};
+        std::atomic<float> s_peak{0.0f};
         // When each stream's last position was taken, by stream id.
         std::map<uint32_t, ps2x::host_clock::Clock::time_point> s_positionAt;
 
@@ -267,12 +271,25 @@ namespace gh2
         EntryHook<PollTag>::install(runtime, addresses.ctlClientPoll, deliver);
         EntryHook<StreamPollTag>::install(runtime, addresses.streamEEPoll, lockClock);
         runtime.replaceFunction(addresses.spuStartSend, spuStartSend);
+        synth::installSoundBanks(runtime, addresses);
         setAudioSource(&synth::render);
     }
 
     void synth::render(float *out, size_t frames)
     {
         s_module.render(out, frames);
+        if (!s_listening.load(std::memory_order_relaxed))
+            return;
+        float peak = s_peak.load();
+        for (size_t i = 0; i < frames * 2u; ++i)
+            peak = std::max(peak, std::abs(out[i]));
+        s_peak.store(peak);
+    }
+
+    float synth::takePeak()
+    {
+        s_listening.store(true);
+        return s_peak.exchange(0.0f);
     }
 
     synth::Timeline &synth::timeline()

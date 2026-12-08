@@ -27,13 +27,24 @@ namespace gh2::screen_loads
         PS2Runtime::RecompiledFunction s_checkUnload = nullptr;
         uint32_t s_meta = 0u;
         std::vector<uint32_t> s_kept;
+        // The change now was asked for with the menus up. Out of a song
+        // straight into them (ui/loading.h, no meta_loading_screen between)
+        // the menus load before the song's panels are let go, which are
+        // the song's still and never kept: kept, the next song played the
+        // last one's chart.
+        bool s_fromMenus = false;
 
-        bool isMeta(uint8_t *rdram, uint32_t panel)
+        // A song's, which one may be loading ahead of behind the menus
+        // (ui/loading.h): never kept, or they stay when it is left.
+        constexpr const char *kSong[] = {"world_panel", "practice_panel", "track_panel", "hud", "mtv_overlay_panel"};
+
+        bool named(uint8_t *rdram, uint32_t panel, const char *is)
         {
             const uint32_t object = load<uint32_t>(rdram, panel);
             const uint32_t name = object != 0u ? load<uint32_t>(rdram, object + milo::object::kName) : 0u;
-            return name != 0u && std::strcmp(reinterpret_cast<const char *>(getMemPtr(rdram, name)), "meta") == 0;
+            return name != 0u && std::strcmp(reinterpret_cast<const char *>(getMemPtr(rdram, name)), is) == 0;
         }
+        bool isMeta(uint8_t *rdram, uint32_t panel) { return named(rdram, panel, "meta"); }
 
         // The scene a panel's (file ...) names now, as UIPanel::Load
         // (0x20e2a0) evaluates it: its type's (file ...), "" for none. Some
@@ -98,7 +109,8 @@ namespace gh2::screen_loads
                 args.restore(ctx);
                 return false;
             }
-            if (s_meta == 0u || load<int32_t>(rdram, s_meta + kLoads) < 1)
+            if (!menusUp(rdram) || !s_fromMenus ||
+                std::any_of(std::begin(kSong), std::end(kSong), [&](const char *song) { return named(rdram, panel, song); }))
                 return false;
             if (std::find(s_kept.begin(), s_kept.end(), panel) == s_kept.end())
                 s_kept.push_back(panel);
@@ -161,10 +173,37 @@ namespace gh2::screen_loads
             return {};
         }
 
+        // UIManager's: which part of a screen change it is in, 0 for none.
+        constexpr uint32_t kChange = 0x28u;
+        // LoadMgr's loaders still to run: an STL list, its node at +0x2c.
+        constexpr uint32_t kLoaders = 0x2cu;
+
+        // Host paced through a screen change, a song's loading screen among
+        // them, and while anything loads behind the menus. Looked at as each
+        // frame's UI begins; a change asked for within one is from then on.
+        void pace(uint8_t *rdram, PS2Runtime *runtime, bool changing)
+        {
+            const uint32_t loaders = s_addresses->theLoadMgr + kLoaders;
+            runtime->eeScheduler().setHostPaced(changing || (menusUp(rdram) && load<uint32_t>(rdram, loaders) != loaders));
+        }
+        struct FrameTag;
+        void onFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            pace(rdram, runtime, load<uint32_t>(rdram, GPR_U32(ctx, 4) + kChange) != 0u);
+        }
+        struct ChangeTag;
+        void onChange(uint8_t *rdram, R5900Context *, PS2Runtime *runtime)
+        {
+            s_fromMenus = menusUp(rdram);
+            pace(rdram, runtime, true);
+        }
+
         struct LoadMgrPollTag;
         struct ScreenEnterTag;
         struct ScreenExitTag;
     }
+
+    bool menusUp(uint8_t *rdram) { return s_meta != 0u && load<int32_t>(rdram, s_meta + kLoads) >= 1; }
 
     void install(PS2Runtime &runtime, const Addresses &addresses)
     {
@@ -175,6 +214,8 @@ namespace gh2::screen_loads
         script::addCommand("ghc_preload", preload);
         script::addCommand("ghc_preloaded", preloaded);
         script::addCommand("ghc_unpreload", unpreload);
+        EntryHook<FrameTag>::install(runtime, addresses.uiManagerPoll, onFrame);
+        EntryHook<ChangeTag>::install(runtime, addresses.uiGotoScreen, onChange);
         Unpaced<LoadMgrPollTag>::install(runtime, addresses.loadMgrPoll);
         Unpaced<ScreenEnterTag>::install(runtime, addresses.ghScreenEnter);
         Unpaced<ScreenExitTag>::install(runtime, addresses.ghScreenExit);

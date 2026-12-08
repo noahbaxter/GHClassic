@@ -19,6 +19,9 @@ namespace gh2
     // How far down a scripted run holds the whammy, 0 to 1 (0 lets go).
     void setScriptedWhammy(float down);
 
+    // Every seat's buttons held now, a scripted run's too.
+    uint16_t buttonsDown();
+
     // The bit for an action by its name (host/bindings.h), or for up, down,
     // left or right; 0 for anything else.
     uint16_t padButton(const std::string &name);

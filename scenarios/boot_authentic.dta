@@ -1,0 +1,11 @@
+; boot true (ui/fast_boot.h): the logos, each up three seconds, and the
+; intro movie, then as a first boot goes: a save with no profiles gets the
+; guitar help. Without it (every other scenario, --fast-boot) the guitar
+; help comes straight after the save's check, about 8 s in where this is 45.
+; Steps wait while the movie plays.
+(setting boot true)
+(wait_until {== {ui current_screen} cut_scene_screen} 120)
+(wait_screen guitar_help_screen 120)
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(quit)

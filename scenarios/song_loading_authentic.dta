@@ -1,0 +1,43 @@
+; song_loading true (ui/loading.h): the song's poster and meta_loading_screen
+; back to the menus up about as long as retail's in PCSX2, timed from the
+; change to the screen after settled. GH2: 8.3 s into Shout at the Devil in
+; Battle, 4.8 s back to the main menu. GH1: 9.3 s into I Love Rock and Roll
+; in its arena (8.3 into Cochise in the small club), 3.5 s back. A press
+; lets either go once what follows has loaded.
+(setting song_loading true)
+(needs gh1)
+#include common/first_boot.dta
+(wait 2)
+{gamecfg set mode quickplay}
+{{game get_player_config 0} set_difficulty expert}
+{game set_song shoutatthedevil}
+{game set_quickplay}
+{game set_venue battle}
+{ui goto_screen loading_screen}
+(wait_until {&& {== {ui current_screen} game_screen} {! {ui in_transition}}} 30)
+(wait 6)
+{meta_loading_goto main_screen}
+(wait_until {&& {== {ui current_screen} main_screen} {! {ui in_transition}}} 30)
+(wait 2)
+; Pressed: under 4.5 s in and 2.5 back, where they are 8.3 and 4.8.
+{ui goto_screen loading_screen}
+(wait 1.5)
+(press green)
+(wait_until {&& {== {ui current_screen} game_screen} {! {ui in_transition}}} 3)
+(wait 6)
+{meta_loading_goto main_screen}
+(wait 1)
+(press green)
+(wait_until {&& {== {ui current_screen} main_screen} {! {ui in_transition}}} 1.5)
+(wait 2)
+{game set_song iloverockandroll}
+{campaigns venues_from gh1}
+{game set_venue arena}
+{ui goto_screen loading_screen}
+(wait_until {== {ui current_screen} loading_screen} 10)
+(expect {campaigns look} gh1)
+(wait_until {&& {== {ui current_screen} game_screen} {! {ui in_transition}}} 30)
+(wait 6)
+{meta_loading_goto main_screen}
+(wait_until {&& {== {ui current_screen} main_screen} {! {ui in_transition}}} 30)
+(quit)

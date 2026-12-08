@@ -1,0 +1,85 @@
+; song_loading false (ui/loading.h): a song's first frames upload nothing of
+; what it draws but what the difficulty adds (its notes): the venue went up
+; behind the menus while its parts loaded ahead, or, pressed before they
+; had, as its screen was changed to, which waited for it. Career from its
+; song list, quickplay with song defaults pressed at once on its difficulty,
+; practice from its own, and a song after one whose change was cut off. 431
+; meshes and 150 textures in one frame when not.
+(setting song_loading false)
+#include common/first_boot.dta
+{gamecfg set mode career}
+{campaign set_profile_name "The Testers" 0}
+{ui goto_screen sel_song_screen}
+(wait_screen sel_song_screen 30)
+(wait_until {ghc_preloaded ghc_ahead} 20)
+(wait_until {== {ghc_ahead_left} 0} 10)
+{{game get_player_config 0} set autoplay TRUE}
+{ghc_most_made}
+(press green)
+(wait_screen game_screen 20)
+(wait 2)
+(expect {< {ghc_most_made} 100} 1)
+{meta_loading_nosave_goto main_screen}
+(wait_until {&& {== {ui current_screen} main_screen} {! {ui in_transition}}} 10)
+(wait 1)
+{quickplay song_defaults 1}
+{gamecfg set mode quickplay}
+{setlist select gh2}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 1)
+(press green)
+(wait_screen qp_diff_screen)
+(wait 0.2)
+{{game get_player_config 0} set autoplay TRUE}
+{ghc_most_made}
+(press green)
+(wait_screen game_screen 20)
+(wait 2)
+(expect {< {ghc_most_made} 100} 1)
+{meta_loading_nosave_goto main_screen}
+(wait_until {&& {== {ui current_screen} main_screen} {! {ui in_transition}}} 10)
+(wait 1)
+{gamecfg set mode practice}
+{game set_song shoutatthedevil}
+{gamecfg set_track 0 0}
+{ui goto_screen practice_diff_screen}
+(wait_screen practice_diff_screen)
+(wait_until {ghc_preloaded ghc_practice_ahead} 20)
+(wait_until {== {ghc_ahead_left} 0} 10)
+{{game get_player_config 0} set autoplay TRUE}
+{ghc_most_made}
+(press green)
+(wait_screen practice_game_screen 20)
+(wait 2)
+(expect {< {ghc_most_made} 100} 1)
+; A change to the song cut off while it waits (GotoScreen cancels it), then
+; another song pressed at once past the 3 s cap: that one waits too.
+{meta_loading_nosave_goto main_screen}
+(wait_until {&& {== {ui current_screen} main_screen} {! {ui in_transition}}} 10)
+(wait 1)
+{quickplay song_defaults 0}
+{gamecfg set mode quickplay}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 1)
+(press green)
+(wait_screen qp_diff_screen)
+(wait 0.3)
+(press green)
+(wait_until {&& {ui in_transition} {!= {ghc_ahead_left} -1}} 10)
+{ui goto_screen qp_selsong_screen}
+(wait_until {&& {== {ui current_screen} qp_selsong_screen} {! {ui in_transition}}} 10)
+(wait 4)
+(press down)
+(wait 0.5)
+(press green)
+(wait_screen qp_diff_screen)
+(wait 0.2)
+{{game get_player_config 0} set autoplay TRUE}
+{ghc_most_made}
+(press green)
+(wait_screen game_screen 20)
+(wait 2)
+(expect {< {ghc_most_made} 100} 1)
+(quit)

@@ -16,6 +16,9 @@ namespace gh2
 
         // The mix, as the audio device pulls it: see host/audio.h.
         void render(float *out, size_t frames);
+        // The loudest sample mixed since the last call, from the first on:
+        // whether a sound asked for was heard (dev/scenario.cpp).
+        float takePeak();
         // Sounds played at the song's time (synth/timeline.h).
         Timeline &timeline();
         // The song's audio is made at `percent` speed with its pitch kept,

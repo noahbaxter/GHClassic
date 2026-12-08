@@ -237,6 +237,7 @@ namespace gh2
         // The menus' camera turn between screens (ui/transitions.h).
         uint32_t ghScreenEnter;                  // GHScreen::Enter(UIScreen *from)
         uint32_t ghScreenExit;                   // GHScreen::Exit(UIScreen *to)
+        uint32_t ghScreenExiting;                // GHScreen::Exiting
         uint32_t ghScreenCheckAnimateTransition; // GHScreen::CheckAnimateTransition
         uint32_t ghScreenForwards;               // bool: the turn on, not back
         // What holds a screen's input (ui/transitions.h).
@@ -260,10 +261,16 @@ namespace gh2
         uint32_t delayThread;
         uint32_t ctlClientPoll;
         uint32_t spuStartSend;
+        uint32_t spuAlloc;
+        uint32_t synthLoadMiloBank;  // Synth::LoadMiloBank(int slot, char const *, bool async)
+        uint32_t synthIsBankLoaded;  // Synth::IsBankLoaded(int slot)
+        uint32_t metaPanelLoadsBank; // MetaPanel::Load after its LoadMiloBank
+        uint32_t metaPanelAsksBank;  // MetaPanel::IsLoaded after its IsBankLoaded
         uint32_t metaMusicPoll;
         uint32_t metaMusicStop;
         uint32_t videoProviderGetVideoData; // VideoProvider::GetVideoData(Symbol) const
         uint32_t metaPanelPoll;
+        uint32_t metaPanelExiting;
         uint32_t metaPanelPickLoopIndex; // (int size)
         uint32_t systemConfig3; // SystemConfig(Symbol, Symbol, Symbol)
         uint32_t randomInt;     // RandomInt(lo, hi), hi exclusive
@@ -408,6 +415,9 @@ namespace gh2
         uint32_t rndEnvironCurrent; // RndEnviron::sCurrent
         uint32_t synthServerHandler; // the handler CtlServerInit stores
         uint32_t synthServerBuffer;  // its RPC server's receive buffer
+        uint32_t spuHeapEnd;         // SPUAlloc's: where its sound RAM ends,
+        uint32_t spuHeapFree;        // how much of it is free,
+        uint32_t spuFreeBlocks;      // and its free blocks, an STL list
         uint32_t theTaskMgr;
         uint32_t theOptions; // Options*
         uint32_t theGameConfig; // GameConfig*
@@ -665,6 +675,7 @@ namespace gh2
         .uiGotoScreen = 0x214d48u,
         .ghScreenEnter = 0x145cf8u,
         .ghScreenExit = 0x145f80u,
+        .ghScreenExiting = 0x146088u,
         .ghScreenCheckAnimateTransition = 0x145dc8u,
         .ghScreenForwards = 0x3da34cu,
         .uiTriggerIsBlocking = 0x21b2a0u,
@@ -685,10 +696,16 @@ namespace gh2
         .delayThread = 0x2f7dd8u,
         .ctlClientPoll = 0x22dc68u,
         .spuStartSend = 0x231a78u,
+        .spuAlloc = 0x231628u,
+        .synthLoadMiloBank = 0x227358u,
+        .synthIsBankLoaded = 0x227488u,
+        .metaPanelLoadsBank = 0x13476cu,
+        .metaPanelAsksBank = 0x1347ccu,
         .metaMusicPoll = 0x21f180u,
         .metaMusicStop = 0x21f668u,
         .videoProviderGetVideoData = 0x11b350u,
         .metaPanelPoll = 0x134850u,
+        .metaPanelExiting = 0x134918u,
         .metaPanelPickLoopIndex = 0x1349d8u,
         .systemConfig3 = 0x2a8700u,
         .randomInt = 0x2d9d10u,
@@ -832,6 +849,9 @@ namespace gh2
         .rndEnvironCurrent = 0x3de358u,
         .synthServerHandler = 0x3de454u,
         .synthServerBuffer = 0x484340u,
+        .spuHeapEnd = 0x3de468u,
+        .spuHeapFree = 0x3de46cu,
+        .spuFreeBlocks = 0x494494u,
         .theTaskMgr = 0x51ee40u,
         .theOptions = 0x3da2e8u,
         .theGameConfig = 0x3da308u,

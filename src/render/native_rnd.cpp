@@ -90,6 +90,7 @@ namespace gh2
             previous() = std::move(frame);
             frame = Frame{};
             frame.serial = serial;
+            frame.ahead = ahead();
             for (uint32_t i = 0; i < 4; ++i)
                 frame.clear[i] = load<float>(rdram, rnd + milo::rnd::kClearColor + i * 4u);
             const int32_t width = load<int32_t>(rdram, rnd + milo::rnd::kWidth);

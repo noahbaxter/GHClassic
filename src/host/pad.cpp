@@ -103,6 +103,14 @@ namespace gh2
         }
     }
 
+    uint16_t buttonsDown()
+    {
+        uint16_t down = s_scripted.load(std::memory_order_relaxed);
+        for (int seat = 0; seat < kSeats; ++seat)
+            down |= hostPad(seat).pressed;
+        return down;
+    }
+
     uint16_t padButton(const std::string &name)
     {
         if (name == "up" || name == "down")

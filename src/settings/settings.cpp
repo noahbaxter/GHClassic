@@ -85,7 +85,6 @@ namespace gh2::settings
             // Retail's practice slices the song to keep it, on its own
             // slowed files.
             {"maintain_pitch", Type::kBool, 0, 1, 1, 1},
-            {"fast_boot", Type::kBool, 0, 1, 1, 0},
             {"lefty", Type::kBool, 0, 1, 1, 0},
             {"lefty_p2", Type::kBool, 0, 1, 1, 0},
             {"true_lefty_flip", Type::kBool, 0, 1, 1, 1},
@@ -146,6 +145,10 @@ namespace gh2::settings
             {"practice_metronome", Type::kBool, 0, 1, 1, 0},
             {"practice_note_click", Type::kBool, 0, 1, 1, 0},
             {"practice_solo_stems", Type::kBool, 0, 1, 1, 1},
+            {"loading", Type::kChoice, 0, 1, 1, kLoadingAuthentic, "fast authentic"},
+            {"boot", Type::kChoice, 0, 2, 1, kPartAuto, "auto true false"},
+            {"song_loading", Type::kChoice, 0, 2, 1, kPartAuto, "auto true false"},
+            {"saving", Type::kChoice, 0, 2, 1, kPartAuto, "auto true false"},
         };
 
         const Entry *entryNamed(const std::string &name)
@@ -265,6 +268,14 @@ namespace gh2::settings
                     continue;
                 const Entry *entry = entryNamed(pair->first);
                 int value = 0;
+                // 0.9.3's fast_boot, which every file then had: true, its
+                // default, is boot's auto, and false keeps the logos.
+                if (pair->first == "fast_boot")
+                {
+                    if (pair->second == "false")
+                        state.value[kBoot] = kPartAuthentic;
+                    continue;
+                }
                 if (!entry || !parse(*entry, pair->second, value))
                 {
                     std::cerr << "[settings] " << file << ":" << number << ": ignored: " << ini::trim(line) << std::endl;
@@ -366,6 +377,12 @@ namespace gh2::settings
             // a PS2 model in a 360 room only looks flatter than its own.
             return playing.inVenue ? venue : get(kCharacters) == kHd || get(kGuitars) == kHd;
         }
+    }
+
+    bool authentic(Key part)
+    {
+        const int own = get(part);
+        return own == kPartAuto ? get(kLoading) == kLoadingAuthentic : own == kPartAuthentic;
     }
 
     bool isSet(Key key)

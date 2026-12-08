@@ -63,11 +63,11 @@
       }
    }
 }
-; The song started: with song defaults, cast as its own game casts it, in
+; What the song plays with: with song defaults, cast as its own game casts it, in
 ; its own game's venues, its guitarist and guitar picked again by what is
 ; unlocked ({quickplay cast}); else as picked, the venue in its own game's
 ; venues.
-{func ghc_qp_play
+{func ghc_qp_cast
    {if_else {quickplay song_defaults}
       {do
          {campaigns venues_from {ghc_venue_game {setlist shown}}}
@@ -81,6 +81,9 @@
    }
    {ghc_custom_start FALSE}
    {campaigns text_outfit {game get_character_outfit}}
+}
+{func ghc_qp_play
+   {ghc_qp_cast}
    {ui goto_screen loading_screen}
 }
 ; A custom song's audio and chart for the instrument played, guitar or
