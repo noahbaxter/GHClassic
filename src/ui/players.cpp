@@ -106,22 +106,40 @@ namespace gh2
         // (ui/seat_colors.h), a picture of its own for each, its bitmap
         // ui/image/gen/ghc_poster_<game>_<seat>.png_ps2 naming it: a player's
         // Start menu (dta/profiles.dta). Drawn from the 360's poster where
-        // that disc is, else the PS2's.
+        // that disc is, else the PS2's. GH1's menus take GH1's own, its
+        // saving poster, stored on its side: turned upright it is GH2's
+        // shape, stretched onto the same card as GH2's.
         void seatPosters()
         {
             textures::Source base{0u, "ui/gen/dialog.milo_ps2", "dl_poster.tex", true};
             if (const auto xbox = games::disc("gh2x"))
                 base = {*xbox, "ui/gen/dialog.milo_xbox", "dl_poster.tex"};
+            const auto gh1 = games::disc("gh1");
             for (const seat_colors::Game &game : seat_colors::kGames)
                 for (size_t seat = 0; seat < game.seats.size(); ++seat)
                 {
                     const std::string name = std::string("ghc_poster_") + game.game + "_" + std::to_string(seat);
-                    textures::Source source = base;
+                    const bool upright = gh1 && std::string_view(game.game) == "gh1";
+                    textures::Source source =
+                        upright ? textures::Source{*gh1, "ghui/image/gen/error.png_ps2", "", true} : base;
                     source.variant = name;
                     const uint32_t id = textures::add(source);
                     textures::addEdit(id,
-                                      [to = game.seats[seat]](TextureData &data)
+                                      [to = game.seats[seat], upright](TextureData &data)
                                       {
+                                          if (upright)
+                                          {
+                                              // A quarter turn left.
+                                              std::vector<uint8_t> turned(data.rgba.size());
+                                              for (uint32_t y = 0; y < data.width; ++y)
+                                                  for (uint32_t x = 0; x < data.height; ++x)
+                                                      std::copy_n(data.rgba.begin() +
+                                                                      ((x * data.width) + (data.width - 1u - y)) * 4u,
+                                                                  4, turned.begin() + (y * data.height + x) * 4u);
+                                              data.rgba = std::move(turned);
+                                              std::swap(data.width, data.height);
+                                              data.mips.clear();
+                                          }
                                           recolor(data.rgba, to);
                                           for (std::vector<uint8_t> &mip : data.mips)
                                               recolor(mip, to);

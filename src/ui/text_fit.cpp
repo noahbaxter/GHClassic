@@ -149,7 +149,8 @@ namespace gh2::text_fit
         //                                            words onto at most that
         //                                            many, "" past the last;
         //                                            n -1, how many lines it
-        //                                            takes
+        //                                            takes; n -2, that many if
+        //                                            no word is cut, else 0
         script::Node textFitCommand(const script::Call &call)
         {
             const std::string op = call.symbol(1);
@@ -244,6 +245,18 @@ namespace gh2::text_fit
                     it = s_wrapped.begin();
                 }
                 const std::vector<std::string> &lines = it->second;
+                if (call.number(7) < -1.0f)
+                {
+                    std::string words, kept;
+                    for (const char c : std::get<0>(key))
+                        if (c != ' ' || (!words.empty() && words.back() != ' '))
+                            words += c;
+                    while (!words.empty() && words.back() == ' ')
+                        words.pop_back();
+                    for (const std::string &line : lines)
+                        kept += (kept.empty() ? "" : " ") + line;
+                    return {kept == words ? static_cast<uint32_t>(lines.size()) : 0u, script::kInt};
+                }
                 if (call.number(7) < 0.0f)
                     return {static_cast<uint32_t>(lines.size()), script::kInt};
                 const size_t n = static_cast<size_t>(call.number(7));
