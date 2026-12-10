@@ -34,16 +34,28 @@
             (sv_fest.btn {$this set_venue_map_frame 5} {game set_venue fest})
             (sv_arena.btn {$this set_venue_map_frame 6} {game set_venue arena})}}))
 
-; GH1's letter is to the band by name, and lists seven deductions where the
-; game counts five (CashAwardScreen's set_deduction).
+; GH1's letter is to the band by name. Its seven deductions are the scene's
+; own lines, where GH2's draws four from its jokes (cashaward_screen's
+; set_deduction) and puts the total on the first: each is a fixed share of a
+; gross the band's cut is 5% of (GH1's endgame.dta, cashaward's
+; show_next_award).
 (cashaward_panel
    (needs cashaward)
-   (enter
-      {ca_bandname.lbl set_localized_text {campaign profile_name {campaign profile_slot}}}
-      {ca_blurb6.lbl set_showing FALSE}
-      {ca_num6.lbl set_showing FALSE}
-      {ca_blurb7.lbl set_showing FALSE}
-      {ca_num7.lbl set_showing FALSE}))
+   (enter {ca_bandname.lbl set_localized_text {campaign profile_name {campaign profile_slot}}})
+   (= set_deduction ($num $data) TRUE)
+   (= set_total_pay
+      ($amount)
+      {do
+         ($gross {int {/ {cashaward_screen get new_cash} 0.05}})
+         {ca_grossnum.lbl set_localized_text {sprintf "$%d" $gross}}
+         {$this show_fee ca_num1.lbl $gross 0.26}
+         {$this show_fee ca_num2.lbl $gross 0.21}
+         {$this show_fee ca_num3.lbl $gross 0.09}
+         {$this show_fee ca_num4.lbl $gross 0.12}
+         {$this show_fee ca_num5.lbl $gross 0.15}
+         {$this show_fee ca_num6.lbl $gross 0.04}
+         {$this show_fee ca_num7.lbl $gross 0.08}})
+   (= show_fee ($lbl $gross $pct) {$lbl set_localized_text {sprintf "-$%d" {int {* $pct $gross}}}}))
 
 ; GH1's newspaper for a new status has the character's photo, lines that
 ; take the band's name, and lines that are the character's (GH1's
