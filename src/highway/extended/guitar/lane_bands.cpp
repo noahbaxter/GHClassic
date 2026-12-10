@@ -136,7 +136,12 @@ namespace gh2::guitar
             store<float>(rdram, added.gem + kGemTailStart, -kBandBefore);
             const int player =
                 static_cast<int>(runtime->callGuestFunction(rdram, ctx, s_addresses->trackConfigPlayer, {config}));
-            s_bandGems[added.gem] = {game.slots(), banded, open ? int(chart->openBandGap) : -1, added.track, player};
+            // A lefty player's lanes mirrored, as their gems are (Options:
+            // an int a player at +0x1c, 0x10d9f8).
+            const uint32_t options = load<uint32_t>(rdram, s_addresses->theOptions);
+            const bool lefty = options != 0u && load<uint32_t>(rdram, options + 0x1cu + 4u * uint32_t(player)) != 0u;
+            const int gap = !open || chart->openBandGap < 0 ? -1 : lefty ? 4 - chart->openBandGap : chart->openBandGap;
+            s_bandGems[added.gem] = {game.slots(), banded, gap, added.track, player};
         }
 
         // GemRep::EnableDuration, which lends the rep a tail: a band's, its
