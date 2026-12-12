@@ -14,8 +14,9 @@
 // off the disc.
 // --content adds another disc's archive, searched after the game disc's, in
 // the order given; --content=<disc> is the same in one argument, as
-// RecompLauncher passes a disc the player may not have picked. --mods serves the files under a folder by their paths in
-// the archive, ahead of every disc. --scenario runs a file of steps
+// RecompLauncher passes a disc the player may not have picked. --mods serves
+// the files under a folder by their paths in the archive, ahead of every
+// disc. --scenario runs a file of steps
 // (dev/scenario.h). --speed runs the game's clock that many times real time,
 // hidden and muted only, as nothing else paces it. --fast-boot boots
 // straight to the press-start splash, past the logos' padding and the intro
