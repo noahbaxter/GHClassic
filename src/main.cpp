@@ -1,7 +1,7 @@
 // GH Classic's entry point: the player's GH2 disc, and options for unattended
 // runs.
 //
-//   GHClassic [disc] [--content <disc>]... [--mods <dir>] [--scenario <file>] [--hidden] [--mute] [--speed <x>]
+//   GHClassic [disc] [--content <disc> | --content=<disc>]... [--mods <dir>] [--scenario <file>] [--hidden] [--mute] [--speed <x>]
 //            [--fast-boot] [--seed <n>] [--cheats] [--save <file>] [--import-card <ps2>] [--export-card <ps2>]
 //            [--settings <file>] [--shots <dir>] [--shot-every <n>] [--record <dir>]
 //            [--res window|native|480p|720p|1080p|1440p|2160p]
@@ -13,8 +13,10 @@
 // in that folder (content/games.h). The game runs from that executable, read
 // off the disc.
 // --content adds another disc's archive, searched after the game disc's, in
-// the order given. --mods serves the files under a folder by their paths in
-// the archive, ahead of every disc. --scenario runs a file of steps
+// the order given; --content=<disc> is the same in one argument, as
+// RecompLauncher passes a disc the player may not have picked. --mods serves
+// the files under a folder by their paths in the archive, ahead of every
+// disc. --scenario runs a file of steps
 // (dev/scenario.h). --speed runs the game's clock that many times real time,
 // hidden and muted only, as nothing else paces it. --fast-boot boots
 // straight to the press-start splash, past the logos' padding and the intro
@@ -68,6 +70,7 @@
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -188,6 +191,12 @@ int main(int argc, char *argv[])
                 return 1;
             contentGiven = true;
         }
+        else if (arg.rfind("--content=", 0) == 0)
+        {
+            if (!gh2::ark::addDisc(arg.substr(std::strlen("--content="))))
+                return 1;
+            contentGiven = true;
+        }
         else if (arg == "--mods" && hasValue)
         {
             if (!gh2::ark::addFolder(argv[++i]))
@@ -291,7 +300,10 @@ int main(int argc, char *argv[])
     std::cerr << "[settings] " << gh2::settings::describe() << std::endl;
 
     // A player who takes a newer release is sent to it and not into this one.
-    if (!hostOptions.hidden && gh2::settings::get(gh2::settings::kCheckUpdates) && gh2::update::offer())
+    // RecompLauncher (RECOMPLAUNCHER=1) installs every release itself.
+    const char *launcher = std::getenv("RECOMPLAUNCHER");
+    const bool launched = launcher && std::string(launcher) == "1";
+    if (!hostOptions.hidden && !launched && gh2::settings::get(gh2::settings::kCheckUpdates) && gh2::update::offer())
         return 0;
 
     // The disc, and this build's executable on it, before any window opens.

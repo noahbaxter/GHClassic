@@ -1,0 +1,131 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "noahbaxter/GHClassic",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Guitar Hero II (PS2) disc image (.chd, .iso or .bin), USA or Europe/Australia",
+      "help": "Every game here plays on Guitar Hero II's disc, so it's needed for all of them.",
+      "formats": [{ "type": "file", "extensions": ["chd", "iso", "bin"] }],
+      "check": { "ids": ["SLUS-21447", "SLES-54442"] }
+    },
+    {
+      "id": "gh1",
+      "label": "Your Guitar Hero (PS2) disc image (.chd, .iso or .bin)",
+      "formats": [{ "type": "file", "extensions": ["chd", "iso", "bin"] }],
+      "check": { "ids": ["SLUS-21224", "SLES-54093", "SLES-54132"] }
+    },
+    {
+      "id": "gh2x",
+      "label": "Your Guitar Hero II (Xbox 360) disc image (.iso)",
+      "formats": [{ "type": "file", "extensions": ["iso"] }],
+      "check": { "ids": ["415607E7"] }
+    },
+    {
+      "id": "gh80s",
+      "label": "Your Guitar Hero Encore: Rocks the 80s (PS2) disc image (.chd, .iso or .bin)",
+      "formats": [{ "type": "file", "extensions": ["chd", "iso", "bin"] }],
+      "check": { "ids": ["SLUS-21586", "SLES-54859"] }
+    }
+  ],
+  "start": {
+    "program": ["GHClassic.exe", "GHClassic.app", "GHClassic"],
+    "args": ["--data", "{data}", "{input:game}"]
+  },
+  "games": [
+    { "id": "gh1", "name": "Guitar Hero", "args": ["--content={input:gh1}"], "inputs": ["gh1"] },
+    { "id": "gh2", "name": "Guitar Hero II", "console": "ps2" },
+    { "id": "gh2x", "name": "Guitar Hero II (Xbox 360)", "console": "x360", "args": ["--content={input:gh2x}"], "inputs": ["gh2x"] },
+    { "id": "gh80s", "name": "Guitar Hero Encore: Rocks the 80s", "args": ["--content={input:gh80s}"], "inputs": ["gh80s"] }
+  ],
+  "saves": ["{data}/save.bin", "{data}/settings.ini", "{data}/input.ini"],
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [{ "path": "{data}/settings.ini" }]
+    }
+  ],
+  "settings": [
+    {
+      "id": "fullscreen", "label": "Fullscreen", "group": "Display",
+      "help": "F11 switches in the game too, and the game keeps what you left it on.",
+      "choices": [
+        { "label": "Off", "set": { "display/fullscreen": "false" } },
+        { "label": "On", "set": { "display/fullscreen": "true" } }
+      ],
+      "defaults": { "display/fullscreen": "false" }
+    },
+    {
+      "id": "widescreen", "label": "Widescreen", "group": "Display",
+      "choices": [
+        { "label": "On", "set": { "display/widescreen": "true" } },
+        { "label": "Off", "set": { "display/widescreen": "false" } }
+      ],
+      "defaults": { "display/widescreen": "true" }
+    },
+    {
+      "id": "vsync", "label": "V-Sync", "group": "Display",
+      "help": "Locks the frame rate to your monitor's refresh rate.",
+      "choices": [
+        { "label": "On", "set": { "display/vsync": "true" } },
+        { "label": "Off", "set": { "display/vsync": "false" } }
+      ],
+      "defaults": { "display/vsync": "true" }
+    },
+    {
+      "id": "fps", "label": "Frame Rate Cap", "group": "Display",
+      "help": "60 is the PS2's own.",
+      "choices": [
+        { "label": "60", "set": { "display/frame_rate_cap": "60" } },
+        { "label": "120", "set": { "display/frame_rate_cap": "120" } },
+        { "label": "144", "set": { "display/frame_rate_cap": "144" } },
+        { "label": "Uncapped", "set": { "display/frame_rate_cap": "0" } }
+      ],
+      "defaults": { "display/frame_rate_cap": "60" }
+    },
+    {
+      "id": "msaa", "label": "Anti-Aliasing", "group": "Display",
+      "help": "Samples per pixel. More is smoother and slower.",
+      "choices": [
+        { "label": "Off", "set": { "display/msaa": "1" } },
+        { "label": "2x", "set": { "display/msaa": "2" } },
+        { "label": "4x", "set": { "display/msaa": "4" } },
+        { "label": "8x", "set": { "display/msaa": "8" } }
+      ],
+      "defaults": { "display/msaa": "4" }
+    },
+    {
+      "id": "scale", "label": "Render Scale", "group": "Display",
+      "help": "How much of the window's size the picture is drawn at.",
+      "choices": [
+        { "label": "50%", "set": { "display/render_scale": "50" } },
+        { "label": "75%", "set": { "display/render_scale": "75" } },
+        { "label": "100%", "set": { "display/render_scale": "100" } },
+        { "label": "150%", "set": { "display/render_scale": "150" } },
+        { "label": "200%", "set": { "display/render_scale": "200" } }
+      ],
+      "defaults": { "display/render_scale": "100" }
+    },
+    {
+      "id": "fastboot", "label": "Boot Logos and Intro", "group": "System",
+      "choices": [
+        { "label": "Skip", "set": { "system/fast_boot": "true" } },
+        { "label": "Play", "set": { "system/fast_boot": "false" } }
+      ],
+      "defaults": { "system/fast_boot": "true" }
+    }
+  ],
+  "folders": {
+    "saves": [{ "path": "{data}" }],
+    "logs": [{ "path": "{data}" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Open Data Folder", "help": "Your saves, settings, controller bindings and the log.", "open": "saves" }
+  ],
+  "system": {
+    "linux": { "glibc": "2.35", "graphics": { "vulkan": "1.0" } },
+    "windows": { "graphics": { "vulkan": "1.0" } }
+  }
+}
