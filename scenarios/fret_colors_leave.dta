@@ -1,0 +1,111 @@
+; What the HIGHWAY menu (ui/dta/fret_colors.dta) took for its preview put back
+; as it goes: by red, the part picked before with it; by another screen coming
+; up over it; and, P2's controller gone with a color of theirs half picked, by
+; red from P1, that color as it was.
+(needs gh80s)
+#include common/first_boot.dta
+(device guitar)
+(device pad)
+(press down guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{ui goto_screen main_screen}
+(wait_screen main_screen 10)
+(wait 1.5)
+{gamecfg set_track 0 1}
+(expect {gamecfg get_track_type 0} 0)
+(press start guitar)
+(wait 0.8)
+(press down guitar)
+(wait 0.3)
+(press down guitar)
+(wait 0.4)
+(press green guitar)
+(wait_screen ghc_fret_colors_screen 15)
+(wait 2)
+(expect {gamecfg get mode} practice)
+(expect {gamecfg get_track_type 0} 2)
+(press red guitar)
+(wait_screen main_screen 10)
+(wait 1.5)
+(expect {gamecfg get mode} quickplay)
+(expect {gamecfg get_track_type 0} 0)
+(expect $ghc_fret_quiet 0)
+; Another screen up over it.
+(press start guitar)
+(wait 0.8)
+(press down guitar)
+(wait 0.3)
+(press down guitar)
+(wait 0.4)
+(press green guitar)
+(wait_screen ghc_fret_colors_screen 15)
+(wait 2)
+(expect $ghc_fret_quiet 1)
+{ui goto_screen options_screen}
+(wait_screen options_screen 10)
+(wait 1.5)
+(expect {gamecfg get mode} quickplay)
+(expect {gamecfg get_track_type 0} 0)
+(expect $ghc_fret_quiet 0)
+{ui goto_screen main_screen}
+(wait_screen main_screen 10)
+(wait 1)
+; P2's, and their controller gone.
+(press start pad)
+(wait_screen ghc_profile_screen 10)
+(wait 1)
+{ghc_profile make 1 "Bravo"}
+{ui goto_screen main_screen}
+(wait_screen main_screen 10)
+(wait 1)
+; P1 lefty, kept with Alpha; P2 not.
+{options set_lefty 0 TRUE}
+(wait 0.5)
+(expect {options get_lefty 0} 1)
+(expect {options get_lefty 1} 0)
+(press start pad)
+(wait 0.8)
+(press down pad)
+(wait 0.3)
+(press down pad)
+(wait 0.4)
+(press green pad)
+(wait_screen ghc_fret_colors_screen 15)
+(wait 2)
+; Its track as P2 plays, not lefty.
+(expect {options get_lefty 0} 0)
+; While it is there, P1's other buttons are nothing.
+(press green guitar)
+(wait 0.4)
+(expect {ghc_fret_colors_screen get picking} 0)
+(press green pad)
+(wait 0.3)
+(press down pad)
+(wait 0.4)
+(expect {ghc_profile fret_color 1 0} 7)
+(unplug pad)
+(wait 2)
+(press red guitar)
+(wait_screen main_screen 10)
+(wait 1.5)
+(expect {gamecfg get mode} quickplay)
+(expect $ghc_fret_quiet 0)
+(expect {ghc_profile fret_color 1 0} 6)
+(expect {options get_lefty 0} 1)
+(expect {options get_lefty 1} 0)
+; Nothing of a song left behind the menus: their sounds still there for the
+; splash and another game's main menu, which each play a lick of them.
+{ui goto_screen splash_screen}
+(wait_screen splash_screen 10)
+(wait 1)
+{ui goto_screen options_screen}
+(wait_screen options_screen 10)
+(wait 1)
+{campaigns switch gh80s}
+(wait 2)
+(expect {campaigns active} gh80s)
+{ui goto_screen main_screen}
+(wait_screen main_screen 10)
+(wait 1)
+(quit)

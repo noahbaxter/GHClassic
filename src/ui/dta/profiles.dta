@@ -208,14 +208,47 @@
       (plate_pad (7.3 4.7))
       (plate_tall 26)
       (plate_dz 20.7)
-      ; The face's eyes, which the bar always covers: its left and right
-      ; against the title's middle, in the dialog's units. The name is
-      ; centred in the bar, which sits as near the title's middle as that
-      ; lets it.
+      ; The name and its bar about [name_x] right of the title's middle,
+      ; turned [name_turn] degrees as the face is, along [name_axis] (its
+      ; cosine and sine, the sine not below 0). Along that line from there
+      ; the face's eyes, which the bar covers where it can; it sits as near
+      ; them as the poster's field lets it, [name_field]: its left, right,
+      ; bottom and top from there, a gap inside the border. A name takes
+      ; the biggest size up to [name_size] at which it fits there on at
+      ; most [name_lines] lines, broken only between words, each
+      ; under the last as the label spaces them, [name_pitch]'s first plus
+      ; its second times the size against the title's.
+      (name_x 0)
+      (name_turn 0)
+      (name_axis (1 0))
       (plate_eyes (-24.2 43.5))
-      ; The widest a name is, at the poster's width, in the help bar's
-      ; units; a wider one shrinks to fit.
-      (header_room 250)
+      (name_field (-109 119 -300 92))
+      (name_lines 2)
+      (name_pitch (18 28))
+      (pitch ($size) {'+' {elem [name_pitch] 0} {'*' $size {elem [name_pitch] 1}}})
+      ; How tall the bar is for $lines lines at $size of the title's.
+      (bar_tall
+         ($lines $size)
+         {'+' {'+' {'*' 2 {elem [plate_pad] 1}} {'*' $size [plate_tall]}} {'*' {'-' $lines 1} {$this pitch $size}}}
+      )
+      ; Where along the line a bar $tall high may reach, its corners inside
+      ; [name_field]: [span_lo] to [span_hi].
+      (span_lo 0)
+      (span_hi 0)
+      (span
+         ($tall)
+         {do
+            ($c {elem [name_axis] 0})
+            ($s {elem [name_axis] 1})
+            ($h {/ $tall 2.0})
+            {set [span_lo] {/ {'+' {elem [name_field] 0} {'*' $h $s}} $c}}
+            {set [span_hi] {/ {'-' {elem [name_field] 1} {'*' $h $s}} $c}}
+            {if {> $s 0.001}
+               {set [span_lo] {max [span_lo] {/ {'+' {elem [name_field] 2} {'*' $h $c}} $s}}}
+               {set [span_hi] {min [span_hi] {/ {'-' {elem [name_field] 3} {'*' $h $c}} $s}}}
+            }
+         }
+      )
       (header
          ($seat)
          {$this tilt prof_title_tag.txt dl_title.lbl}
@@ -226,43 +259,81 @@
          {do
             ($lbl {$this find ghc_name.lbl})
             ($group {{dialog find dl_title.lbl} get trans_parent})
-            ($x {elem [title_was] 0})
+            ($x {'+' {elem [title_was] 0} [name_x]})
             ($y {elem [title_was] 1})
             ($z {'+' {elem [title_was] 2} [name_lift]})
-            {$this fit_name {$this badge_text $seat} [header_room]}
+            ($lines {$this fit_name {text_fit upper {$this badge_text $seat}}})
             {do
                ($size {/ {$lbl get text_size} [title_size_was]})
                ($left {elem [plate_eyes] 0})
                ($right {elem [plate_eyes] 1})
                ($wide
                   {max {'-' $right $left}
-                     {'+' {'*' 2 {elem [plate_pad] 0}}
-                        {'*' [name_dialog]
-                           {text_fit label_width {text_fit upper {$this badge_text $seat}} $lbl {$lbl get text_size}}}}})
-               ($tall {'+' {'*' 2 {elem [plate_pad] 1}} {'*' [plate_tall] $size}})
-               ; As near the title's middle as covers both eyes.
-               ($mid {'+' $x {max {'-' $right {/ $wide 2.0}} {min {'+' $left {/ $wide 2.0}} 0}}})
+                     {'+' {'*' 2 {elem [plate_pad] 0}} {'*' [name_dialog] [name_wide]}}})
+               ($tall {$this bar_tall $lines $size})
+               ; As near the middle as covers both eyes, inside the field
+               ; (fit_name left its span).
+               ($along
+                  {max {'+' [span_lo] {/ $wide 2.0}}
+                     {min {'-' [span_hi] {/ $wide 2.0}}
+                        {max {'-' $right {/ $wide 2.0}} {min {'+' $left {/ $wide 2.0}} 0}}}})
+               ; The lines' middle where one line's is, the label's lines
+               ; going up from its last.
+               ($drop {/ {'*' {'-' $lines 1} {$this pitch $size}} 2.0})
                {$lbl set trans_parent $group}
                {$lbl set color [title_ink]}
-               {$lbl set_local_pos $mid $y $z}
+               {$lbl set_local_rot 0 [name_turn] 0}
+               {$lbl set_local_pos
+                  {'+' $x {'+' {'*' $along {elem [name_axis] 0}} {'*' $drop {elem [name_axis] 1}}}}
+                  $y
+                  {'+' $z {'-' {'*' $along {elem [name_axis] 1}} {'*' $drop {elem [name_axis] 0}}}}}
                {$lbl set_showing TRUE}
-               {prof_plate_mid.mesh set trans_parent $group}
+               ; The bar on the name, so it turns with it.
+               {prof_plate_mid.mesh set trans_parent $lbl}
                {prof_plate_mid.mesh set_local_rot 0 0 0}
-               {ghc_box_put $this prof_plate {'-' $mid {/ $wide 2.0}} $y {'+' $z {'*' [plate_dz] $size}} $wide $tall 0 0}
+               {ghc_box_put $this prof_plate {/ $wide -2.0} 0 {'+' {'*' [plate_dz] $size} $drop} $wide $tall 0 0}
                {prof_plate_mid.mesh set_showing TRUE}
             }
          }
       )
-      ; $text on the name's label, at [name_size] of the title's, smaller
-      ; to fit $room of the help bar's units: measured as drawn, in capitals.
+      ; $text, in capitals, on the name's label at the biggest size up to
+      ; [name_size] of the title's at which it fits the field on at most
+      ; [name_lines] lines, words whole, fewer lines first, each step a
+      ; little smaller; its widest line's width [name_wide] in the label's
+      ; units, and its bar's span. Returns how many lines.
+      (name_wide 0)
       (fit_name
-         ($text $room)
+         ($text)
          {do
             ($lbl {$this find ghc_name.lbl})
             ($size {'*' [title_size_was] [name_size]})
-            ($wide {text_fit label_width {text_fit upper $text} $lbl $size})
-            {$lbl set text_size {'*' $size {min 1 {/ {/ $room [name_scale]} $wide}}}}
-            {$lbl set_localized_text $text}
+            ($room 0)
+            ($lines 0)
+            ($shown "")
+            {while {&& {== $lines 0} {> $size 4}}
+               {foreach_int $n 1 {'+' [name_lines] 1}
+                  {if {== $lines 0}
+                     {$this span {$this bar_tall $n {/ $size [title_size_was]}}}
+                     {set $room
+                        {/ {'-' {'-' [span_hi] [span_lo]} {'*' 2 {elem [plate_pad] 0}}} [name_dialog]}}
+                     {set $lines {text_fit wrap $text $lbl $size $room $n -2}}
+                  }
+               }
+               {if {== $lines 0} {set $size {'*' $size 0.98}}}
+            }
+            {set $lines {max $lines 1}}
+            {$lbl set width 4000}
+            {set [name_wide] 0}
+            {foreach_int $i 0 $lines
+               {do
+                  ($line {text_fit wrap $text $lbl $size $room $lines $i})
+                  {set [name_wide] {max [name_wide] {text_fit label_width $line $lbl $size}}}
+                  {set $shown {if_else {== $i 0} $line {sprint $shown "\n" $line}}}
+               }
+            }
+            {$lbl set text_size $size}
+            {$lbl set_localized_text $shown}
+            $lines
          }
       )
       ; What seat $seat's badge says after its tag: its holder, else
@@ -378,15 +449,16 @@
             {>= $joined 0}
          }
       )
-      ; A seated player's Start: their menu on GH2's popup poster, the
+      ; A seated player's Start: their menu on GH2's popup poster (GH1's
+      ; saving poster in GH1's menus, [looks]), the
       ; dialog panel their screen lists (dialog.dta's), put up in front of
       ; the screen with the dimmer behind, without the dialog's own wall,
       ; light and stickers, so the screen stays where it is. The profile's
       ; name barred across the face's eyes, the seat's ring on its emblem,
       ; then its rows: CHANGE PROFILE, to the profile screen; the player's
-      ; LEFTY FLIP, ticked in its box; their NOTE SPEED and HWY LENGTH, each
-      ; tuned by strumming once picked, a profile's alone
-      ; (highway/note_speed.h); then DROP OUT, signing out and freeing the
+      ; LEFTY FLIP, ticked in its box; HIGHWAY, the profile's colors, notes,
+      ; note speed and highway length (fret_colors.dta); then DROP OUT,
+      ; signing out and freeing the
       ; seat, P2 moving up for P1, the last one out back to the splash. This
       ; panel works them, from the seat's controller alone.
       (poster FALSE)
@@ -397,47 +469,15 @@
       ; text group. The first's height under the title's and each next's,
       ; in the dialog's units, their size against the title's, and the
       ; picked one's scale.
-      (rows (ghc_profile_change ghc_profile_lefty ghc_profile_speed ghc_profile_length ghc_profile_drop))
+      (rows (ghc_profile_change ghc_profile_lefty ghc_profile_frets ghc_profile_drop))
       (row_top -12)
       (row_pitch -28)
       (row_size 0.75)
       (row_focus 1.12)
-      ; The picked row. A speed or length is a profile's alone.
+      ; The picked row. HIGHWAY is a profile's alone.
       (pick 0)
-      (usable
-         ($i)
-         {do
-            ($row {elem [rows] $i})
-            {cond
-               ({|| {== $row ghc_profile_speed} {== $row ghc_profile_length}} {>= {ghc_profile current [seat]} 0})
-               (TRUE TRUE)
-            }
-         }
-      )
-      ; Row $i's text: a speed or length with its setting after it, as Game
-      ; Settings shows it, between arrows while it is tuned.
-      (row_text
-         ($i)
-         {do
-            ($row {elem [rows] $i})
-            ($key {cond ({== $row ghc_profile_speed} speed) ({== $row ghc_profile_length} length) (TRUE "")})
-            ($value {if_else {== $key ""} "" {ghc_profile shown {ghc_profile pref [seat] $key}}})
-            {cond
-               ({== $key ""} {localize $row})
-               ({== $key [tuning]} {sprint {localize $row} "  < " $value " >"})
-               (TRUE {sprint {localize $row} "  " $value})
-            }
-         }
-      )
-      ; A speed or length being tuned: its key, and its setting as it was
-      ; picked, which red puts back. Strumming steps it [tune_step] tenths,
-      ; from [tune_min] to [tune_max] (Clone Hero's 5 to 20, and Game
-      ; Settings' length).
-      (tuning "")
-      (tune_was 0)
-      (tune_step 5)
-      (tune_min 50)
-      (tune_max 200)
+      (usable ($i) {|| {!= {elem [rows] $i} ghc_profile_frets} {>= {ghc_profile current [seat]} 0}})
+      (row_text ($i) {localize {elem [rows] $i}})
       ; LEFTY FLIP's box, on the help bar after its row's text: the gap to
       ; it, its width and height and its line's, in the help bar's units;
       ; the rows' middle (the title's height on the help bar) and the
@@ -460,12 +500,37 @@
       (row_ink 0)
       ; Its size against the dialog's, all of it on screen.
       (poster_size 0.8)
+      ; Where each game's poster has its face and its black, as above:
+      ; name_x, name_lift, name_turn, name_axis, plate_eyes, name_field,
+      ; row_top, row_pitch, row_size, ring_z. GH2's, and the 80s' on it;
+      ; GH1's own (tint), his head tilted, his eyes lower, the black under
+      ; his collar.
+      (looks
+         (
+            (gh2 0 89 -6 (0.9945 0.1045) (-24.2 43.5) (-114 125 -300 88) -12 -28 0.75 -120)
+            (gh1 -25 92 -24 (0.9135 0.4067) (-32 34) (-105 179 -300 68) -60 -25 0.66 -107)
+         )
+      )
       (open
          ($seat)
          {set [poster] TRUE}
          {$this take $seat}
          {foreach $o [dialog_wall] {{dialog find $o} set_showing FALSE}}
          {$this tint $seat}
+         {do
+            ($look {elem [looks] 0})
+            {foreach $l [looks] {if {== {elem $l 0} {campaigns active}} {set $look $l}}}
+            {set [name_x] {elem $look 1}}
+            {set [name_lift] {elem $look 2}}
+            {set [name_turn] {elem $look 3}}
+            {set [name_axis] {elem $look 4}}
+            {set [plate_eyes] {elem $look 5}}
+            {set [name_field] {elem $look 6}}
+            {set [row_top] {elem $look 7}}
+            {set [row_pitch] {elem $look 8}}
+            {set [row_size] {elem $look 9}}
+            {set [ring_z] {elem $look 10}}
+         }
          {{dialog find dialog.view} set_local_scale [poster_size] [poster_size] [poster_size]}
          {{dialog find dialog.view} set_showing TRUE}
          {do
@@ -486,7 +551,6 @@
             {{dialog find dl_button1.btn} set_showing FALSE}
             {{dialog find dl_button2.btn} set_showing FALSE}
          }
-         {set [tuning] ""}
          {$this build_rows}
          {$this pick_row 0}
          {$this header $seat}
@@ -681,34 +745,13 @@
             {foreach $box (prof_chk prof_chk_in prof_chk_on prof_plate) {ghc_box_show $this $box FALSE}}
          }
       )
-      ; A press on the poster from its seat: strumming a tuned setting steps
-      ; it, green keeps it and red puts it back.
+      ; A press on the poster from its seat.
       (poster_button
          ($button)
          {do
             ($row {elem [rows] [pick]})
             ($strum {|| {== $button kPad_DUp} {== $button kPad_DDown}})
             {cond
-               ({&& {!= [tuning] ""} $strum}
-                  {ghc_profile set_pref [seat] [tuning]
-                     {max [tune_min]
-                        {min [tune_max]
-                           {'+' {ghc_profile pref [seat] [tuning]}
-                              {'*' [tune_step] {if_else {== $button kPad_DUp} 1 -1}}}}}}
-                  {ghc_toggle}
-                  {$this show_row [pick]}
-               )
-               ({&& {!= [tuning] ""} {|| {== $button kPad_X} {== $button kPad_Tri}}}
-                  {if_else {== $button kPad_X}
-                     {ghc_select}
-                     {do
-                        {ghc_back}
-                        {ghc_profile set_pref [seat] [tuning] [tune_was]}
-                     }
-                  }
-                  {set [tuning] ""}
-                  {$this show_row [pick]}
-               )
                ($strum
                   {do
                      ($k {$this next_row {if_else {== $button kPad_DUp} -1 1}})
@@ -727,20 +770,17 @@
                   {options set_lefty [seat] {! {options get_lefty [seat]}}}
                   {$this lefty_box}
                )
-               ({&& {== $button kPad_X} {|| {== $row ghc_profile_speed} {== $row ghc_profile_length}}}
-                  {ghc_select}
-                  {set [tuning] {if_else {== $row ghc_profile_speed} speed length}}
-                  {set [tune_was] {ghc_profile pref [seat] [tuning]}}
-                  {$this show_row [pick]}
-               )
                ({== $button kPad_X}
                   {ghc_select}
                   {do
                      ($seat [seat])
                      {$this shut}
-                     {if_else {== $row ghc_profile_change}
-                        {ghc_profile_screen show $seat {ui current_screen} {ui current_screen}}
-                        {do
+                     {cond
+                        ({== $row ghc_profile_change}
+                           {ghc_profile_screen show $seat {ui current_screen} {ui current_screen}})
+                        ({== $row ghc_profile_frets}
+                           {ghc_fret_colors_screen show $seat {ui current_screen}})
+                        (TRUE
                            ; The drop takes effect a poll on: the corner
                            ; stays blank till poll sees it, never showing
                            ; who left.
@@ -753,17 +793,12 @@
                            }
                            ; The last one out: back to the splash.
                            {if {== [held] "|"} {ui goto_screen splash_screen}}
-                        }
+                        )
                      }
                   }
                )
             }
          }
-      )
-      ; Row $k's text as its setting now is.
-      (show_row
-         ($k)
-         {{$this find {sprint "ghc_row" $k ".lbl"}} set_localized_text {$this row_text $k}}
       )
       (shut
          {$this release}

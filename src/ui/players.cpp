@@ -4,6 +4,10 @@
 #include "content/locale.h"
 #include "disc/ark.h"
 #include "dta.h"
+#include "highway/extended/guitar/tap_line.h"
+#include "highway/fret_colors.h"
+#include "highway/note_styles.h"
+#include "highway/preview_frame.h"
 #include "highway/note_speed.h"
 #include "host/input.h"
 #include "render/texture_store.h"
@@ -102,22 +106,40 @@ namespace gh2
         // (ui/seat_colors.h), a picture of its own for each, its bitmap
         // ui/image/gen/ghc_poster_<game>_<seat>.png_ps2 naming it: a player's
         // Start menu (dta/profiles.dta). Drawn from the 360's poster where
-        // that disc is, else the PS2's.
+        // that disc is, else the PS2's. GH1's menus take GH1's own, its
+        // saving poster, stored on its side: turned upright it is GH2's
+        // shape, stretched onto the same card as GH2's.
         void seatPosters()
         {
             textures::Source base{0u, "ui/gen/dialog.milo_ps2", "dl_poster.tex", true};
             if (const auto xbox = games::disc("gh2x"))
                 base = {*xbox, "ui/gen/dialog.milo_xbox", "dl_poster.tex"};
+            const auto gh1 = games::disc("gh1");
             for (const seat_colors::Game &game : seat_colors::kGames)
                 for (size_t seat = 0; seat < game.seats.size(); ++seat)
                 {
                     const std::string name = std::string("ghc_poster_") + game.game + "_" + std::to_string(seat);
-                    textures::Source source = base;
+                    const bool upright = gh1 && std::string_view(game.game) == "gh1";
+                    textures::Source source =
+                        upright ? textures::Source{*gh1, "ghui/image/gen/error.png_ps2", "", true} : base;
                     source.variant = name;
                     const uint32_t id = textures::add(source);
                     textures::addEdit(id,
-                                      [to = game.seats[seat]](TextureData &data)
+                                      [to = game.seats[seat], upright](TextureData &data)
                                       {
+                                          if (upright)
+                                          {
+                                              // A quarter turn left.
+                                              std::vector<uint8_t> turned(data.rgba.size());
+                                              for (uint32_t y = 0; y < data.width; ++y)
+                                                  for (uint32_t x = 0; x < data.height; ++x)
+                                                      std::copy_n(data.rgba.begin() +
+                                                                      ((x * data.width) + (data.width - 1u - y)) * 4u,
+                                                                  4, turned.begin() + (y * data.height + x) * 4u);
+                                              data.rgba = std::move(turned);
+                                              std::swap(data.width, data.height);
+                                              data.mips.clear();
+                                          }
                                           recolor(data.rgba, to);
                                           for (std::vector<uint8_t> &mip : data.mips)
                                               recolor(mip, to);
@@ -197,7 +219,7 @@ namespace gh2
             const std::string op = call.symbol(1);
             const auto word = [&](const std::string &text) { return call.word(text); };
             const auto number = [](int n) { return script::Node{static_cast<uint32_t>(n), script::kInt}; };
-            const int n = call.size() > 2 && op != "taken" ? static_cast<int>(call.number(2)) : 0;
+            const int n = call.size() > 2 && op != "taken" && op != "preview_lit" ? static_cast<int>(call.number(2)) : 0;
             const save::Profiles profiles = save::profiles();
             if (op == "named")
                 return number(profiles.here(n) ? 1 : 0);
@@ -285,11 +307,68 @@ namespace gh2
                 return {};
             }
             if (op == "pref")
-                return number(call.symbol(3) == "speed" ? seatSpeed(n) : seatLength(n));
+            {
+                const std::string key = call.symbol(3);
+                return number(key == "speed" ? seatSpeed(n) : key == "rope" ? guitar::seatTapRope(n) : seatLength(n));
+            }
             if (op == "set_pref")
             {
                 if (const auto profile = save::seatProfile(n))
                     save::keepProfilePref(*profile, call.symbol(3), static_cast<int>(call.number(4)));
+                return {};
+            }
+            // By the HIGHWAY menu's row: open, the frets, star power.
+            if (op == "fret_color")
+                return number(seatColor(n, static_cast<int>(call.number(3))));
+            if (op == "set_fret_color")
+            {
+                keepSeatColor(n, static_cast<int>(call.number(3)), static_cast<int>(call.number(4)));
+                return {};
+            }
+            if (op == "apply_colors")
+            {
+                applySeatColors(n, call.text(3));
+                return {};
+            }
+            if (op == "note_style")
+                return number(seatNoteStyle(n));
+            if (op == "set_note_style")
+            {
+                keepSeatNoteStyle(n, static_cast<int>(call.number(3)));
+                return {};
+            }
+            if (op == "has_gh1_gems")
+                return number(hasGh1Gems() ? 1 : 0);
+            if (op == "star_notes")
+                return number(seatStarNotes(n) ? 1 : 0);
+            if (op == "set_star_notes")
+            {
+                keepSeatStarNotes(n, call.number(3) != 0.0f);
+                return {};
+            }
+            if (op == "preview_frets")
+            {
+                previewFretColors(call.rdram, n);
+                return {};
+            }
+            // {ghc_profile preview_frame scale x y bottom}: where the preview's
+            // track stands on the screen (preview_frame.h).
+            if (op == "preview_frame")
+            {
+                framePreviewTrack(call.number(2), call.number(3), call.number(4), call.number(5));
+                return {};
+            }
+            if (op == "preview_lit")
+            {
+                std::vector<uint32_t> meshes;
+                for (int i = 3; i < call.size(); ++i)
+                    meshes.push_back(call.object(i));
+                previewLitLanes(call.size() > 2 ? call.object(2) : 0u, std::move(meshes));
+                return {};
+            }
+            if (op == "preview_meter")
+            {
+                framePreviewMeter(call.number(2), call.number(3), call.number(4), call.number(5), call.number(6));
                 return {};
             }
             if (op == "shown")
@@ -419,6 +498,9 @@ namespace gh2
         locale::add("ghc_profile_lefty", "LEFTY FLIP");
         locale::add("ghc_profile_speed", "NOTE SPEED");
         locale::add("ghc_profile_length", "HWY LENGTH");
+        locale::add("ghc_profile_frets", "HIGHWAY");
+        locale::add("ghc_fret_play", "PLAY");
+        locale::add("ghc_fret_pause", "PAUSE");
         locale::add("ghc_rename", "RENAME");
         locale::add("ghc_delete", "DELETE");
         locale::add("ghc_delete_profile", "DELETE PROFILE");

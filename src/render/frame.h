@@ -27,6 +27,12 @@ namespace gh2
         float yFov = 0.0f; // 0 is orthographic
         float zRange[2] = {0.0f, 1.0f};
         float rect[4] = {0.0f, 0.0f, 1.0f, 1.0f}; // normalized screen x, y, w, h
+        // What of the screen it may draw on besides, normalized x0, y0, x1, y1:
+        // the whole of it unless a draw is cut (fret_colors.cpp).
+        float clip[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+        // What its picture is put through, in clip space: none unless it is
+        // drawn as lying on something else (fret_colors.cpp).
+        Matrix warp = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         // The RndTex it draws into (RndCam +0x2ec), 0 for the screen, and
         // that texture's size, which PsCam::Select takes as the viewport
         // (0x19c4d0) and UpdateLocal as the aspect (0x1b1f7c).

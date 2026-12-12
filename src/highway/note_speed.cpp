@@ -26,6 +26,7 @@
 
 #include "dta.h"
 #include "guest.h"
+#include "highway/fret_colors.h"
 #include "hook.h"
 #include "milo/layout.h"
 #include "save/profiles.h"
@@ -125,7 +126,7 @@ namespace gh2
         void onTrack(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const EntryArgs args(ctx);
-            const int player = static_cast<int>(args.a[1]);
+            const int player = trackSeat(static_cast<int>(args.a[1]));
             const auto profile = save::seatProfile(player);
             if (const auto own = profile ? save::profilePref(*profile, "speed") : std::nullopt)
                 ctx->f[12] = speed(*own);

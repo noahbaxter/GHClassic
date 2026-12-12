@@ -29,6 +29,10 @@ namespace gh2
         uint32_t worldCrowdDrawShowing;   // WorldCrowd::DrawShowing(DrawType)
         uint32_t gamePanelReset;
         uint32_t gamePanelExit;
+        uint32_t gamePanelLoadBanks;
+        uint32_t streamEeIsReady;      // StreamEE::IsReady, its first buffers read
+        uint32_t matcherStartAsksReady;      // where PlayerMatcher::Start's first IsReady of its stream returns to
+        uint32_t matcherStartAsksReadyAgain; // and that of its loop, 20 ms asleep between
         uint32_t winCampaignSong; // GameConfig::WinCampaignSong
         uint32_t psMeshSync;
         uint32_t psMeshUpdateFacePacket;
@@ -119,6 +123,8 @@ namespace gh2
         uint32_t songDbGetBaseMaxPoints;      // SongDB::GetBaseMaxPoints(int player) const: its stars' measure
         uint32_t gemManagerAdvanceEnd;        // GemManager::AdvanceEnd, which adds the next gem to the track
         uint32_t gemManagerOnMissPhrase;      // GemManager::OnMissPhrase(int gem)
+        uint32_t gemManagerSetBonusGems;      // GemManager::SetBonusGems(bool, const PlayerState &)
+        uint32_t gemManagerStartBonusSparkle; // GemManager::StartBonusSparkle, as star power goes on
         uint32_t gemSetType;                  // Gem::SetType(GemRep::Type), each of its reps'
         uint32_t rndLineSetMat;               // RndLine::SetMat(RndMat *)
         uint32_t checkForPitchBend; // TrackWatcherImpl::CheckForPitchBend
@@ -187,16 +193,20 @@ namespace gh2
         uint32_t playerIsInBounds;       // Player::IsInBounds(const GameGem &)
         uint32_t gameConfigGetPracticeBounds; // GameConfig::GetPracticeBounds(int &, int &)
         uint32_t enterAsksPracticeBounds;     // where GamePanel::Enter's GetPracticeBounds returns to
+        uint32_t enterAsksBarAhead;           // and its MeasureBeatTickToTick, of the bar before the start's
         uint32_t measureBeatTickToTick;       // MeasureMap::MeasureBeatTickToTick(int, int, int)
         uint32_t performerGetMultiplier; // Performer::GetMultiplier
         uint32_t starPowerHit;           // StarPower::Hit
         uint32_t starPowerMissOrPass;    // StarPower::MissOrPass
         uint32_t starPowerPoll;          // StarPower::Poll(const SongPos &)
         uint32_t starPowerAddValue;      // StarPower::AddValue(float)
+        uint32_t starPowerSetValue;      // StarPower::SetValue(float), its energy 0 to 1, gained or drained
         uint32_t crowdRatingConfigure; // CrowdRating::Configure(Difficulty), as each song's players are made
         uint32_t trackCtor;          // Track::Track
         uint32_t trackSetupFade;     // Track::SetupFade
         uint32_t trackDraw;          // Track::Draw
+        uint32_t rndGroupAddObject;       // RndGroup::AddObject(Hmx::Object *, Hmx::Object *before)
+        uint32_t setTransParent;          // RndTransformable::SetTransParent(RndTransformable *, bool)
         uint32_t trackSurfaceGetFadeCenter; // TrackSurface::GetFadeCenter
         uint32_t trackPanelReset;         // TrackPanel::Reset
         uint32_t gemManagerJump;          // GemManager::Jump(float ms)
@@ -240,6 +250,7 @@ namespace gh2
         uint32_t ghScreenExit;                   // GHScreen::Exit(UIScreen *to)
         uint32_t ghScreenExiting;                // GHScreen::Exiting
         uint32_t ghScreenCheckAnimateTransition; // GHScreen::CheckAnimateTransition
+        uint32_t ghScreenAnimateTransition;      // GHScreen::AnimateTransition(bool in)
         uint32_t ghScreenForwards;               // bool: the turn on, not back
         // What holds a screen's input (ui/transitions.h).
         uint32_t uiTriggerIsBlocking;   // UITrigger::IsBlocking
@@ -407,6 +418,7 @@ namespace gh2
         uint32_t rndFontCharAdvance;                  // (char before, char) const: in the size's units
         uint32_t makeStringInt;                       // MakeString(const char *, int)
         uint32_t playerSetMercurySwitch;              // (bool): the guitar tilted, star power deployed if ready
+        uint32_t playerSetUsingStarPower;             // Player::SetUsingStarPower(bool), as a tilt deploys it
         uint32_t joypadRepeatStart;                   // JoypadRepeat::Start(JoypadButton)
         uint32_t joypadRepeatReset;                   // (JoypadButton): let go
         uint32_t joypadRepeatPoll;                    // (float hold ms, float repeat ms, Hmx::Object *, int pad)
@@ -469,6 +481,10 @@ namespace gh2
         .worldCrowdDrawShowing = 0x26ae00u,
         .gamePanelReset = 0x105fd8u,
         .gamePanelExit = 0x106d50u,
+        .gamePanelLoadBanks = 0x106190u,
+        .streamEeIsReady = 0x22f848u,
+        .matcherStartAsksReady = 0x115570u,
+        .matcherStartAsksReadyAgain = 0x1155bcu,
         .winCampaignSong = 0x126f10u,
         .psMeshSync = 0x3d4f08u,
         .psMeshUpdateFacePacket = 0x3d47f0u,
@@ -559,6 +575,8 @@ namespace gh2
         .songDbGetBaseMaxPoints = 0x11cee8u,
         .gemManagerAdvanceEnd = 0x156868u,
         .gemManagerOnMissPhrase = 0x1570b0u,
+        .gemManagerSetBonusGems = 0x156f10u,
+        .gemManagerStartBonusSparkle = 0x157560u,
         .gemSetType = 0x157b60u,
         .rndLineSetMat = 0x1bc980u,
         .checkForPitchBend = 0x248e38u,
@@ -627,16 +645,20 @@ namespace gh2
         .playerIsInBounds = 0x111448u,
         .gameConfigGetPracticeBounds = 0x127008u,
         .enterAsksPracticeBounds = 0x106938u,
+        .enterAsksBarAhead = 0x1069c0u,
         .measureBeatTickToTick = 0x2cd258u,
         .performerGetMultiplier = 0x10f1a0u,
         .starPowerHit = 0x11e2b8u,
         .starPowerMissOrPass = 0x11e6a8u,
         .starPowerPoll = 0x11dd30u,
         .starPowerAddValue = 0x11eee8u,
+        .starPowerSetValue = 0x11ef18u,
         .crowdRatingConfigure = 0x124988u,
         .trackCtor = 0x14fa70u,
         .trackSetupFade = 0x150908u,
         .trackDraw = 0x151188u,
+        .rndGroupAddObject = 0x1b9e50u,
+        .setTransParent = 0x1dd2e0u,
         .trackSurfaceGetFadeCenter = 0x154fb0u,
         .trackPanelReset = 0x153c38u,
         .gemManagerJump = 0x156da0u,
@@ -679,6 +701,7 @@ namespace gh2
         .ghScreenExit = 0x145f80u,
         .ghScreenExiting = 0x146088u,
         .ghScreenCheckAnimateTransition = 0x145dc8u,
+        .ghScreenAnimateTransition = 0x145e18u,
         .ghScreenForwards = 0x3da34cu,
         .uiTriggerIsBlocking = 0x21b2a0u,
         .uiComponentSendSelect = 0x20d748u,
@@ -843,6 +866,7 @@ namespace gh2
         .rndFontCharAdvance = 0x1f9ef0u,
         .makeStringInt = 0x3147a8u,
         .playerSetMercurySwitch = 0x111940u,
+        .playerSetUsingStarPower = 0x1118b8u,
         .joypadRepeatStart = 0x2a5eb0u,
         .joypadRepeatReset = 0x2a5f18u,
         .joypadRepeatPoll = 0x2a5f58u,

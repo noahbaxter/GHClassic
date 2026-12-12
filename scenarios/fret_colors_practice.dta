@@ -1,0 +1,25 @@
+; The HIGHWAY menu's preview plays as practice, autoplayed, to its section's
+; end and round again: practice's best and full combo (game_settings.dta)
+; stay as the last real practice left them.
+#include common/first_boot.dta
+(device guitar)
+(press down guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{set $ghc_practice_best 60}
+{set $ghc_practice_fc FALSE}
+{ui goto_screen main_screen}
+(wait_screen main_screen 10)
+(wait 1.5)
+(press start guitar)
+(wait 0.8)
+(press down guitar)
+(wait 0.3)
+(press down guitar)
+(wait 0.4)
+(press green guitar)
+(wait_screen ghc_fret_colors_screen 15)
+(wait_until $ghc_practice_end 120)
+(expect $ghc_practice_best 60)
+(expect $ghc_practice_fc FALSE)
+(quit)

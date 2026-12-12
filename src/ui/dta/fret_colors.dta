@@ -1,0 +1,695 @@
+; A profile's HIGHWAY (highway/fret_colors.h), from its Start poster. The strum
+; goes through open notes, each fret, star power (its meter and notes), whether
+; notes change for star power, the note style, and the note speed and highway
+; length (highway/note_speed.h): a row of color tiles over a plain list. Green
+; picks one, strumming steps it, saved and shown as it goes, green keeps it and
+; red puts it back; the on or off row just flips. A song plays under it on a
+; real track (content/preview_song.h) at the profile's speed and length: a
+; fret's lane lit on its row, a tap run on the tap rope's, star power on on
+; its own; yellow pauses and plays it. The HUD's own tube shows the meter.
+{if {! {exists ghc_fret_colors_screen}}
+   {new GHPanel ghc_fret_bg_panel}
+   {new GHPanel ghc_fret_colors_panel}
+   {new GHScreen ghc_fret_colors_screen}
+}
+; Behind it all, the Modifiers' poster on its wall, its rows put away.
+{retype ghc_fret_bg_panel
+   (
+      (file ui/video_settings.milo)
+      (enter
+         {foreach $o
+            (
+               gs_left_p1.btn gs_left_p2.btn widescreen.btn p_scan.btn calibrate_lag.btn
+               lefty1.chk lefty2.chk widescreen.chk p_scan.chk
+            )
+            {{$this find $o} set_showing FALSE}
+         }
+         {vs_title.lbl set_localized {localize ghc_profile_frets}}
+         ; Written to depth, the wall and poster would hide the track.
+         {{$this loaded_dir} iterate Mat $m
+            {$m set z_mode 0}
+         }
+      )
+      ; The preview's end, once its screen has turned out, so it stays on the
+      ; poster as that goes; before the game's panel, after this in the
+      ; screen's list, unloads the song.
+      (unload
+         {if {ghc_fret_colors_screen get lit_made} {ghc_fret_colors_panel lit_unmake}}
+         {ghc_preview_song off}
+         {set $ghc_fret_quiet FALSE}
+         {ghc_profile preview_frets -1}
+      )
+   )
+}
+{retype ghc_fret_colors_panel
+   (
+      (file ui/tut_script.milo)
+      ; The colors in the order strumming steps them (highway/fret_colors.h),
+      ; and star power's own cyan last, on its row.
+      (inks
+         (
+            (0.86 0.2 0.2) (0.94 0.51 0.12) (0.94 0.82 0.16) (0.16 0.75 0.24) (0.2 0.43 0.9)
+            (0.3 0.17 0.68) (0.8 0.41 0.98) (0.95 0.95 0.95) (0.08 0.08 0.08) (0.3 1 1)
+         )
+      )
+      ; In the clear dark middle of the poster, below the fish along its top:
+      ; a tile for each color, which the palette takes the place of while
+      ; one is picked, its name over it; then the other settings, as Video
+      ; Settings' rows are on this poster: plain words, the row picked white
+      ; and the rest its tan.
+      (chip_mid 7)
+      (tile_names ("OPEN" "G" "R" "Y" "B" "O" "SP"))
+      (slot_names ("OPEN" "GREEN" "RED" "YELLOW" "BLUE" "ORANGE" "STAR POWER"))
+      (tile_inks ((1 1 1) (0.16 0.75 0.24) (0.86 0.2 0.2) (0.94 0.82 0.16) (0.2 0.43 0.9) (0.94 0.51 0.12) (1 1 1)))
+      (tile_step 28)
+      (tile_wide 22)
+      (tile_tall 18)
+      (tile_z 124)
+      (tile_name_z 143)
+      (set_names ("SP NOTES" "NOTE STYLE" "TAP ROPE" "NOTE SPEED" "HWY LENGTH"))
+      (rope_names ("OFF" "LINE" "RAILS"))
+      (list_top 94)
+      (list_step 18)
+      (list_size 0.34)
+      (tan (0.76 0.62 0.54))
+      (name_x -84)
+      (value_x 76)
+      (arrow_off 30)
+      (chip_step 21)
+      (chip_wide 17)
+      (chip_tall 18)
+      (style_names ("VENUE" "ENGINE" "GH2" "GH1" "FLAT" "EYEBALL" "WIRE"))
+      (list_z ($i) {'-' [list_top] {'*' $i [list_step]}})
+      ; The outline round the meter on its row, as left, middle, wide and
+      ; tall; a fret's or the open's row lights its lane on the track.
+      (meter_spot (111 -15 140 42))
+      (ring_thick 2)
+      ; A fret's row lights its lane on the board, the open's all five: a
+      ; box for each, put in the preview's track (fret_colors.cpp), the row
+      ; lighting one by its alpha. Lanes are 4 apart, the track's far end as
+      ; far up it as its length's tenths. Each box a flat middle: the ends,
+      ; none wide, left out.
+      (lit_alpha 0.38)
+      (lit_open_alpha 0.22)
+      (lit_from -4)
+      (lit_lift 0.04)
+      (lit_names (ghc_lit_open ghc_lit_0 ghc_lit_1 ghc_lit_2 ghc_lit_3 ghc_lit_4))
+      (lit_make
+         {if {! {$this find ghc_lit.mesh FALSE}}
+            ; Turned to lie on the board: its up is along the track.
+            {new Mesh ghc_lit.mesh}
+            {ghc_lit.mesh set_local_rot -90 0 0}
+            {ghc_lit.mesh set_local_pos 0 0 [lit_lift]}
+            {foreach $n [lit_names]
+               {ghc_box_make $this $n {$this find ghc_lit.mesh} 0}
+               ; Over the board but under the notes, written to no depth.
+               {foreach $part (".mat" "_end.mat") {{$this find {sprint $n $part}} set z_mode 2}}
+            }
+         }
+         {foreach $n [lit_names]
+            {ghc_box_color $this $n 1 1 1 0}
+            {ghc_box_show $this $n TRUE}
+         }
+         {$this lit_place}
+         {ghc_profile preview_lit {$this find ghc_lit.mesh}
+            {$this find ghc_lit_open_mid.mesh} {$this find ghc_lit_0_mid.mesh} {$this find ghc_lit_1_mid.mesh}
+            {$this find ghc_lit_2_mid.mesh} {$this find ghc_lit_3_mid.mesh} {$this find ghc_lit_4_mid.mesh}}
+      )
+      ; As long as the seat's track, for it to be made with.
+      (lit_place
+         {do
+            ($far {ghc_profile pref {ghc_fret_colors_screen get seat} length})
+            ($long {'-' $far [lit_from]})
+            ($mid {'+' [lit_from] {/ $long 2}})
+            {ghc_box_put $this ghc_lit_open -10 0 $mid 20 $long 0 0}
+            {foreach_int $i 0 5
+               {ghc_box_put $this {sprint ghc_lit_ $i} {'-' {'*' {'-' $i 2} 4} 2} 0 $mid 4 $long 0 0}
+            }
+         }
+      )
+      (lit_row
+         ($row)
+         {ghc_box_color $this ghc_lit_open 1 1 1 {if_else {== $row 0} [lit_open_alpha] 0}}
+         {foreach_int $i 0 5
+            {ghc_box_color $this {sprint ghc_lit_ $i} 1 1 1 {if_else {== $row {'+' $i 1}} [lit_alpha] 0}}
+         }
+      )
+      ; A song's tracks made after without them.
+      (lit_unmake {ghc_profile preview_lit})
+      (enter
+         {$this build}
+         {$this paint}
+      )
+      ; After the game's panel, before this in the screen's list, whose exit
+      ; stops the turn (ui/transitions.cpp).
+      (exit {ghc_turn_out ghc_fret_colors_screen})
+      (build
+         {foreach $o
+            (
+               t1_highlights.view t1_stamps.view t1_lets_rock.view tut_top_text.view
+               tut_box_left.view tut_box_right.view tut_highlights.view tut_screen_dim.view t2_pictures.view
+               t3_hopo_anim.view tutorial2.view
+               tut_banner.lbl tut_header.lbl tut_info.lbl tut_lets_rock.lbl tut_part.lbl tut_score.lbl tut_task.lbl
+               t1_fret1.mesh t1_fret2.mesh t1_fret3.mesh t1_fret4.mesh t1_fret5.mesh
+               fret_check1.mesh fret_check2.mesh fret_check3.mesh fret_check4.mesh fret_check5.mesh
+               t1_frethit1.view t1_frethit2.view t1_frethit3.view t1_frethit4.view t1_frethit5.view
+               t1_fretcheck1.view t1_fretcheck2.view t1_fretcheck3.view t1_fretcheck4.view t1_fretcheck5.view
+               t1_fret_green.mesh t1_fret_red.mesh t1_fret_yellow.mesh t1_fret_blue.mesh t1_fret_orange.mesh
+               t1_guitar.view t1_frets.view
+            )
+            {{$this find $o} set_showing FALSE}
+         }
+         {if {! {exists ghc_ct.grp}}
+            {new Group ghc_ct.grp}
+            ; The outline round what is being set.
+            {foreach $side (ghc_fc_ring_t ghc_fc_ring_b ghc_fc_ring_l ghc_fc_ring_r)
+               {ghc_box_make $this $side {$this find ghc_ct.grp} 0.9}
+               {ghc_box_color $this $side 1 1 1 1}
+            }
+            {foreach_int $i 0 10
+               {do
+                  ($ink {elem [inks] $i})
+                  {ghc_box_make $this {sprint ghc_fc_pal_edge $i} {$this find ghc_ct.grp} 0.85}
+                  {ghc_box_make $this {sprint ghc_fc_pal $i} {$this find ghc_ct.grp} 0.9}
+                  {ghc_box_color $this {sprint ghc_fc_pal $i} {elem $ink 0} {elem $ink 1} {elem $ink 2} 1}
+               }
+            }
+            {foreach_int $i 0 7
+               {do
+                  ($x {'+' {'-' [chip_mid] {/ {'-' {'*' 7 [tile_step]} {'-' [tile_step] [tile_wide]}} 2}} {'*' $i [tile_step]}})
+                  {ghc_box_make $this {sprint ghc_fc_tile_edge $i} {$this find ghc_ct.grp} 0.85}
+                  {ghc_box_put $this {sprint ghc_fc_tile_edge $i} {'-' $x 2} 0 [tile_z]
+                     {'+' [tile_wide] 4} {'+' [tile_tall] 4} 4 4}
+                  {ghc_box_show $this {sprint ghc_fc_tile_edge $i} TRUE}
+                  {ghc_box_make $this {sprint ghc_fc_tile $i} {$this find ghc_ct.grp} 0.9}
+                  {ghc_box_put $this {sprint ghc_fc_tile $i} $x 0 [tile_z] [tile_wide] [tile_tall] 3 3}
+                  {ghc_box_show $this {sprint ghc_fc_tile $i} TRUE}
+                  {ghc_ct_label $this {sprint ghc_fc_tile $i ".lbl"} {'+' $x {/ [tile_wide] 2}} [tile_name_z] 34 0.24 helveticablack}
+                  {ghc_ct_say $this {sprint ghc_fc_tile $i ".lbl"} {elem [tile_inks] $i} {elem [tile_names] $i}}
+               }
+            }
+            ; The color being picked's name, over the palette.
+            {ghc_ct_label $this ghc_fc_slot.lbl [chip_mid] [tile_name_z] 34 0.24 helveticablack}
+            {foreach_int $i 0 5
+               {do
+                  ($z {$this list_z $i})
+                  {ghc_ct_label $this {sprint ghc_fc_set_name $i ".lbl"} [name_x] $z 33 [list_size] helveticablack}
+                  {ghc_ct_label $this {sprint ghc_fc_set_value $i ".lbl"} [value_x] $z 34 [list_size] helveticablack}
+               }
+            }
+            ; Either side of the value being stepped.
+            {ghc_ct_label $this ghc_fc_left.lbl 0 0 34 [list_size] helveticablack}
+            {ghc_ct_label $this ghc_fc_right.lbl 0 0 34 [list_size] helveticablack}
+            {ghc_ct_say $this ghc_fc_left.lbl (1 1 1) "<"}
+            {ghc_ct_say $this ghc_fc_right.lbl (1 1 1) ">"}
+            {{$this loaded_dir} sync_objects}
+         }
+      )
+      ; The styles offered in their order, engine first, GH1's only with its
+      ; disc, and where the seat's is among them.
+      (style_ids {if_else {ghc_profile has_gh1_gems 0} (1 0 2 3 4 5 6) (1 0 2 4 5 6)})
+      (style_at
+         ($seat)
+         {do
+            ($ids {$this style_ids})
+            ($style {ghc_profile note_style $seat})
+            ($at 0)
+            {foreach_int $i 0 {size $ids}
+               {if {== {elem $ids $i} $style} {set $at $i}}
+            }
+            $at
+         }
+      )
+      ; Every setting's tile, as it is now, the one being set lit; put away
+      ; while the palette has their place.
+      (paint_tiles
+         ($row $seat $spotted)
+         {foreach_int $i 0 7
+            {do
+               ($c {ghc_profile fret_color $seat $i})
+               ($ink {elem [inks] {if_else {< $c 0} 9 $c}})
+               ($edge {if_else {== $i $row} 1 0.3})
+               {ghc_box_color $this {sprint ghc_fc_tile $i} {elem $ink 0} {elem $ink 1} {elem $ink 2} 1}
+               {ghc_box_color $this {sprint ghc_fc_tile_edge $i} $edge $edge $edge 1}
+               {ghc_box_show $this {sprint ghc_fc_tile $i} {! $spotted}}
+               {ghc_box_show $this {sprint ghc_fc_tile_edge $i} {! $spotted}}
+               {{$this find {sprint ghc_fc_tile $i ".lbl"}} set_showing {! $spotted}}
+            }
+         }
+         {foreach_int $i 0 5
+            {do
+               ($on {== {'+' $i 7} $row})
+               ($text {if_else $on (1 1 1) [tan]})
+               {ghc_ct_say $this {sprint ghc_fc_set_name $i ".lbl"} $text {elem [set_names] $i}}
+               {ghc_ct_say $this {sprint ghc_fc_set_value $i ".lbl"} $text
+                  {switch $i
+                     (0 {if_else {ghc_profile star_notes $seat} "ON" "OFF"})
+                     (1 {elem [style_names] {ghc_profile note_style $seat}})
+                     (2 {elem [rope_names] {ghc_profile pref $seat rope}})
+                     (3 {ghc_profile shown {ghc_profile pref $seat speed}})
+                     (4 {ghc_profile shown {ghc_profile pref $seat length}})
+                  }
+               }
+            }
+         }
+      )
+      (paint
+         {do
+            ($seat {ghc_fret_colors_screen get seat})
+            ($row {ghc_fret_colors_screen get row})
+            ($picking {ghc_fret_colors_screen get picking})
+            ($c {if_else {< $row 7} {ghc_profile fret_color $seat $row} 0})
+            ($spotted {&& $picking {< $row 7}})
+            ($stepping {&& $picking {>= $row 7}})
+            {$this paint_tiles $row $seat $spotted}
+            {ghc_fc_slot.lbl set_showing $spotted}
+            {if $spotted
+               {ghc_ct_say $this ghc_fc_slot.lbl {elem [tile_inks] $row} {elem [slot_names] $row}}
+            }
+            {ghc_fc_left.lbl set_showing $stepping}
+            {ghc_fc_right.lbl set_showing $stepping}
+            {if $stepping
+               {do
+                  ($z {$this list_z {'-' $row 7}})
+                  {ghc_fc_left.lbl set_local_pos {'-' [value_x] [arrow_off]} 0 $z}
+                  {ghc_fc_right.lbl set_local_pos {'+' [value_x] [arrow_off]} 0 $z}
+               }
+            }
+            {foreach $side (ghc_fc_ring_t ghc_fc_ring_b ghc_fc_ring_l ghc_fc_ring_r)
+               {ghc_box_show $this $side {== $row 6}}
+            }
+            {ghc_fret_colors_screen retune}
+            {if {$this find ghc_lit.mesh FALSE} {$this lit_row $row}}
+            {if {== $row 6}
+               {do
+                  ($s [meter_spot])
+                  ($x {elem $s 0})
+                  ($z {elem $s 1})
+                  ($w {elem $s 2})
+                  ($h {elem $s 3})
+                  ($t [ring_thick])
+                  ($half {/ $h 2})
+                  {ghc_box_put $this ghc_fc_ring_t $x 0 {'+' $z $half} $w $t 1 1}
+                  {ghc_box_put $this ghc_fc_ring_b $x 0 {'-' $z $half} $w $t 1 1}
+                  {ghc_box_put $this ghc_fc_ring_l $x 0 $z $t $h 1 1}
+                  {ghc_box_put $this ghc_fc_ring_r {'-' {'+' $x $w} $t} 0 $z $t $h 1 1}
+               }
+            }
+            ; The colors in the tiles' place, the one in use edged white.
+            {foreach_int $i 0 10
+               {do
+                  ($shown {&& $spotted {|| {< $i 9} {== $row 6}}})
+                  ($on {== $i {if_else {< $c 0} 9 $c}})
+                  ($edge {if_else $on 1 0.3})
+                  ; Centred, whether nine or star power's ten.
+                  ($count {if_else {== $row 6} 10 9})
+                  ($across {'-' {'*' $count [chip_step]} {'-' [chip_step] [chip_wide]}})
+                  ($x {'+' {'-' [chip_mid] {/ $across 2}} {'*' $i [chip_step]}})
+                  {ghc_box_put $this {sprint ghc_fc_pal_edge $i} {'-' $x 2} 0 [tile_z]
+                     {'+' [chip_wide] 4} {'+' [chip_tall] 4} 4 4}
+                  {ghc_box_put $this {sprint ghc_fc_pal $i} $x 0 [tile_z] [chip_wide] [chip_tall] 3 3}
+                  {ghc_box_show $this {sprint ghc_fc_pal $i} $shown}
+                  {ghc_box_show $this {sprint ghc_fc_pal_edge $i} $shown}
+                  {ghc_box_color $this {sprint ghc_fc_pal_edge $i} $edge $edge $edge 1}
+               }
+            }
+            ; Off, a song's notes stay as they are through star power.
+         }
+      )
+   )
+}
+; The HUD's own star power meter, from the scene a song loads it in, with
+; the rest of that scene hidden.
+{if {! {exists ghc_fret_meter_panel}} {new GHPanel ghc_fret_meter_panel}}
+{retype ghc_fret_meter_panel
+   (
+      (file hud/hud_sp.milo)
+      ; Where a song has it, so it looks as it does there, drawn onto the
+      ; poster's fish beside the track (fret_colors.h): as large again, about
+      ; its place, and moved by this much of the screen.
+      (frame (0.95 0.784 0.634 -0.078 -0.151))
+      (enter
+         {ghc_profile preview_meter
+            {elem [frame] 0} {elem [frame] 1} {elem [frame] 2} {elem [frame] 3} {elem [frame] 4}}
+         {BandCrowdMeterDir1 set_showing FALSE}
+         {hud1_score_meter0.view set_showing FALSE}
+         {foreach $o (spraypaint.mesh mask1.mesh mask2.mesh) {{$this find $o} set_showing FALSE}}
+         ; What in a song stands behind the rock meter, the metal it is
+         ; mounted by, the lightning above and below it and the beam that
+         ; flickers along it: the tube alone, holding still.
+         {foreach $o
+            (amp_glass_black.mesh amp_tube_glow_meter.mesh amp_base_bar.mesh amp_chrome_base.mesh lightning.view
+               amp_inside_bar_path.part)
+            {{BandStarMeterDir1 find $o} set_showing FALSE}
+         }
+      )
+      (poll {BandStarMeterDir1 set value 0.75})
+   )
+}
+; Its song (content/preview_song.h) plays as practice, whose sections the
+; game alone plays one of, with practice's mode made the preview's while it
+; plays: autoplayed, silent, no crowd, HUD or venue, and never scored.
+{set $ghc_fret_mode
+   (practice
+      (skip_intro TRUE)
+      (game_over_sequence FALSE)
+      (crowd_rating_active FALSE)
+      (crowd_audio FALSE)
+      (show_hud FALSE)
+      (force_autoplay TRUE)
+      (practice_sections (0 0))
+      (game_screen ghc_fret_colors_screen)
+      (continue_screen main_screen))
+}
+{set $ghc_fret_practice_mode {find $syscfg modes practice}}
+{func ghc_fret_mode ($on)
+   {remove_elem {find $syscfg modes} {find $syscfg modes practice}}
+   {push_back {find $syscfg modes} {if_else $on $ghc_fret_mode $ghc_fret_practice_mode}}
+}
+; No game sound under the preview, star power's awarded and the rest: the
+; game's own (system_script.dta), held quiet while it plays.
+{set $ghc_fret_quiet FALSE}
+{func play_game_sfx ($sfx)
+   {if {! $ghc_fret_quiet} {play_sfx $sfx (volume {options get_fx_volume})}}
+}
+{func play_game_sfx_player ($sfx_single $sfx_multi $player)
+   {if {! $ghc_fret_quiet}
+      {play_sfx {if_else {game multiplayer} $sfx_multi $sfx_single}
+         (volume {options get_fx_volume}) (pan {player_pan $player})}
+   }
+}
+{func play_game_sequence ($seq)
+   {if {! $ghc_fret_quiet} {synth play_sequence $seq (volume {options get_fx_volume})}}
+}
+{func play_game_sequence_player ($seq_single $seq_multi $player)
+   {if {! $ghc_fret_quiet}
+      {synth play_sequence {if_else {game multiplayer} $seq_multi $seq_single}
+         (volume {options get_fx_volume}) (pan {player_pan $player})}
+   }
+}
+{retype ghc_fret_colors_screen
+   (
+      (panels meta ghc_fret_bg_panel midi_loader_panel game track_panel ghc_fret_meter_panel ghc_fret_colors_panel helpbar)
+      (focus ghc_fret_colors_panel)
+      (allow_back FALSE)
+      ; Not in_game, as a song's screens are: in a one player song those take
+      ; player 1's presses alone (GHScreen::OnMsg, 0x146340), P2's menu none.
+      (in_game FALSE)
+      (seat 0)
+      (back_screen main_screen)
+      ; The song's one section, once it plays.
+      (section 0)
+      (paused FALSE)
+      ; As the menus had them before the song, put back after.
+      (was_mode '')
+      (was_song '')
+      (was_players 1)
+      (was_difficulty 0)
+      (was_track guitar)
+      (was_speed 100)
+      (was_lefty FALSE)
+      (lit_made FALSE)
+      (row 0)
+      (rows 12)
+      (picking FALSE)
+      ; What the row picked held, for red.
+      (was 0)
+      ; A note speed or highway length's step in tenths and its ends, as the
+      ; profile menu had them (Clone Hero's 5 to 20, and Game Settings'
+      ; length).
+      (tune_step 5)
+      (tune_min 50)
+      (tune_max 200)
+      (tune_key ($row) {elem (rope speed length) {'-' $row 9}})
+      (rope_ways 3)
+      (show
+         ($seat $back)
+         {set [seat] $seat}
+         {set [back_screen] $back}
+         {set [row] 0}
+         {set [picking] FALSE}
+         {set [paused] FALSE}
+         {set [lit_made] FALSE}
+         {set [was_mode] {gamecfg get mode}}
+         {set [was_song] {game get_song}}
+         {set [was_players] {game num_players}}
+         {set [was_difficulty] {game get_difficulty 0}}
+         {set [was_track] {game get_track_sym 0}}
+         {set [was_speed] {song_speed}}
+         {set [was_lefty] {options get_lefty 0}}
+         {song_speed set 100}
+         ; The track player 0's, mirrored as the seat's own profile plays
+         ; (its lefty, which the profile menu's poll keeps in options).
+         {options set_lefty 0 {options get_lefty $seat}}
+         {ghc_fret_mode TRUE}
+         {gamecfg set mode practice}
+         {game set_num_players 1}
+         {game set_song [song]}
+         {gamecfg set_track 0 0}
+         {{game get_player_config 0} set_difficulty kDifficultyExpert}
+         ; Loaded whole, as practice is, then its section played (poll): a
+         ; song loaded on a section has none of its notes.
+         {$this section_at -1}
+         {set_elem [tuned] 0 {ghc_profile pref $seat speed}}
+         {set_elem [tuned] 1 {ghc_profile pref $seat length}}
+         {ghc_preview_song on}
+         {set $ghc_fret_quiet TRUE}
+         {ghc_profile preview_frets $seat}
+         {ghc_profile preview_frame {elem [frame] 0} {elem [frame] 1} {elem [frame] 2} {elem [frame] 3}}
+         {ui goto_screen $this}
+      )
+      ; Practice's sections, that one alone.
+      (section_at ($s)
+         {set [section] $s}
+         {gamecfg set (practice_sections 0) $s}
+         {gamecfg set (practice_sections 1) $s}
+      )
+      ; The section played again, as practice's, but in place: the song
+      ; left and entered again, nothing loaded, the screen kept.
+      (again
+         {game exit}
+         {game enter}
+         {set [held] FALSE}
+         {game set_paused [paused]}
+      )
+      ; The track holds still while paused, and while the screen turns in
+      ; with the song loading under it, so it starts moving once it's shown.
+      (held FALSE)
+      (hold
+         {do
+            ($h {|| [paused] {ui in_transition}})
+            {if {!= $h [held]}
+               {set [held] $h}
+               {game set_paused $h}
+               {ghc_preview_song paused $h}
+            }
+         }
+      )
+      ; The track smaller than a song has it about its far end, so its
+      ; smashers stand clear of the help bar, and cut off at the poster's
+      ; foot (all as parts of the screen, down from its top).
+      (frame (0.792 0.5 0.508 0.8685))
+      (song ghc_preview)
+      ; Once the row has rested this long, so strumming past rows sets off
+      ; the last one's alone.
+      (settle 0.2)
+      (moved_at 0)
+      ; The track made again, where the song has got to, once the seat's
+      ; speed or length is another (game_settings.dta's retrack).
+      (tuned (0 0))
+      (retune
+         {do
+            ($speed {ghc_profile pref [seat] speed})
+            ($length {ghc_profile pref [seat] length})
+            {if {|| {!= $speed {elem [tuned] 0}} {!= $length {elem [tuned] 1}}}
+               {set_elem [tuned] 0 $speed}
+               {set_elem [tuned] 1 $length}
+               {if [lit_made] {ghc_fret_colors_panel lit_place}}
+               {track_panel intro_skip}
+            }
+         }
+      )
+      (leave {ui goto_screen [back_screen]})
+      (ghc_help
+         {do
+            ($actions {array 0})
+            {ghc_act $actions TRUE pick {if_else [paused] ghc_fret_play ghc_fret_pause}}
+            {ghc_helpbar help_select help_back $actions help_updown}
+         }
+      )
+      (enter
+         {ghc_profile hold 1}
+         {game set_paused [paused]}
+      )
+      (poll
+         ; Its section played once loaded, so its track is there as the screen
+         ; turns in, and from its end round again (game_settings.dta's
+         ; practice_end).
+         {if {|| {< [section] 0} {&& $ghc_practice_end {! {ui in_transition}}}}
+            {set $ghc_practice_end FALSE}
+            {$this section_at 0}
+            {$this again}
+            {track_panel intro_skip}
+         }
+         {if {! [lit_made]}
+            {set [lit_made] TRUE}
+            {ghc_fret_colors_panel lit_make}
+            {ghc_fret_colors_panel paint}
+         }
+         {if {! {ui in_transition}}
+            {do
+               ; Once the row has rested, so strumming past one changes
+               ; nothing.
+               ($rested {> {'-' {taskmgr ui_seconds} [moved_at]} [settle]})
+               ; Star power on while a star power row is picked, off off
+               ; them; never while paused, which it can't be put on or off in.
+               {if {! [paused]}
+                  {ghc_preview_song star_power player0
+                     {if_else {&& $rested {|| {== [row] 6} {== [row] 7}}} 1 0}}
+               }
+               ; Notes come in as a tap run on the tap rope's row: from the
+               ; far end, its length that many ms off at its speed (0.06
+               ; units a ms at track speed 1, 1.4 at 6.0).
+               {ghc_preview_song taps {&& $rested {== [row] 9}}
+                  {/ {ghc_profile pref [seat] length} {'*' {ghc_profile pref [seat] speed} 0.0014}}}
+            }
+         }
+         {$this hold}
+      )
+      (exit
+         {ghc_profile hold 0}
+         {ghc_fret_mode FALSE}
+         {song_speed set [was_speed]}
+         {options set_lefty 0 [was_lefty]}
+         {gamecfg set mode [was_mode]}
+         {game set_num_players [was_players]}
+         {if {!= [was_song] ''} {game set_song [was_song]}}
+         {{game get_player_config 0} set_difficulty [was_difficulty]}
+         {{game get_player_config 0} set_track_type [was_track]}
+      )
+      (TRANSITION_COMPLETE_MSG {$this ghc_help})
+      (step
+         ($by)
+         {cond
+            ({== [row] 9}
+               {ghc_profile set_pref [seat] rope
+                  {mod {'+' {ghc_profile pref [seat] rope} {'+' $by [rope_ways]}} [rope_ways]}}
+            )
+            ; Up the strum is faster or longer.
+            ({>= [row] 10}
+               {do
+                  ($key {$this tune_key [row]})
+                  {ghc_profile set_pref [seat] $key
+                     {max [tune_min] {min [tune_max] {'-' {ghc_profile pref [seat] $key} {'*' $by [tune_step]}}}}}
+               }
+            )
+            ({== [row] 8}
+               {do
+                  ($ids {ghc_fret_colors_panel style_ids})
+                  ($count {size $ids})
+                  ($at {ghc_fret_colors_panel style_at [seat]})
+                  {ghc_profile set_note_style [seat] {elem $ids {mod {'+' $at {'+' $by $count}} $count}}}
+               }
+            )
+            ; A row through the nine; the meter through those and its own, -1.
+            (TRUE
+               {do
+                  ($low {if_else {== [row] 6} -1 0})
+                  ($count {'-' 9 $low})
+                  {ghc_profile set_fret_color [seat] [row]
+                     {'+' $low {mod {'+' {'-' {ghc_profile fret_color [seat] [row]} $low} {'+' $by $count}} $count}}}
+               }
+            )
+         }
+         {ghc_toggle}
+         {ghc_fret_colors_panel paint}
+      )
+      (pick
+         {cond
+            ; Star power put on again if on, as it gives its notes their
+            ; look as it goes on.
+            ({== [row] 7}
+               {ghc_profile set_star_notes [seat] {! {ghc_profile star_notes [seat]}}}
+               {if {! {ghc_fret_colors_screen get paused}} {ghc_preview_song star_power player0 2}}
+            )
+            ({>= [row] 9}
+               {set [was] {ghc_profile pref [seat] {$this tune_key [row]}}}
+               {set [picking] TRUE}
+            )
+            ({== [row] 8}
+               {set [was] {ghc_profile note_style [seat]}}
+               {set [picking] TRUE}
+            )
+            (TRUE
+               {set [was] {ghc_profile fret_color [seat] [row]}}
+               {set [picking] TRUE}
+            )
+         }
+      )
+      (put_back
+         {cond
+            ({>= [row] 9} {ghc_profile set_pref [seat] {$this tune_key [row]} [was]})
+            ({== [row] 8} {ghc_profile set_note_style [seat] [was]})
+            (TRUE {ghc_profile set_fret_color [seat] [row] [was]})
+         }
+         {set [picking] FALSE}
+      )
+      (BUTTON_DOWN_MSG
+         {do
+            ($strum {|| {== $button kPad_DUp} {== $button kPad_DDown}})
+            ($by {if_else {== $button kPad_DUp} -1 1})
+            {cond
+               ({ui in_transition} TRUE)
+               ; Red from anyone leaves, as it shuts the poster (profiles.dta),
+               ; so one whose player's controller went away is no dead end.
+               ({!= $player_num [seat]}
+                  {if {== $button kPad_Tri}
+                     {ghc_back}
+                     {if [picking] {$this put_back}}
+                     {$this leave}
+                  }
+                  TRUE
+               )
+               ({&& [picking] $strum} {$this step $by} TRUE)
+               ({&& [picking] {== $button kPad_X}}
+                  {ghc_select}
+                  {set [picking] FALSE}
+                  {ghc_fret_colors_panel paint}
+                  TRUE
+               )
+               ({&& [picking] {== $button kPad_Tri}}
+                  {ghc_back}
+                  {$this put_back}
+                  {ghc_fret_colors_panel paint}
+                  TRUE
+               )
+               ({ghc_pressed $button pick}
+                  {ghc_toggle}
+                  {set [paused] {! [paused]}}
+                  {$this ghc_help}
+                  TRUE
+               )
+               ($strum
+                  {set [row] {mod {'+' {'+' [row] $by} [rows]} [rows]}}
+                  {set [moved_at] {taskmgr ui_seconds}}
+                  {ghc_toggle}
+                  {ghc_fret_colors_panel paint}
+                  TRUE
+               )
+               ({== $button kPad_Tri}
+                  {ghc_back}
+                  {$this leave}
+                  TRUE
+               )
+               ({== $button kPad_X}
+                  {ghc_select}
+                  {$this pick}
+                  {ghc_fret_colors_panel paint}
+                  TRUE
+               )
+               (TRUE TRUE)
+            }
+         }
+      )
+   )
+}

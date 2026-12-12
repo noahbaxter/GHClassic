@@ -33,10 +33,12 @@
 #include "gameplay/extended/guitar/gem_kinds.h"
 #include "guest.h"
 #include "guest/beatmatch.h"
+#include "highway/fret_colors.h"
 #include "highway/gem_looks.h"
 #include "hook.h"
 #include "milo/layout.h"
 #include "render/native_mesh.h"
+#include "save/profiles.h"
 #include "settings/settings.h"
 
 #include "ps2_runtime.h"
@@ -126,6 +128,8 @@ namespace gh2::guitar
         // A hit tap's end running up, by the tap and its line in: how far
         // the track had scrolled when it went.
         std::map<std::pair<uint32_t, size_t>, float> s_gone;
+        // Each track's side, -1 where lefty flip mirrors its lanes.
+        std::map<uint32_t, float> s_mirror;
         uint32_t s_dividersMat = 0u;
 
         // `a` and `b` (each in order across) paired as few times as the
@@ -239,13 +243,14 @@ namespace gh2::guitar
                 return true;
             const guest::GameGem gem(rdram, game);
             const uint8_t slots = gem.slots() & 0x1fu;
-            if (gem.tick() <= after || !isTap(track, static_cast<uint32_t>(gem.tick()), gem.slots()) ||
+            // An open tap off the rope: it runs between frets.
+            if (slots == 0u || gem.tick() <= after || !isTap(track, static_cast<uint32_t>(gem.tick()), gem.slots()) ||
                 (!kRopeChords && (slots & (slots - 1u)) != 0u) ||
                 (!kRopeSustains && !gem.noSustain() && gem.lengthMs() > 0u))
                 return false;
             const float held = !gem.noSustain() ? float(gem.lengthMs()) : 0.0f;
-            // Each fret's place across, an open's the middle lane's, and its
-            // tail's end: a chord whose frets end apart keeps each one's.
+            // Each fret's place across, and its tail's end: a chord whose
+            // frets end apart keeps each one's.
             const Gh2Gem *chart = chartGem(track, static_cast<uint32_t>(gem.tick()), gem.slots());
             const bool split = held > 0.0f && chart && chart->split();
             std::vector<float> lanes, tails;
@@ -255,11 +260,6 @@ namespace gh2::guitar
                     lanes.push_back(float(fret - 2) * kLaneWidth);
                     tails.push_back((gem.ms() + (split ? chart->laneMs[size_t(fret)] : held)) * unitsPerMs);
                 }
-            if (lanes.empty())
-            {
-                lanes.push_back(0.0f);
-                tails.push_back((gem.ms() + held) * unitsPerMs);
-            }
             Tap &tap = s_taps[game] = {track, gem.ms() * unitsPerMs, lanes, tails, unitsPerMs};
             join(game, tap);
             return true;
@@ -297,22 +297,24 @@ namespace gh2::guitar
         }
 
         // Where a gem's track lies in the world, its scroll and its place
-        // across, from its first rep, if it has one on the track.
-        bool trackPlace(uint8_t *rdram, uint32_t gem, float &x, float &y)
+        // across, from its first rep, if it has one on the track; and that
+        // rep's place across on it.
+        bool trackPlace(uint8_t *rdram, uint32_t gem, float &x, float &y, float &across)
         {
             const uint32_t r = load<uint32_t>(rdram, gem + gem::kReps);
             if (r == load<uint32_t>(rdram, gem + gem::kRepsEnd))
                 return false;
             const uint32_t group = load<uint32_t>(rdram, load<uint32_t>(rdram, r)) + kGroupXfm;
             const uint32_t local = group + ::milo::transformable::kLocal, world = group + ::milo::transformable::kWorld;
-            x = load<float>(rdram, world + 0x30u) - load<float>(rdram, local + 0x30u);
+            across = load<float>(rdram, local + 0x30u);
+            x = load<float>(rdram, world + 0x30u) - across;
             y = load<float>(rdram, world + 0x34u) - load<float>(rdram, local + 0x34u);
             return true;
         }
 
         void ride(uint8_t *rdram, uint32_t mesh, const MeshData &geometry, std::vector<std::shared_ptr<const MeshData>> &out)
         {
-            const int rope = settings::get(settings::kTapRope);
+            const int rope = seatTapRope(drawingTrackSeat());
             if (s_taps.empty() || geometry.verts.empty() || rope == settings::kRopeOff)
                 return;
             const auto strips = rope == settings::kRopeLine ? std::span(kStrips).first(1) : std::span(kStrips).last(2);
@@ -385,12 +387,17 @@ namespace gh2::guitar
             // Each track's place, the middle of its unhit taps' that were on
             // it last frame: a rep the pool has just lent still has its last
             // gem's world for a frame, and a hit gem's is held at the now bar.
+            // Lefty flip mirrors a track's lanes (GH2 places each slot's rep
+            // across from its player's option): a track's taps are drawn
+            // the way its reps lie, read off one off the middle lane.
             std::map<uint32_t, std::vector<std::array<float, 2>>> seen;
             for (auto &[game, tap] : s_taps)
-                if (float x, y; tap.gem != 0u && trackPlace(rdram, tap.gem, x, y))
+                if (float x, y, across; tap.gem != 0u && trackPlace(rdram, tap.gem, x, y, across))
                 {
                     if (tap.settled && !tap.hit)
                         seen[tap.track].push_back({x, y});
+                    if (std::fabs(tap.lanes.front()) > 1.0f && std::fabs(across) > 1.0f)
+                        s_mirror[tap.track] = across * tap.lanes.front() < 0.0f ? -1.0f : 1.0f;
                     tap.settled = true;
                 }
             std::map<uint32_t, std::array<float, 2>> places;
@@ -406,6 +413,8 @@ namespace gh2::guitar
                 if (tap.hit || tap.gone || place == places.end())
                     continue;
                 const float tx = place->second[0], ty = place->second[1];
+                const auto mirror = s_mirror.find(tap.track);
+                const float side = mirror != s_mirror.end() ? mirror->second : 1.0f;
                 // Each line in, while the tap it leaves is on the track or
                 // its end is pulling in: once that is hit and its end has
                 // come down to the now bar, the end held there, not
@@ -429,8 +438,9 @@ namespace gh2::guitar
                         from += scrolled;
                     }
                     const float gy = ty + tap.from, py = ty + from + (tap.from - from) * in;
-                    const float gm = slope(game), pm = slope(rope.from.source);
-                    ribbon(tx + rope.from.lane + (rope.toLane - rope.from.lane) * in, py, pm + (gm - pm) * in, tx + rope.toLane, gy, gm);
+                    const float gm = side * slope(game), pm = side * slope(rope.from.source);
+                    ribbon(tx + side * (rope.from.lane + (rope.toLane - rope.from.lane) * in), py, pm + (gm - pm) * in,
+                           tx + side * rope.toLane, gy, gm);
                 }
             }
             if (!line->indices.empty())
@@ -448,9 +458,16 @@ namespace gh2::guitar
 
         void trackGone(uint8_t *, R5900Context *, PS2Runtime *, uint32_t)
         {
-            s_taps.clear(), s_onTrack.clear(), s_runs.clear(), s_gone.clear();
+            s_taps.clear(), s_onTrack.clear(), s_runs.clear(), s_gone.clear(), s_mirror.clear();
             s_dividersMat = 0u;
         }
+    }
+
+    int seatTapRope(int seat)
+    {
+        const auto profile = save::seatProfile(seat);
+        const auto own = profile ? save::profilePref(*profile, "rope") : std::nullopt;
+        return std::clamp(own.value_or(settings::get(settings::kTapRope)), int(settings::kRopeOff), int(settings::kRopeRails));
     }
 
     void installTapLine(PS2Runtime &runtime, const Addresses &addresses)

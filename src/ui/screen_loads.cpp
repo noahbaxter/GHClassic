@@ -34,9 +34,12 @@ namespace gh2::screen_loads
         // last one's chart.
         bool s_fromMenus = false;
 
-        // A song's, which one may be loading ahead of behind the menus
-        // (ui/loading.h): never kept, or they stay when it is left.
-        constexpr const char *kSong[] = {"world_panel", "practice_panel", "track_panel", "hud", "mtv_overlay_panel"};
+        // A song's panels, which one may be loading ahead of behind the
+        // menus (ui/loading.h) and a menu's preview of one has
+        // (ui/dta/fret_colors.dta), and its wall, which ends it as it goes:
+        // never kept, or a song stays loaded behind the menus.
+        constexpr const char *kSong[] = {"game", "world_panel", "practice_panel", "track_panel", "hud",
+                                         "mtv_overlay_panel", "midi_loader_panel", "ghc_fret_bg_panel"};
 
         bool named(uint8_t *rdram, uint32_t panel, const char *is)
         {

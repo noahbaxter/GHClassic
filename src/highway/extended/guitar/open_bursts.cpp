@@ -18,6 +18,7 @@
 #include "gameplay/extended/guitar/hammer_ons.h"
 #include "guest.h"
 #include "guest/beatmatch.h"
+#include "highway/fret_colors.h"
 #include "highway/extended/guitar/open_gems.h"
 #include "highway/gem_looks.h"
 #include "hook.h"
@@ -194,7 +195,15 @@ namespace gh2::guitar
                 const bool open = (s_openSlots[s_drawingViews] >> s) & 1u;
                 const bool burn = s_wideViews.count(s_drawingViews) != 0u;
                 const bool middle = s == kOpenLane;
-                setDrawHue(open && s_purpleViews.count(s_drawingViews) ? kFlameHue : 0.0f);
+                float hue = kFlameHue, saturation = 1.0f, value = 1.0f;
+                // Star power's color while it is on, else the player's open
+                // color, if not stock.
+                if (!starFlameTurn(hue, saturation, value))
+                    openFlameTurn(hue, saturation, value);
+                if (open && s_purpleViews.count(s_drawingViews))
+                    setDrawHue(hue, saturation, value);
+                else
+                    setDrawHue(0.0f);
                 if (!burn || (!open && !s_burnWide))
                     return setSpriteStretch(1.0f, 1.0f);
                 setSpriteStretch(!open ? 1.0f : middle ? kFlameWide : 0.0f, !open ? 1.0f : middle ? kFlameTall : 0.0f);
