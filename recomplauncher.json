@@ -30,7 +30,7 @@
     }
   ],
   "start": {
-    "program": ["GHClassic.exe", "GHClassic"],
+    "program": ["GHClassic.exe", "GHClassic.app", "GHClassic"],
     "args": ["--data", "{data}", "{input:game}"]
   },
   "games": [
