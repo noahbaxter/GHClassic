@@ -36,7 +36,7 @@
   "games": [
     { "id": "gh1", "name": "Guitar Hero", "args": ["--content={input:gh1}"], "inputs": ["gh1"] },
     { "id": "gh2", "name": "Guitar Hero II", "console": "ps2" },
-    { "id": "gh2x", "name": "Guitar Hero II", "console": "x360", "args": ["--content={input:gh2x}"], "inputs": ["gh2x"], "edition_of": "gh2" },
+    { "id": "gh2x", "name": "Guitar Hero II (Xbox 360)", "console": "x360", "args": ["--content={input:gh2x}"], "inputs": ["gh2x"] },
     { "id": "gh80s", "name": "Guitar Hero Encore: Rocks the 80s", "args": ["--content={input:gh80s}"], "inputs": ["gh80s"] }
   ],
   "saves": ["{data}/save.bin", "{data}/settings.ini", "{data}/input.ini"],
