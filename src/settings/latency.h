@@ -13,8 +13,10 @@ namespace gh2
     // The hit window's offset given to the song in play again: it is in song
     // time, so it follows the speed (content/song_speed.h).
     void pushSyncOffset(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
-    // What the song clock was last shifted by against its music (video
-    // less audio, in song ms), for a time read off the music to match it.
-    // Game thread.
+    // The song clock's shift against its music (video less audio). Game thread.
     float clockShiftMs();
+    // SDL ns the highway's clock was last set, 0 if taken since. Game thread.
+    uint64_t takePictureClockNs();
+    // For dev/bot_live.cpp. Game thread.
+    inline void (*onPictureClock)(uint64_t ns, float seconds) = nullptr;
 }

@@ -60,6 +60,7 @@ namespace gh2
         // --timing (dev/timing.h): when it was published, and the press its
         // pad read saw, if one did.
         uint64_t publishedNs = 0, pressEventNs = 0, pressReadNs = 0;
+        uint64_t clockNs = 0; // when the highway's clock was set for it, 0 with no song
         // The points asked about while it was built (Rnd::TestPoint), each
         // for an object through a camera: render/native_points.cpp.
         struct PointTest

@@ -6,7 +6,9 @@
 #include "hook.h"
 #include "host/bindings.h"
 #include "host/input.h"
+#include "host/screen_delay.h"
 #include "script.h"
+#include "settings/latency.h"
 
 #include "ps2_runtime_macros.h"
 
@@ -58,6 +60,51 @@ namespace gh2::bot_live
         // The game thread's: each hit's gem and the song time it was judged at.
         std::vector<std::pair<int, float>> s_hits;
         int s_misses = 0;
+        // And each frame's highway clock: when it was set, and its song ms
+        // less the latency shift, the music's time it stands for.
+        std::vector<Heard> s_pictures;
+
+        void pictureClock(uint64_t ns, float seconds)
+        {
+            if (s_thread.joinable())
+                s_pictures.push_back({ns, seconds * 1000.0f - clockShiftMs()});
+        }
+
+        bool songAt(uint64_t ns, double &ms);
+
+        // How far each frame's highway stood ahead of the music when it was
+        // set: the screen delay it was given ({ghc_bot_live lead <ms>}).
+        void reportLead()
+        {
+            std::vector<double> leads;
+            double step = 0.0, stepAt = 0.0, last = NAN;
+            for (const Heard &p : s_pictures)
+            {
+                double truth = 0.0;
+                if (!songAt(p.ns, truth))
+                    continue;
+                const double lead = p.ms - truth;
+                if (leads.size() % 300u == 0u)
+                    std::cerr << "[bot_live] highway lead at " << static_cast<int>(truth) << " ms: " << lead << std::endl;
+                if (!std::isnan(last) && std::fabs(lead - last) > step)
+                {
+                    step = std::fabs(lead - last);
+                    stepAt = truth;
+                }
+                last = lead;
+                leads.push_back(lead);
+            }
+            if (leads.empty())
+                return;
+            std::sort(leads.begin(), leads.end());
+            char line[200];
+            std::snprintf(line, sizeof line,
+                          "[bot_live] highway lead: frames=%zu p5=%+.2f p50=%+.2f p95=%+.2f, biggest change a frame %.2f "
+                          "ms at %.0f",
+                          leads.size(), leads[leads.size() * 5u / 100u], leads[leads.size() / 2u],
+                          leads[leads.size() * 95u / 100u], step, stepAt);
+            std::cerr << line << std::endl;
+        }
 
         void onHeard(uint64_t ns, float ms)
         {
@@ -162,6 +209,7 @@ namespace gh2::bot_live
         void report()
         {
             std::lock_guard lock(s_mutex);
+            reportLead();
             std::vector<double> errors;
             for (const auto &[gem, judged] : s_hits)
             {
@@ -231,7 +279,9 @@ namespace gh2::bot_live
             }
             s_hits.clear();
             s_misses = 0;
+            s_pictures.clear();
             song_time::onHeard = onHeard;
+            onPictureClock = pictureClock;
             std::cerr << "[bot_live] playing " << gems.size() << " gems on " << s_armed << std::endl;
             s_thread = std::thread(play, s_armed, std::move(gems));
             s_armed.clear();
@@ -262,6 +312,7 @@ namespace gh2::bot_live
                 return;
             stop();
             song_time::onHeard = nullptr;
+            onPictureClock = nullptr;
             report();
         }
     }
@@ -274,6 +325,8 @@ namespace gh2::bot_live
                 report();
             else if (call.symbol(1) == "frame_judge")
                 press_time::on = false;
+            else if (call.symbol(1) == "lead")
+                screen_delay::forcedMs = call.number(2);
             else
                 s_armed = call.symbol(1);
             return {};

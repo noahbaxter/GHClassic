@@ -14,6 +14,7 @@
 #include "render/frame.h"
 #include "render/look.h"
 #include "render/texture_store.h"
+#include "settings/latency.h"
 #include "settings/settings.h"
 
 #include <iterator>
@@ -197,6 +198,7 @@ namespace gh2
             lockSeats(building().venue);
             building().hdLighting = settings::hd(settings::kLookLighting);
             building().luminance = look::luminance();
+            building().clockNs = takePictureClockNs();
             if (timing::on())
             {
                 building().publishedNs = timing::now();
