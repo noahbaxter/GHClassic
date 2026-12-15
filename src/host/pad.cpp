@@ -14,6 +14,7 @@
 #include "script.h"
 
 #include "dev/timing.h"
+#include "gameplay/engine/song_time.h"
 #include "guest.h"
 #include "hook.h"
 #include "host/bindings.h"
@@ -27,7 +28,10 @@
 #include <algorithm>
 #include <cmath>
 
+#include <array>
 #include <atomic>
+#include <bit>
+#include <limits>
 #include <set>
 #include <string>
 
@@ -44,6 +48,23 @@ namespace gh2
         std::atomic<uint16_t> s_scripted{0}; // a scenario's presses on P1's port
         std::atomic<uint64_t> s_scriptedAt{0}; // --timing: when a scripted press was set
         std::atomic<uint8_t> s_scriptedLy{255}; // the left stick's Y a script pushes up to, the whammy
+        // Each port's, at the game's last read: when each bit changed, SDL ns
+        // and song ms.
+        std::array<uint64_t, 16> s_readChangedNs[kSeats]{};
+        std::array<float, 16> s_changedMs[kSeats]; // NaN from installPad
+
+        void readChanges(int port, const HostPad &pad)
+        {
+            for (size_t bit = 0; bit < 16u; ++bit)
+            {
+                const uint64_t ns = pad.changedNs[bit];
+                if (ns == s_readChangedNs[port][bit])
+                    continue;
+                s_readChangedNs[port][bit] = ns;
+                const auto ms = song_time::at(ns);
+                s_changedMs[port][bit] = ms ? static_cast<float>(*ms) : std::numeric_limits<float>::quiet_NaN();
+            }
+        }
 
         // --timing: a press this read is the first to see, the player's or
         // a script's.
@@ -76,6 +97,7 @@ namespace gh2
                 // gamepad in a song lets go of D-Left, so GH2 reads it as
                 // the analog pad it is and plays it as one.
                 const HostPad pad = hostPad(port);
+                readChanges(port, pad);
                 uint16_t pressed = static_cast<uint16_t>(pad.pressed | (pad.joypad ? 0u : pad::kLeft));
                 if (port == 0)
                 {
@@ -101,6 +123,13 @@ namespace gh2
             setReturnS32(ctx, 0);
             ctx->pc = GPR_U32(ctx, 31);
         }
+    }
+
+    float changedMs(int port, uint16_t bit)
+    {
+        if (port < 0 || port >= kSeats || bit == 0u)
+            return std::numeric_limits<float>::quiet_NaN();
+        return s_changedMs[port][static_cast<size_t>(std::countr_zero(bit))];
     }
 
     uint16_t buttonsDown()
@@ -184,6 +213,8 @@ namespace gh2
 
     void installPad(PS2Runtime &runtime, const Addresses &addresses)
     {
+        for (auto &port : s_changedMs)
+            port.fill(std::numeric_limits<float>::quiet_NaN());
         script::addCommand("pad_held", padHeld);
         script::addCommand("seat_has", seatHasCommand);
         // {practice_steps}: the arrows' steps of practice's speed since last

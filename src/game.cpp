@@ -102,6 +102,7 @@
 #include "save/save.h"
 #include "dev/scenario.h"
 #include "dev/bot_frame.h"
+#include "dev/bot_live.h"
 #include "script.h"
 #include "dev/seed.h"
 #include "dev/transplant.h"
@@ -110,6 +111,7 @@
 #include "gameplay/engine/star_power_overlap.h"
 #include "gameplay/engine/no_autoplay.h"
 #include "gameplay/engine/no_fail.h"
+#include "gameplay/engine/press_time.h"
 #include "gameplay/engine/strum_limit.h"
 #include "gameplay/engine/sustain_release.h"
 #include "gameplay/engine/track_start.h"
@@ -256,12 +258,15 @@ namespace
 #else
         gh2::scenario::install(runtime, gh2::kSlus21447);
         gh2::bot_frame::install(runtime, gh2::kSlus21447);
+        gh2::bot_live::install(runtime, gh2::kSlus21447);
 #endif
         gh2::song_log::installClock(runtime, gh2::kSlus21447);
         gh2::transplant::install(runtime, gh2::kSlus21447);
         gh2::cheats::install(runtime, gh2::kSlus21447);
         gh2::fast_boot::install(runtime, gh2::kSlus21447);
         gh2::seed::install(runtime, gh2::kSlus21447);
+        // Last: outside every other hook on BeatMatcher's press entries.
+        gh2::press_time::install(runtime, gh2::kSlus21447);
     }
 }
 

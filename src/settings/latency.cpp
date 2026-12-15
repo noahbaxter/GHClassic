@@ -33,6 +33,7 @@
 
 #include "content/song_speed.h"
 #include "dev/timing.h"
+#include "gameplay/engine/song_time.h"
 #include "dta.h"
 #include "guest.h"
 #include "hook.h"
@@ -99,19 +100,23 @@ namespace gh2
         // goes back, so taken up at once it would stand still that long.
         constexpr float kShiftInMs = 1000.0f;
         std::optional<float> s_playingFrom; // the clock as its stream started, before the shift
+        float s_shiftMs = 0.0f;             // the shift last given
 
         void getSongMs(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t returnTo = GPR_U32(ctx, 31), matcher = GPR_U32(ctx, 4);
             timing::clockRead();
             runtime->callGuestFunction(rdram, ctx, s_addresses->playerMatcherGetSongMs, {matcher}, s_getSongMs);
-            const uint32_t state = load<uint32_t>(rdram, songStream(rdram, matcher) + kStreamState);
+            const uint32_t stream = songStream(rdram, matcher);
+            song_time::songStream(stream);
+            const uint32_t state = load<uint32_t>(rdram, stream + kStreamState);
             if (state != kStreamPlaying && state != kStreamPaused)
                 s_playingFrom.reset();
             else if (!s_playingFrom)
                 s_playingFrom = ctx->f[0];
             const float in = s_playingFrom ? std::clamp((ctx->f[0] - *s_playingFrom) / kShiftInMs, 0.0f, 1.0f) : 0.0f;
-            ctx->f[0] += in * songMs(settings::get(settings::kVideoLagMs) - settings::get(settings::kAudioLagMs));
+            s_shiftMs = in * songMs(settings::get(settings::kVideoLagMs) - settings::get(settings::kAudioLagMs));
+            ctx->f[0] += s_shiftMs;
             ctx->pc = returnTo;
         }
 
@@ -217,6 +222,8 @@ namespace gh2
         runtime->callGuestFunction(rdram, ctx, s_addresses->optionsSetSyncOffset, {options});
         *ctx = saved;
     }
+
+    float clockShiftMs() { return s_shiftMs; }
 
     void installLatency(PS2Runtime &runtime, const Addresses &addresses)
     {

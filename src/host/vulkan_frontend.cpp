@@ -980,8 +980,17 @@ namespace gh2
         using LogClock = State::FrameLog::Clock;
         const LogClock::time_point acquireStart = LogClock::now();
         State::Slot &slot = s.slots[s.slot];
+        // Every wait below a millisecond at a time, the controllers read
+        // between: a press's time is known to the millisecond, not the frame.
+        // SDL pumps on this thread alone; its events wait for the next frame.
+        const auto pollAgain = [] {
+            SDL_PumpEvents();
+            pollInput(false);
+        };
+        constexpr uint64_t kPollNs = 1000000u;
         const uint64_t tFence = timed ? timing::now() : 0u;
-        vkWaitForFences(s.device.device, 1, &slot.done, VK_TRUE, UINT64_MAX);
+        while (vkWaitForFences(s.device.device, 1, &slot.done, VK_TRUE, kPollNs) == VK_TIMEOUT)
+            pollAgain();
         const uint64_t t3 = timed ? timing::now() : 0u;
 
         uint32_t imageIndex = 0;
@@ -994,8 +1003,11 @@ namespace gh2
                 if (!s.createSwapchain())
                     return false;
             }
-            const VkResult acquired = vkAcquireNextImageKHR(s.device.device, s.swapchain.swapchain, UINT64_MAX,
-                                                            slot.imageAvailable, VK_NULL_HANDLE, &imageIndex);
+            VkResult acquired;
+            while ((acquired = vkAcquireNextImageKHR(s.device.device, s.swapchain.swapchain, kPollNs,
+                                                     slot.imageAvailable, VK_NULL_HANDLE, &imageIndex)) == VK_TIMEOUT ||
+                   acquired == VK_NOT_READY)
+                pollAgain();
             if (acquired == VK_ERROR_OUT_OF_DATE_KHR)
             {
                 s.swapchainStale = true;
@@ -1016,11 +1028,24 @@ namespace gh2
         // in order, or stepped, the newest made by now without waiting. With
         // none, the last is shown again.
         bool isNew = false;
+        const auto inSlices = [&](bool newest, std::chrono::microseconds wait) {
+            using namespace std::chrono;
+            const auto until = steady_clock::now() + wait;
+            for (;;)
+            {
+                const auto left = duration_cast<microseconds>(until - steady_clock::now());
+                const microseconds slice = std::clamp(left, microseconds(0), microseconds(kPollNs / 1000u));
+                if (newest ? frames().latest(s.shown, slice) : frames().next(s.shown, slice))
+                    return true;
+                if (left <= slice)
+                    return false;
+                pollAgain();
+            }
+        };
         if (!moviePlaying)
-            isNew = present ? frames().latest(s.shown, std::chrono::duration_cast<std::chrono::microseconds>(
-                                                           s.gamePeriod * 2))
+            isNew = present ? inSlices(true, std::chrono::duration_cast<std::chrono::microseconds>(s.gamePeriod * 2))
                     : stepped ? frames().latest(s.shown, {})
-                              : frames().next(s.shown, s.frameWait);
+                              : inSlices(false, s.frameWait);
         const Frame &frame = s.shown;
         // The boot's first frame that draws anything ends the kept picture,
         // and is kept for the next boot: a window's, not a hidden test run's.
@@ -1243,7 +1268,13 @@ namespace gh2
             const auto now = ps2x::host_clock::now();
             if (s.nextHiddenFrame < now)
                 s.nextHiddenFrame = now;
-            std::this_thread::sleep_until(ps2x::host_clock::real(s.nextHiddenFrame));
+            const auto until = ps2x::host_clock::real(s.nextHiddenFrame);
+            while (std::chrono::steady_clock::now() + std::chrono::nanoseconds(kPollNs) < until)
+            {
+                std::this_thread::sleep_for(std::chrono::nanoseconds(kPollNs));
+                pollAgain();
+            }
+            std::this_thread::sleep_until(until);
         }
         return true;
     }

@@ -14,6 +14,7 @@
 #include "synth/synth.h"
 
 #include "dev/timing.h"
+#include "gameplay/engine/song_time.h"
 #include "guest.h"
 #include "hook.h"
 #include "host/audio.h"
@@ -226,6 +227,7 @@ namespace gh2
             const float audioMs = static_cast<float>(samples * 1000.0 / rate) + load<float>(rdram, self + kStartMs) + ageMs;
             const float error = clockMs - audioMs;
             store<int32_t>(rdram, self + kPlayed, -1);
+            song_time::heard(self, timing::now(), audioMs);
 
             const auto [lock, first] = s_locks.try_emplace(self, Lock{now, clockMs, now});
             const float dtMs = std::chrono::duration<float, std::milli>(now - lock->second.at).count() * timerRate;
