@@ -11,6 +11,12 @@
 //   {ghc_bot_live report}     the hits so far, as the song's end prints them
 //   {ghc_bot_live frame_judge}  presses judged on the frame's time, as GH2 did
 //                         (press_time.h), to measure against
+//   {ghc_bot_live sound_probe}, {ghc_bot_live sound_report}  macOS, the game's sound
+//                         on --audio-device "BlackHole 2ch": clicks on the
+//                         song's timeline heard back on its input, each one's
+//                         arrival against the song clock, beside the host's
+//                         own figure (host/audio.h). 50.1 ms heard to 53.3
+//                         figured, 2026-12-15.
 //
 // Each hit is logged with the song time it was judged at and the song time
 // its press really had (the heard positions around it, fitted to a line),

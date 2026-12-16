@@ -13,6 +13,15 @@
 #include "ps2_runtime_macros.h"
 
 #include <SDL3/SDL.h>
+#ifdef __APPLE__
+#include "host/audio.h"
+#include "synth/synth.h"
+#include "synth/timeline.h"
+
+#include <CoreAudio/CoreAudio.h>
+#include <CoreAudio/HostTime.h>
+#include <time.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -283,6 +292,150 @@ namespace gh2::bot_live
             std::cerr << line << std::endl;
         }
 
+#ifdef __APPLE__
+        // The sound's way to its device, heard back: clicks on the song's
+        // timeline every half second, the game's output on BlackHole, and
+        // BlackHole's input read with its own host times. Each click's
+        // arrival, against the song clock then, is how late the sound reached
+        // the device (the input's time is the output's: BlackHole loops a
+        // sample time back to the same one).
+        AudioObjectID s_probeDevice = 0;
+        AudioDeviceIOProcID s_probeProc = nullptr;
+        std::mutex s_probeMutex;
+        std::vector<double> s_arrivals;   // the song clock as each click arrived
+        std::vector<double> s_clicks;     // song ms
+        int64_t s_hostToSdl = 0;          // CLOCK_UPTIME_RAW less SDL's
+        double s_probeRate = 48000.0;
+        uint64_t s_quietFrames = 0;
+        float s_peak = 0.0f;
+        uint64_t s_buffers = 0;
+
+        OSStatus probeInput(AudioObjectID, const AudioTimeStamp *, const AudioBufferList *in,
+                            const AudioTimeStamp *inTime, AudioBufferList *, const AudioTimeStamp *, void *)
+        {
+            ++s_buffers;
+            if (!in || in->mNumberBuffers == 0u || !(inTime->mFlags & kAudioTimeStampHostTimeValid))
+                return noErr;
+            const AudioBuffer &b = in->mBuffers[0];
+            const auto *samples = static_cast<const float *>(b.mData);
+            const uint32_t channels = std::max(1u, b.mNumberChannels);
+            const uint32_t frames = b.mDataByteSize / (sizeof(float) * channels);
+            const uint64_t startNs = AudioConvertHostTimeToNanos(inTime->mHostTime);
+            for (uint32_t i = 0; samples && i < frames; ++i)
+            {
+                s_peak = std::max(s_peak, std::fabs(samples[i * channels]));
+                if (std::fabs(samples[i * channels]) < 0.3f)
+                {
+                    ++s_quietFrames;
+                    continue;
+                }
+                // The song clock keeps only its last second: read it now.
+                if (s_quietFrames > 4800u)
+                    if (const auto song = song_time::at(startNs + static_cast<uint64_t>(i * 1.0e9 / s_probeRate) -
+                                                        static_cast<uint64_t>(s_hostToSdl)))
+                    {
+                        std::lock_guard lock(s_probeMutex);
+                        s_arrivals.push_back(*song);
+                    }
+                s_quietFrames = 0;
+            }
+            return noErr;
+        }
+
+        AudioObjectID blackHole()
+        {
+            const AudioObjectPropertyAddress all{kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal,
+                                                 kAudioObjectPropertyElementMain};
+            UInt32 size = 0;
+            AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &all, 0, nullptr, &size);
+            std::vector<AudioObjectID> devices(size / sizeof(AudioObjectID));
+            AudioObjectGetPropertyData(kAudioObjectSystemObject, &all, 0, nullptr, &size, devices.data());
+            for (const AudioObjectID device : devices)
+            {
+                const AudioObjectPropertyAddress nameOf{kAudioObjectPropertyName, kAudioObjectPropertyScopeGlobal,
+                                                        kAudioObjectPropertyElementMain};
+                CFStringRef name = nullptr;
+                UInt32 n = sizeof(name);
+                char text[256] = {};
+                if (AudioObjectGetPropertyData(device, &nameOf, 0, nullptr, &n, &name) != noErr || !name)
+                    continue;
+                CFStringGetCString(name, text, sizeof text, kCFStringEncodingUTF8);
+                CFRelease(name);
+                if (std::string(text) == "BlackHole 2ch") // the game's --audio-device, not 64ch
+                    return device;
+            }
+            return 0;
+        }
+
+        void soundProbe()
+        {
+            const auto now = song_time::at(SDL_GetTicksNS());
+            s_probeDevice = blackHole();
+            if (!now || !s_probeDevice)
+            {
+                std::cerr << "[bot_live] sound probe needs a song playing and BlackHole" << std::endl;
+                return;
+            }
+            std::vector<int16_t> click(96, 0);
+            for (size_t i = 0; i < 48; ++i)
+                click[i] = static_cast<int16_t>(i % 2 ? -30000 : 30000);
+            const int sound = synth::timeline().addSound(click, 48000u);
+            s_clicks.clear();
+            for (int i = 0; i < 60; ++i)
+            {
+                s_clicks.push_back(*now + 1000.0 + 500.0 * i);
+                synth::timeline().schedule(s_clicks.back(), sound, 1.0f);
+            }
+            const AudioObjectPropertyAddress rateOf{kAudioDevicePropertyNominalSampleRate,
+                                                    kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+            UInt32 n = sizeof(s_probeRate);
+            AudioObjectGetPropertyData(s_probeDevice, &rateOf, 0, nullptr, &n, &s_probeRate);
+            s_hostToSdl = static_cast<int64_t>(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) -
+                          static_cast<int64_t>(SDL_GetTicksNS());
+            AudioDeviceCreateIOProcID(s_probeDevice, probeInput, nullptr, &s_probeProc);
+            const OSStatus started = AudioDeviceStart(s_probeDevice, s_probeProc);
+            std::cerr << "[bot_live] sound probe: 60 clicks from song " << s_clicks.front() << " ms, input "
+                      << (started == noErr ? "started" : "failed") << " at " << s_probeRate << " Hz" << std::endl;
+        }
+
+        void soundReport()
+        {
+            if (s_probeProc)
+            {
+                AudioDeviceStop(s_probeDevice, s_probeProc);
+                AudioDeviceDestroyIOProcID(s_probeDevice, s_probeProc);
+                s_probeProc = nullptr;
+            }
+            std::vector<double> late;
+            std::lock_guard lock(s_probeMutex);
+            for (const double song : s_arrivals)
+            {
+                // The click it is: the last one scheduled before the song then.
+                const auto click = std::upper_bound(s_clicks.begin(), s_clicks.end(), song);
+                if (click != s_clicks.begin())
+                    late.push_back(song - *(click - 1));
+            }
+            std::cerr << "[bot_live] sound probe: " << s_arrivals.size() << " clicks heard, the host's own figure "
+                      << soundDelayMs() << " ms; " << s_buffers << " input buffers, peak " << s_peak << ", "
+                      << synth::timeline().started() << " timeline sounds started" << std::endl;
+            if (late.empty())
+                return;
+            double sum = 0.0;
+            for (const double l : late)
+                sum += l;
+            const double mean = sum / static_cast<double>(late.size());
+            double var = 0.0;
+            for (const double l : late)
+                var += (l - mean) * (l - mean);
+            std::sort(late.begin(), late.end());
+            char line[200];
+            std::snprintf(line, sizeof line, "[bot_live] sound heard late: n=%zu mean=%.2f sd=%.2f min=%.2f p50=%.2f max=%.2f ms",
+                          late.size(), mean, std::sqrt(var / static_cast<double>(late.size())), late.front(),
+                          late[late.size() / 2u], late.back());
+            std::cerr << line << std::endl;
+        }
+#endif
+
         struct PollTag;
         void onPoll(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
@@ -369,6 +522,12 @@ namespace gh2::bot_live
                 return script::floatNode(s_spread);
             else if (call.symbol(1) == "frame_judge")
                 press_time::on = false;
+#ifdef __APPLE__
+            else if (call.symbol(1) == "sound_probe")
+                soundProbe();
+            else if (call.symbol(1) == "sound_report")
+                soundReport();
+#endif
             else if (call.symbol(1) == "lead")
                 screen_delay::forcedMs = call.number(2);
             else
