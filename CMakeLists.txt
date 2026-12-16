@@ -118,7 +118,19 @@ FetchContent_Declare(glslang
     SYSTEM)
 # Headers first: vk-bootstrap and volk take Vulkan::Headers when it exists.
 FetchContent_MakeAvailable(VulkanHeaders)
-FetchContent_MakeAvailable(SDL3 volk vk-bootstrap VulkanMemoryAllocator glslang)
+# glslang compiles the shaders as the game builds, so it runs where the build
+# does: one for another system (ghc.py build --linux, --windows) takes this
+# system's, GHC_HOST_GLSLANG.
+if(CMAKE_CROSSCOMPILING)
+    if(NOT EXISTS "${GHC_HOST_GLSLANG}")
+        message(FATAL_ERROR "A build for another system needs GHC_HOST_GLSLANG, a glslang for this one")
+    endif()
+    FetchContent_MakeAvailable(SDL3 volk vk-bootstrap VulkanMemoryAllocator)
+    set(GHC_GLSLANG "${GHC_HOST_GLSLANG}")
+else()
+    FetchContent_MakeAvailable(SDL3 volk vk-bootstrap VulkanMemoryAllocator glslang)
+    set(GHC_GLSLANG glslang-standalone)
+endif()
 target_link_libraries(volk PUBLIC Vulkan::Headers)
 if(APPLE)
     FetchContent_Declare(MoltenVK
@@ -555,18 +567,18 @@ foreach(SHADER mesh.vert mesh.frag x360.vert x360.frag post.vert post.frag motio
     set(SHADER_HEADER "${GHC_SHADER_DIR}/${SHADER_ID}.h")
     add_custom_command(
         OUTPUT "${SHADER_HEADER}"
-        COMMAND glslang-standalone -V --vn "${SHADER_VAR}" -o "${SHADER_HEADER}"
+        COMMAND "${GHC_GLSLANG}" -V --vn "${SHADER_VAR}" -o "${SHADER_HEADER}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/src/host/shaders/${SHADER}"
-        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/host/shaders/${SHADER}" glslang-standalone
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/host/shaders/${SHADER}" "${GHC_GLSLANG}"
         VERBATIM)
     list(APPEND GHC_SHADER_HEADERS "${SHADER_HEADER}")
 endforeach()
 # post.frag again, reading a multisampled depth buffer (kPostMsFrag).
 add_custom_command(
     OUTPUT "${GHC_SHADER_DIR}/post_ms_frag.h"
-    COMMAND glslang-standalone -V -DMULTISAMPLED --vn kPostMsFrag -o "${GHC_SHADER_DIR}/post_ms_frag.h"
+    COMMAND "${GHC_GLSLANG}" -V -DMULTISAMPLED --vn kPostMsFrag -o "${GHC_SHADER_DIR}/post_ms_frag.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/src/host/shaders/post.frag"
-    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/host/shaders/post.frag" glslang-standalone
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/host/shaders/post.frag" "${GHC_GLSLANG}"
     VERBATIM)
 list(APPEND GHC_SHADER_HEADERS "${GHC_SHADER_DIR}/post_ms_frag.h")
 add_custom_target(GHClassic_shaders DEPENDS ${GHC_SHADER_HEADERS})
