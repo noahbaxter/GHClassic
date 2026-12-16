@@ -59,7 +59,14 @@ namespace gh2::bot_live
         std::map<int, uint64_t> s_strums;
         // The game thread's: each hit's gem and the song time it was judged at.
         std::vector<std::pair<int, float>> s_hits;
-        int s_misses = 0;
+        std::vector<uint64_t> s_missNs; // when each miss was called
+        int s_misses = 0;               // the last report's, those not near a stall
+        // The last report's: hits measured, and judged - true's mean and p5 to
+        // p95 spread. Frame judging's mildest (144 fps) is -2.9 and 5.9 ms,
+        // press judging's within 0.7 and 2.9 even on a loaded Mac, where one
+        // press in a song can still stray 8 ms (a thread kept waiting).
+        int s_measured = 0;
+        float s_mean = 0.0f, s_spread = 0.0f;
         // And each frame's highway clock: when it was set, and its song ms
         // less the latency shift, the music's time it stands for.
         std::vector<Heard> s_pictures;
@@ -206,10 +213,28 @@ namespace gh2::bot_live
             s_stop = false;
         }
 
+        // Whether `ns` falls near a frame over 100 ms (a loaded Mac): a strum
+        // let go within it is never seen, and the music's line bends around
+        // it. From a second before it to 1.5 after, the late misses' time.
+        bool nearStall(uint64_t ns)
+        {
+            for (size_t i = 1; i < s_pictures.size(); ++i)
+                if (s_pictures[i].ns - s_pictures[i - 1].ns > 100000000ull && ns + 1000000000ull >= s_pictures[i - 1].ns &&
+                    ns <= s_pictures[i].ns + 1500000000ull)
+                    return true;
+            return false;
+        }
+
         void report()
         {
             std::lock_guard lock(s_mutex);
             reportLead();
+            int stalls = 0, hitsAside = 0;
+            for (size_t i = 1; i < s_pictures.size(); ++i)
+                stalls += s_pictures[i].ns - s_pictures[i - 1].ns > 100000000ull;
+            s_misses = 0;
+            for (const uint64_t ns : s_missNs)
+                s_misses += !nearStall(ns);
             std::vector<double> errors;
             for (const auto &[gem, judged] : s_hits)
             {
@@ -217,6 +242,11 @@ namespace gh2::bot_live
                 double truth = 0.0;
                 if (strum == s_strums.end() || !songAt(strum->second, truth))
                     continue;
+                if (nearStall(strum->second))
+                {
+                    ++hitsAside;
+                    continue;
+                }
                 const double error = judged - truth;
                 errors.push_back(error);
                 char line[160];
@@ -224,6 +254,10 @@ namespace gh2::bot_live
                               truth, error);
                 std::cerr << line << std::endl;
             }
+            s_measured = static_cast<int>(errors.size());
+            if (stalls)
+                std::cerr << "[bot_live] set aside near " << stalls << " frames over 100 ms: " << hitsAside << " hits, "
+                          << s_missNs.size() - static_cast<size_t>(s_misses) << " misses" << std::endl;
             if (errors.empty())
             {
                 std::cerr << "[bot_live] no hits measured, " << s_misses << " misses" << std::endl;
@@ -236,7 +270,9 @@ namespace gh2::bot_live
             double var = 0.0;
             for (const double e : errors)
                 var += (e - mean) * (e - mean);
+            s_mean = static_cast<float>(mean);
             std::sort(errors.begin(), errors.end());
+            s_spread = static_cast<float>(errors[errors.size() * 95u / 100u] - errors[errors.size() * 5u / 100u]);
             char line[200];
             std::snprintf(line, sizeof line,
                           "[bot_live] judged - true: n=%zu misses=%d mean=%+.2f sd=%.2f min=%+.2f p5=%+.2f p50=%+.2f "
@@ -278,7 +314,7 @@ namespace gh2::bot_live
                 s_strums.clear();
             }
             s_hits.clear();
-            s_misses = 0;
+            s_missNs.clear();
             s_pictures.clear();
             song_time::onHeard = onHeard;
             onPictureClock = pictureClock;
@@ -299,7 +335,7 @@ namespace gh2::bot_live
         void onMiss(uint8_t *, R5900Context *, PS2Runtime *)
         {
             if (s_thread.joinable())
-                ++s_misses;
+                s_missNs.push_back(SDL_GetTicksNS());
         }
 
         struct DtorTag;
@@ -323,6 +359,14 @@ namespace gh2::bot_live
         script::addCommand("ghc_bot_live", [](const script::Call &call) -> script::Node {
             if (call.symbol(1) == "report")
                 report();
+            else if (call.symbol(1) == "hits")
+                return script::floatNode(static_cast<float>(s_measured));
+            else if (call.symbol(1) == "misses")
+                return script::floatNode(static_cast<float>(s_misses));
+            else if (call.symbol(1) == "mean")
+                return script::floatNode(s_mean);
+            else if (call.symbol(1) == "spread")
+                return script::floatNode(s_spread);
             else if (call.symbol(1) == "frame_judge")
                 press_time::on = false;
             else if (call.symbol(1) == "lead")
