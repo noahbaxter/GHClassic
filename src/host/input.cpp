@@ -259,7 +259,7 @@ namespace gh2
         // back out of the menu under it.
         const Mode mode = currentMode();
         if (mode == Mode::kControllers)
-            screenPoll(reads, keys, s_modeWas != Mode::kControllers, s_seats);
+            screenPoll(reads, keys, s_modeWas != Mode::kControllers, s_seats, gameMs());
         s_seats.leave(s_dropSeat.exchange(-1, std::memory_order_relaxed));
         s_seats.seat(reads, mode, gameMs(), s_seatsHeld.load(std::memory_order_relaxed));
         if (s_modeWas == Mode::kControllers && mode != Mode::kControllers)

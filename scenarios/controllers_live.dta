@@ -96,8 +96,8 @@
 (expect {ghc_controllers text read 9} "NOT SET")
 ; Down held steps on through the rows, past the end round to the top.
 {set $was {ghc_controllers focus}}
-(key Down 1.5)
-(expect {>= {mod {'+' {'-' {ghc_controllers focus} $was} 12} 12} 3} 1)
+(key Down 1)
+(expect {>= {mod {'+' {'-' {ghc_controllers focus} $was} 13} 13} 3} 1)
 (wait 0.5)
 (record off)
 ; Escape goes back to Options' settings rows, on Controllers, and the Escape
