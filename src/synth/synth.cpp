@@ -216,8 +216,9 @@ namespace gh2
             if (rate == 0u)
                 return;
             // The song's stream, the one its clock is held to, times the
-            // timeline's sounds (GH2 plays one stream through a song).
-            s_module.timeline().setClock(synth::Timeline::Clock{id, rate, load<float>(rdram, self + kStartMs)});
+            // timeline's sounds; a venue's own stream, alongside, does not.
+            if (song_time::isSong(self))
+                s_module.timeline().setClock(synth::Timeline::Clock{id, rate, load<float>(rdram, self + kStartMs)});
 
             const auto now = ps2x::host_clock::now();
             const float timerRate = load<float>(rdram, self + kTimer + kTimerRate);

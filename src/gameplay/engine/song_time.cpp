@@ -21,12 +21,11 @@ namespace gh2::song_time
         uint32_t s_stream = 0u;
         std::deque<Heard> s_heard; // the song stream's, the last second
 
-        // The line through `heard`, read at `ns`, false with too few.
         bool fit(const std::deque<Heard> &heard, uint64_t ns, double &ms)
         {
             if (heard.size() < 2u || heard.back().ns - heard.front().ns < kLeastNs)
                 return false;
-            // x in ms from `ns`, so the sums stay small.
+            // x relative to `ns` keeps the sums small.
             double n = 0.0, sx = 0.0, sy = 0.0, sxx = 0.0, sxy = 0.0;
             for (const Heard &h : heard)
             {
@@ -52,6 +51,12 @@ namespace gh2::song_time
             return;
         s_stream = streamEE;
         s_heard.clear();
+    }
+
+    bool isSong(uint32_t streamEE)
+    {
+        std::lock_guard lock(s_mutex);
+        return streamEE == s_stream;
     }
 
     void heard(uint32_t streamEE, uint64_t ns, float ms)
