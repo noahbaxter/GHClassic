@@ -75,7 +75,7 @@ namespace gh2::bot_live
         // press judging's within 0.7 and 2.9 even on a loaded Mac, where one
         // press in a song can still stray 8 ms (a thread kept waiting).
         int s_measured = 0;
-        float s_mean = 0.0f, s_spread = 0.0f;
+        float s_mean = 0.0f, s_spread = 0.0f, s_worst = 0.0f; // and the furthest out
         // And each frame's highway clock: when it was set, and its song ms
         // less the latency shift, the music's time it stands for.
         std::vector<Heard> s_pictures;
@@ -86,7 +86,7 @@ namespace gh2::bot_live
                 s_pictures.push_back({ns, seconds * 1000.0f - clockShiftMs()});
         }
 
-        bool songAt(uint64_t ns, double &ms);
+        bool songAt(uint64_t ns, double &ms, double fromMs = -1000.0, double toMs = 1000.0);
 
         // How far each frame's highway stood ahead of the music when it was
         // set: the screen delay it was given ({ghc_bot_live lead <ms>}).
@@ -130,13 +130,14 @@ namespace gh2::bot_live
 
         // The heard positions within a second of `ns`, fitted to a line, read
         // at `ns`: the mix's ticks jitter a few ms, the line does not.
-        bool songAt(uint64_t ns, double &ms)
+        // Or from those between `fromMs` and `toMs` of it.
+        bool songAt(uint64_t ns, double &ms, double fromMs, double toMs)
         {
             double n = 0.0, sx = 0.0, sy = 0.0, sxx = 0.0, sxy = 0.0;
             for (const Heard &h : s_heard)
             {
                 const double x = (static_cast<double>(h.ns) - static_cast<double>(ns)) / 1.0e6;
-                if (std::fabs(x) > 1000.0)
+                if (x < fromMs || x > toMs)
                     continue;
                 n += 1.0;
                 sx += x;
@@ -222,15 +223,34 @@ namespace gh2::bot_live
             s_stop = false;
         }
 
-        // Whether `ns` falls near a frame over 100 ms (a loaded Mac): a strum
-        // let go within it is never seen, and the music's line bends around
-        // it. From a second before it to 1.5 after, the late misses' time.
+        bool s_keepStalls = false; // {ghc_bot_live keep_stalls}: a scenario's own (stall)s, measured
+
+        // The music a frame over 100 ms cost, from `from` to `to`: where the
+        // second before had it at the end, less where the second after has
+        // it. A long one starves the stream, and the music stops with it.
+        double musicLostMs(uint64_t from, uint64_t to)
+        {
+            const double heldMs = static_cast<double>(to - from) / 1.0e6;
+            double before = 0.0, after = 0.0;
+            if (!songAt(to, before, -heldMs - 1000.0, -heldMs) || !songAt(to, after, 100.0, 1000.0))
+                return NAN;
+            return before - after;
+        }
+
+        // Whether `ns` falls near a frame over 100 ms (a loaded Mac), from a
+        // second before it to 1.5 after, the late misses' time: a strum let
+        // go within it is never seen, and the music's line bends around it.
+        // With keep_stalls, only near one that cost music: then there is no
+        // music's time to measure against.
         bool nearStall(uint64_t ns)
         {
             for (size_t i = 1; i < s_pictures.size(); ++i)
-                if (s_pictures[i].ns - s_pictures[i - 1].ns > 100000000ull && ns + 1000000000ull >= s_pictures[i - 1].ns &&
-                    ns <= s_pictures[i].ns + 1500000000ull)
+            {
+                const uint64_t from = s_pictures[i - 1].ns, to = s_pictures[i].ns;
+                if (to - from > 100000000ull && ns + 1000000000ull >= from && ns <= to + 1500000000ull &&
+                    (!s_keepStalls || !(std::fabs(musicLostMs(from, to)) <= 5.0)))
                     return true;
+            }
             return false;
         }
 
@@ -240,10 +260,42 @@ namespace gh2::bot_live
             reportLead();
             int stalls = 0, hitsAside = 0;
             for (size_t i = 1; i < s_pictures.size(); ++i)
-                stalls += s_pictures[i].ns - s_pictures[i - 1].ns > 100000000ull;
+            {
+                const uint64_t from = s_pictures[i - 1].ns, to = s_pictures[i].ns;
+                if (to - from <= 100000000ull)
+                    continue;
+                ++stalls;
+                if (!s_keepStalls)
+                    continue;
+                // Each strum from half a second before to half after: its
+                // judged - true, or that it was never hit.
+                std::cerr << "[bot_live] stall " << (to - from) / 1000000ull << " ms, music lost "
+                          << std::round(musicLostMs(from, to)) << " ms:";
+                for (const auto &[gem, ns] : s_strums)
+                {
+                    if (ns + 500000000ull < from || ns > to + 500000000ull)
+                        continue;
+                    const auto hit = std::find_if(s_hits.begin(), s_hits.end(), [&](auto &h) { return h.first == gem; });
+                    double truth = 0.0;
+                    const long at = (static_cast<long>(ns) - static_cast<long>(from)) / 1000000l;
+                    if (hit == s_hits.end())
+                        std::cerr << " [" << at << " ms: unseen]";
+                    else if (songAt(ns, truth))
+                        std::cerr << " [" << at << " ms: " << std::lround((hit->second - truth) * 100.0) / 100.0 << "]";
+                }
+                std::cerr << std::endl;
+            }
+            int missesAside = 0, unseen = 0;
             s_misses = 0;
             for (const uint64_t ns : s_missNs)
-                s_misses += !nearStall(ns);
+                ++(nearStall(ns) ? missesAside : s_misses);
+            // A strum neither hit nor missed, never seen, is a miss too; not
+            // one so new its frame may be still to come.
+            const uint64_t settled = SDL_GetTicksNS() - 200000000ull;
+            for (const auto &[gem, ns] : s_strums)
+                unseen += ns < settled && !nearStall(ns) &&
+                          std::none_of(s_hits.begin(), s_hits.end(), [&](const auto &h) { return h.first == gem; });
+            s_misses += unseen;
             std::vector<double> errors;
             for (const auto &[gem, judged] : s_hits)
             {
@@ -266,7 +318,7 @@ namespace gh2::bot_live
             s_measured = static_cast<int>(errors.size());
             if (stalls)
                 std::cerr << "[bot_live] set aside near " << stalls << " frames over 100 ms: " << hitsAside << " hits, "
-                          << s_missNs.size() - static_cast<size_t>(s_misses) << " misses" << std::endl;
+                          << missesAside << " misses" << std::endl;
             if (errors.empty())
             {
                 std::cerr << "[bot_live] no hits measured, " << s_misses << " misses" << std::endl;
@@ -282,11 +334,12 @@ namespace gh2::bot_live
             s_mean = static_cast<float>(mean);
             std::sort(errors.begin(), errors.end());
             s_spread = static_cast<float>(errors[errors.size() * 95u / 100u] - errors[errors.size() * 5u / 100u]);
+            s_worst = static_cast<float>(std::max(-errors.front(), errors.back()));
             char line[200];
             std::snprintf(line, sizeof line,
-                          "[bot_live] judged - true: n=%zu misses=%d mean=%+.2f sd=%.2f min=%+.2f p5=%+.2f p50=%+.2f "
-                          "p95=%+.2f max=%+.2f ms",
-                          errors.size(), s_misses, mean, std::sqrt(var / static_cast<double>(errors.size())),
+                          "[bot_live] judged - true: n=%zu misses=%d (unseen %d) mean=%+.2f sd=%.2f min=%+.2f p5=%+.2f "
+                          "p50=%+.2f p95=%+.2f max=%+.2f ms",
+                          errors.size(), s_misses, unseen, mean, std::sqrt(var / static_cast<double>(errors.size())),
                           errors.front(), errors[errors.size() * 5u / 100u], errors[errors.size() / 2u],
                           errors[errors.size() * 95u / 100u], errors.back());
             std::cerr << line << std::endl;
@@ -520,8 +573,12 @@ namespace gh2::bot_live
                 return script::floatNode(s_mean);
             else if (call.symbol(1) == "spread")
                 return script::floatNode(s_spread);
+            else if (call.symbol(1) == "worst")
+                return script::floatNode(s_worst);
             else if (call.symbol(1) == "frame_judge")
                 press_time::on = false;
+            else if (call.symbol(1) == "keep_stalls")
+                s_keepStalls = true;
 #ifdef __APPLE__
             else if (call.symbol(1) == "sound_probe")
                 soundProbe();

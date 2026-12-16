@@ -144,6 +144,7 @@ namespace gh2
         uint32_t trackWatcherHitGem;          // TrackWatcherImpl::HitGem(float ms, int gem, bool)
         uint32_t trackWatcherSendReleaseGem;  // TrackWatcherImpl::SendReleaseGem(float ms, int gem, float ms left)
         uint32_t trackWatcherJump;            // TrackWatcherImpl::Jump(float ms)
+        uint32_t trackWatcherCheckForPasses;  // TrackWatcherImpl::CheckForPasses(float ms), each poll
         uint32_t trackWatcherSustainTimeout;  // TrackWatcherImpl::CheckForSustainedNoteTimeout(float ms), each poll
         uint32_t guitarWatcherTryToFinishSwing; // GuitarTrackWatcherImpl::TryToFinishSwing(float, int slot)
         uint32_t playerCheckHeldNote;         // Player::CheckHeldNote(float ms)
@@ -598,6 +599,7 @@ namespace gh2
         .trackWatcherHitGem = 0x2488d0u,
         .trackWatcherSendReleaseGem = 0x249990u,
         .trackWatcherJump = 0x248558u,
+        .trackWatcherCheckForPasses = 0x248a00u,
         .trackWatcherSustainTimeout = 0x248c40u,
         .guitarWatcherTryToFinishSwing = 0x24dab0u,
         .playerCheckHeldNote = 0x112280u,

@@ -25,6 +25,8 @@
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
 
+#include <SDL3/SDL.h>
+
 #include <algorithm>
 #include <cmath>
 
@@ -48,22 +50,46 @@ namespace gh2
         std::atomic<uint16_t> s_scripted{0}; // a scenario's presses on P1's port
         std::atomic<uint64_t> s_scriptedAt{0}; // --timing: when a scripted press was set
         std::atomic<uint8_t> s_scriptedLy{255}; // the left stick's Y a script pushes up to, the whammy
-        // Each port's, at the game's last read: when each bit changed, SDL ns
-        // and song ms.
-        std::array<uint64_t, 16> s_readChangedNs[kSeats]{};
+        uint32_t s_taken[kSeats]{};
+        uint16_t s_shown[kSeats]{};
         std::array<float, 16> s_changedMs[kSeats]; // NaN from installPad
+        uint32_t s_reads[kSeats]{};                // and the read each bit last changed at
+        std::array<uint32_t, 16> s_changedRead[kSeats]{};
 
-        void readChanges(int port, const HostPad &pad)
+        float songMs(uint64_t ns)
         {
-            for (size_t bit = 0; bit < 16u; ++bit)
+            const auto ms = song_time::at(ns);
+            return ms ? static_cast<float>(*ms) : std::numeric_limits<float>::quiet_NaN();
+        }
+
+        bool stale(uint64_t ns) { return ns + 1000000000ull <= SDL_GetTicksNS(); }
+
+        // The game reads held buttons once a frame, so a read takes queued
+        // changes in order, stopping before one that flips a bit again: a
+        // press let go inside a hitch still lands, a read later.
+        uint16_t take(int port, const HostPad &pad)
+        {
+            uint32_t &taken = s_taken[port];
+            ++s_reads[port];
+            if (pad.changeCount - taken > HostPad::kChanges) // fallen that far behind, or input reopened
+                taken = pad.changeCount - std::min(pad.changeCount, HostPad::kChanges);
+            uint16_t shown = s_shown[port], changed = 0;
+            for (; taken != pad.changeCount; ++taken)
             {
-                const uint64_t ns = pad.changedNs[bit];
-                if (ns == s_readChangedNs[port][bit])
-                    continue;
-                s_readChangedNs[port][bit] = ns;
-                const auto ms = song_time::at(ns);
-                s_changedMs[port][bit] = ms ? static_cast<float>(*ms) : std::numeric_limits<float>::quiet_NaN();
+                const HostPad::Change &change = pad.changes[taken % HostPad::kChanges];
+                const uint16_t flips = static_cast<uint16_t>(change.pressed ^ shown);
+                if ((flips & changed) && !stale(change.ns))
+                    break;
+                changed |= flips;
+                shown = change.pressed;
+                for (size_t bit = 0; bit < 16u; ++bit)
+                    if ((flips >> bit) & 1u)
+                    {
+                        s_changedMs[port][bit] = songMs(change.ns);
+                        s_changedRead[port][bit] = s_reads[port];
+                    }
             }
+            return s_shown[port] = shown;
         }
 
         // --timing: a press this read is the first to see, the player's or
@@ -97,8 +123,7 @@ namespace gh2
                 // gamepad in a song lets go of D-Left, so GH2 reads it as
                 // the analog pad it is and plays it as one.
                 const HostPad pad = hostPad(port);
-                readChanges(port, pad);
-                uint16_t pressed = static_cast<uint16_t>(pad.pressed | (pad.joypad ? 0u : pad::kLeft));
+                uint16_t pressed = static_cast<uint16_t>(take(port, pad) | (pad.joypad ? 0u : pad::kLeft));
                 if (port == 0)
                 {
                     if (timing::on())
@@ -127,9 +152,27 @@ namespace gh2
 
     float changedMs(int port, uint16_t bit)
     {
-        if (port < 0 || port >= kSeats || bit == 0u)
+        const size_t at = static_cast<size_t>(std::countr_zero(bit));
+        if (port < 0 || port >= kSeats || bit == 0u || s_changedRead[port][at] != s_reads[port])
             return std::numeric_limits<float>::quiet_NaN();
-        return s_changedMs[port][static_cast<size_t>(std::countr_zero(bit))];
+        return s_changedMs[port][at];
+    }
+
+    float unreadPressMs(int port, uint16_t bits)
+    {
+        float first = std::numeric_limits<float>::quiet_NaN();
+        if (port < 0 || port >= kSeats)
+            return first;
+        const HostPad pad = hostPad(port);
+        uint16_t shown = s_shown[port];
+        for (uint32_t n = s_taken[port]; n != pad.changeCount && pad.changeCount - n <= HostPad::kChanges; ++n)
+        {
+            const HostPad::Change &change = pad.changes[n % HostPad::kChanges];
+            if ((change.pressed & ~shown & bits) && !stale(change.ns))
+                first = std::fmin(first, songMs(change.ns));
+            shown = change.pressed;
+        }
+        return first;
     }
 
     uint16_t buttonsDown()

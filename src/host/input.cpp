@@ -464,19 +464,17 @@ namespace gh2
                 std::find(devicesWas.begin(), devicesWas.end(), now) == devicesWas.end() && s_handovers.size() < 64)
                 s_handovers.push_back({was, now});
         }
-        // A change came between the last poll and this one: stamped halfway,
-        // which is right on average however far apart the two were.
+        // Stamped halfway between this poll and the last: right on average.
         static uint64_t polledBefore = 0;
         const uint64_t polledNs = SDL_GetTicksNS();
         const uint64_t changedNs = polledBefore ? polledBefore + (polledNs - polledBefore) / 2u : polledNs;
         polledBefore = polledNs;
         for (int seat = 0; seat < kSeats; ++seat)
         {
-            pads[seat].changedNs = s_pads[seat].changedNs;
-            const uint16_t changed = pads[seat].pressed ^ s_pads[seat].pressed;
-            for (size_t bit = 0; bit < 16u; ++bit)
-                if ((changed >> bit) & 1u)
-                    pads[seat].changedNs[bit] = changedNs;
+            pads[seat].changes = s_pads[seat].changes;
+            pads[seat].changeCount = s_pads[seat].changeCount;
+            if (pads[seat].pressed != s_pads[seat].pressed)
+                pads[seat].changes[pads[seat].changeCount++ % HostPad::kChanges] = {changedNs, pads[seat].pressed};
         }
         HostPad &pad = pads[0];
         pad.pressCount = s_pads[0].pressCount;

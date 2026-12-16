@@ -23,19 +23,16 @@ namespace gh2::press_time
         using namespace input;
 
         constexpr uint32_t kNow = 0xa4u;           // BeatMatcher's
-        constexpr uint32_t kLastHitMs = 0x94u;     // GuitarTrackWatcherImpl's: TryToHopo takes nothing at it
-        constexpr uint32_t kChordDoneMs = 0x90u;   // and Swing ignores a press at it
-        constexpr float kAheadMs = 100.0f;         // a press further either side of now is not this frame's
-        constexpr float kBehindMs = 100.0f;
+        constexpr uint32_t kLastHitMs = 0x94u;     // GuitarTrackWatcherImpl's
+        constexpr uint32_t kChordDoneMs = 0x90u;
+        constexpr float kFarMs = 1000.0f;          // further from now: a seek or restart
 
         // A pad-mode track's frets (config/beatmatch_controller.dta, joypad).
         constexpr uint16_t kJoypadFrets[5] = {pad::kL2, pad::kL1, pad::kR1, pad::kR2, pad::kCross};
 
         const Addresses *s_addresses = nullptr;
-        uint64_t s_frame = 0; // BeatMatcher::Poll calls
+        uint64_t s_frame = 0;
 
-        // Per guitar watcher: the frame each same-frame field was last set in,
-        // and the last press's ms, which the next is never before.
         struct SameFrame
         {
             uint64_t hit = ~0ull, chord = ~0ull;
@@ -43,20 +40,15 @@ namespace gh2::press_time
         };
         std::map<uint32_t, SameFrame> s_sameFrame;
 
-        // The song time of the press `bit` made on `port`, as now counts it;
-        // none to judge it on the frame's. One far from now is not this
-        // frame's press (a stale change, a scripted P1 pad that skips the
-        // host).
         bool pressMs(int port, uint16_t bit, float now, float &ms)
         {
             const float changed = changedMs(port, bit);
             if (std::isnan(changed))
                 return false;
             ms = changed + clockShiftMs();
-            return ms <= now + kAheadMs && ms >= now - kBehindMs;
+            return std::fabs(ms - now) <= kFarMs;
         }
 
-        // The original, with now the press's for the call.
         void judged(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, PS2Runtime::RecompiledFunction original,
                     bool strum)
         {
@@ -88,7 +80,6 @@ namespace gh2::press_time
                 return;
             }
 
-            // GH2's same-frame fields, as they were.
             const bool guitar = watcher.vtable() == s_addresses->guitarWatcherVtable;
             SameFrame &same = s_sameFrame[watcher.address];
             ms = std::max(ms, same.lastMs);
@@ -104,6 +95,17 @@ namespace gh2::press_time
             const uint32_t chordWas = load<uint32_t>(rdram, watcher.address + kChordDoneMs);
 
             store<float>(rdram, matcher + kNow, ms);
+            // A press past the frame's clock (after a hitch) passes the gems
+            // whose windows closed before it first, or it would aim at one.
+            if (ms > now)
+            {
+                const EntryArgs args(ctx);
+                const uint32_t returnTo = GPR_U32(ctx, 31);
+                ctx->f[12] = ms;
+                runtime->callGuestFunction(rdram, ctx, s_addresses->trackWatcherCheckForPasses, {watcher.address});
+                args.restore(ctx);
+                SET_GPR_U32(ctx, 31, returnTo);
+            }
             original(rdram, ctx, runtime);
             store<float>(rdram, matcher + kNow, now);
 
@@ -133,6 +135,24 @@ namespace gh2::press_time
             inline static PS2Runtime::RecompiledFunction s_original = nullptr;
         };
 
+        // CheckForPasses(float ms), held back to a press the game has yet to read.
+        PS2Runtime::RecompiledFunction s_checkForPasses = nullptr;
+        void checkForPasses(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const GuitarTrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
+            if (on)
+            {
+                const bool guitar = watcher.vtable() == s_addresses->guitarWatcherVtable;
+                uint16_t bits = guitar ? static_cast<uint16_t>(pad::kUp | pad::kDown) : 0u;
+                for (int slot = 0; slot < 5; ++slot)
+                    bits |= guitar ? kActions[slot].button : kJoypadFrets[slot];
+                const float first = unreadPressMs(watcher.player(), bits);
+                if (!std::isnan(first))
+                    ctx->f[12] = std::min(ctx->f[12], first + clockShiftMs());
+            }
+            s_checkForPasses(rdram, ctx, runtime);
+        }
+
         struct SwingTag;
         struct FretDownTag;
         struct FretUpTag;
@@ -153,6 +173,7 @@ namespace gh2::press_time
         Entry<FretDownTag, false>::install(runtime, addresses.beatMatcherFretButtonDown);
         Entry<FretUpTag, false>::install(runtime, addresses.beatMatcherFretButtonUp);
         Entry<NonStrumTag, false>::install(runtime, addresses.beatMatcherNonStrumSwing);
+        replaceKeeping(runtime, addresses.trackWatcherCheckForPasses, checkForPasses, s_checkForPasses);
         EntryHook<PollTag>::install(runtime, addresses.beatMatcherPoll, onPoll);
         EntryHook<DtorTag>::install(runtime, addresses.beatMatcherDtor, onDtor);
     }
