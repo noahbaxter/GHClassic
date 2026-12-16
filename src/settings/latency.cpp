@@ -16,9 +16,8 @@
 // clock is StreamEE's VarTimer, held to the IOP's played position
 // (synth.cpp), so the shift goes where the time is read, not into the timer.
 //
-// TaskMgr's clocks, which the highway and everything else drawn run on, go
-// further ahead by a frame's measured way to the screen (host/screen_delay.h),
-// which changes with each launch: video is only the display's lag past that.
+// The measured screen delay (host/screen_delay.h) and sound delay
+// (host/audio.h) are added on top: video and audio are only what's past them.
 //
 // settings.ini owns both values, and every write of the game's offset is
 // replaced, a save load's included. The game's lag screen, which measured
@@ -38,6 +37,7 @@
 #include "content/song_speed.h"
 #include "dev/timing.h"
 #include "gameplay/engine/song_time.h"
+#include "host/audio.h"
 #include "host/screen_delay.h"
 #include "dta.h"
 #include "guest.h"
@@ -107,6 +107,9 @@ namespace gh2
         constexpr float kShiftInMs = 1000.0f;
         std::optional<float> s_playingFrom; // the clock as its stream started, before the shift
         float s_shiftMs = 0.0f;             // the shift last given
+        float s_soundMs = 0.0f;             // host/audio.h's, read as the song's stream started
+
+        float audioMs() { return s_soundMs + static_cast<float>(settings::get(settings::kAudioLagMs)); }
 
         void getSongMs(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
@@ -119,22 +122,24 @@ namespace gh2
             if (state != kStreamPlaying && state != kStreamPaused)
                 s_playingFrom.reset();
             else if (!s_playingFrom)
+            {
                 s_playingFrom = ctx->f[0];
+                const float sound = soundDelayMs();
+                if (std::fabs(sound - s_soundMs) >= 0.05f)
+                    std::cerr << "[latency] sound to device " << sound << " ms" << std::endl;
+                s_soundMs = sound;
+            }
             const float in = s_playingFrom ? std::clamp((ctx->f[0] - *s_playingFrom) / kShiftInMs, 0.0f, 1.0f) : 0.0f;
-            s_shiftMs = in * songMs(settings::get(settings::kVideoLagMs) - settings::get(settings::kAudioLagMs));
+            s_shiftMs = in * songMs(static_cast<float>(settings::get(settings::kVideoLagMs)) - audioMs());
             ctx->f[0] += s_shiftMs;
             ctx->pc = returnTo;
         }
 
-        // The highway's clock is put ahead of the judge's by the frame's way
-        // to the screen (host/screen_delay.h), so a frame shows the song as
-        // it is when the frame is seen. GamePanel::Poll reads TaskMgr's
-        // seconds and beat, keeps the new ones from going back past them,
-        // and sets them: its reads get them less the lead, its set gets the
-        // lead added. Judging reads the song clock, never these.
+        // The highway runs ahead by the screen delay. GamePanel::Poll never lets
+        // TaskMgr's time go back, so its reads get the lead taken off and its
+        // set gets it added. Judging never reads these.
         constexpr uint32_t kPollReadsSeconds = 0x106f80u, kPollReadsBeat = 0x106f98u, kPollSets = 0x106fb8u;
-        // The lead moves by at most this share of the song's advance: the
-        // highway runs up to 2% fast or slow while the delay changes.
+        // A changing lead moves the highway at most 2% fast or slow.
         constexpr float kSlew = 0.02f;
         float s_leadMs = 0.0f;                    // in real ms
         float s_leadS = 0.0f, s_leadBeats = 0.0f; // as last added, on the song's clocks
@@ -169,7 +174,6 @@ namespace gh2
                 return;
             const float s = ctx->f[12], beat = ctx->f[13], target = screen_delay::ms();
             const float advance = s_lastS ? s - *s_lastS : -1.0f;
-            // A song starting, a seek or a restart takes the delay at once.
             if (advance < 0.0f || advance > 1.0f)
                 s_leadMs = target;
             else
@@ -223,7 +227,7 @@ namespace gh2
             if (dBeat <= 0.0f || dSec <= 0.0f)
                 return 0.0f;
             const float lateS =
-                songMs(settings::get(settings::kAudioLagMs) - settings::get(settings::kVideoLagMs)) / 1000.0f - s_leadS;
+                songMs(audioMs() - static_cast<float>(settings::get(settings::kVideoLagMs))) / 1000.0f - s_leadS;
             return lateS * dBeat / dSec;
         }
 
@@ -262,7 +266,8 @@ namespace gh2
             {
                 // The animation takes <impact> to land, so it starts that much
                 // before the beat; the click plays on it.
-                const float lateS = static_cast<float>(settings::get(key)) / 1000.0f;
+                const float lateS =
+                    (static_cast<float>(settings::get(key)) + (half == "audio" ? soundDelayMs() : 0.0f)) / 1000.0f;
                 const float period = call.number(4);
                 const float at = (half == "video" ? 0.0f : call.number(3)) - lateS;
                 return script::floatNode(period > 0.0f ? at - period * std::floor(at / period) : 0.0f);
