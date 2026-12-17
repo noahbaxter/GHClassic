@@ -101,7 +101,7 @@
 #include "save/card.h"
 #include "save/save.h"
 #include "dev/scenario.h"
-#include "dev/scripted_play.h"
+#include "dev/bot_frame.h"
 #include "script.h"
 #include "dev/seed.h"
 #include "dev/transplant.h"
@@ -255,7 +255,7 @@ namespace
         gh2::installNoAutoplay(runtime, gh2::kSlus21447);
 #else
         gh2::scenario::install(runtime, gh2::kSlus21447);
-        gh2::scripted_play::install(runtime, gh2::kSlus21447);
+        gh2::bot_frame::install(runtime, gh2::kSlus21447);
 #endif
         gh2::song_log::installClock(runtime, gh2::kSlus21447);
         gh2::transplant::install(runtime, gh2::kSlus21447);

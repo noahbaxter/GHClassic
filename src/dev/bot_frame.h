@@ -1,6 +1,6 @@
 #pragma once
 
-// scripted_play: a guitarist for scenarios, playing player 0's guitar track
+// bot_frame: a guitarist for scenarios, playing player 0's guitar track
 // at set song times to check the note engine's rules (note_engine.h) the way
 // a player meets them. Each action goes in as GuitarController::OnMsg
 // (retail 0x236798, 0x236908) sends a pad's: frets to BeatMatcher's
@@ -72,7 +72,7 @@
 
 class PS2Runtime;
 
-namespace gh2::scripted_play
+namespace gh2::bot_frame
 {
     void install(PS2Runtime &runtime, const Addresses &addresses);
 }

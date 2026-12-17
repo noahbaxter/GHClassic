@@ -356,7 +356,7 @@ set(GHC_GAME_SOURCES
     src/dev/mesh_packet.cpp
     src/dev/null_rnd.cpp
     src/dev/scenario.cpp
-    src/dev/scripted_play.cpp
+    src/dev/bot_frame.cpp
     src/dev/seed.cpp
     src/dev/timing.cpp
     src/dev/transplant.cpp
@@ -731,7 +731,7 @@ string(TIMESTAMP GHC_BUILT "%Y-%m-%d %H:%M")
 # play, and GH2's own autoplay held off (gameplay/engine/no_autoplay.h).
 option(GHC_DEV_TOOLS "Scenarios, scripted play and autoplay, for local testing" ON)
 if(NOT GHC_DEV_TOOLS)
-    set_source_files_properties(src/dev/scenario.cpp src/dev/scripted_play.cpp PROPERTIES HEADER_FILE_ONLY ON)
+    set_source_files_properties(src/dev/scenario.cpp src/dev/bot_frame.cpp PROPERTIES HEADER_FILE_ONLY ON)
     set_source_files_properties(src/main.cpp src/game.cpp PROPERTIES COMPILE_DEFINITIONS GHC_PLAYER_BUILD)
 endif()
 option(GHC_EXPERIMENTAL "The experimental track: its own name, saves and settings" OFF)

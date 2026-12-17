@@ -1,4 +1,4 @@
-; Cochise on expert played by ghc_play (dev/scripted_play.h) under the note
+; Cochise on expert played by ghc_play (dev/bot_frame.h) under the note
 ; engine set, failing turned off. Each case on gems of its own, its result
 ; against $hit_*: 1 where that engine counts the gem hit, 0 where it lets it
 ; pass. The cases and results are those the scripted player of
