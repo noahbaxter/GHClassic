@@ -50,14 +50,19 @@ namespace gh2::bot_live
         };
 
         const Addresses *s_addresses = nullptr;
-        uint32_t s_matcher = 0u; // player 0's BeatMatcher, while it has a guitar track
-        std::string s_armed;     // the device to play on from the next poll, "" for none
-
-        std::thread s_thread;
+        // A gem's key is player * kKey + gem.
+        constexpr int kPlayers = 2, kKey = 100000;
+        uint32_t s_matchers[kPlayers] = {};
+        std::string s_armed[kPlayers];
+        std::thread s_threads[kPlayers];
         std::atomic<bool> s_stop{false};
 
-        // Under s_mutex: every heard position since the bot started, and each
-        // gem's strum, by gem, as the SDL time it went in.
+        bool playing()
+        {
+            return s_threads[0].joinable() || s_threads[1].joinable();
+        }
+
+        // s_heard and s_strums under s_mutex.
         struct Heard
         {
             uint64_t ns;
@@ -66,30 +71,22 @@ namespace gh2::bot_live
         std::mutex s_mutex;
         std::vector<Heard> s_heard;
         std::map<int, uint64_t> s_strums;
-        // The game thread's: each hit's gem and the song time it was judged at.
-        std::vector<std::pair<int, float>> s_hits;
-        std::vector<uint64_t> s_missNs; // when each miss was called
-        int s_misses = 0;               // the last report's, those not near a stall
-        // The last report's: hits measured, and judged - true's mean and p5 to
-        // p95 spread. Frame judging's mildest (144 fps) is -2.9 and 5.9 ms,
-        // press judging's within 0.7 and 2.9 even on a loaded Mac, where one
-        // press in a song can still stray 8 ms (a thread kept waiting).
+        std::vector<std::pair<int, float>> s_hits; // game thread's
+        std::vector<uint64_t> s_missNs;
+        int s_misses = 0; // not near a stall
         int s_measured = 0;
-        float s_mean = 0.0f, s_spread = 0.0f, s_worst = 0.0f; // and the furthest out
-        // And each frame's highway clock: when it was set, and its song ms
-        // less the latency shift, the music's time it stands for.
-        std::vector<Heard> s_pictures;
+        float s_mean = 0.0f, s_spread = 0.0f, s_worst = 0.0f;
+        std::vector<Heard> s_pictures; // each frame's highway clock, less the latency shift
 
         void pictureClock(uint64_t ns, float seconds)
         {
-            if (s_thread.joinable())
+            if (playing())
                 s_pictures.push_back({ns, seconds * 1000.0f - clockShiftMs()});
         }
 
         bool songAt(uint64_t ns, double &ms, double fromMs = -1000.0, double toMs = 1000.0);
 
-        // How far each frame's highway stood ahead of the music when it was
-        // set: the screen delay it was given ({ghc_bot_live lead <ms>}).
+        // How far each frame's highway stood ahead of the music ({ghc_bot_live lead <ms>}).
         void reportLead()
         {
             std::vector<double> leads;
@@ -128,9 +125,7 @@ namespace gh2::bot_live
             s_heard.push_back({ns, ms});
         }
 
-        // The heard positions within a second of `ns`, fitted to a line, read
-        // at `ns`: the mix's ticks jitter a few ms, the line does not.
-        // Or from those between `fromMs` and `toMs` of it.
+        // Heard positions near `ns` fitted to a line: the mix's ticks jitter, the line doesn't.
         bool songAt(uint64_t ns, double &ms, double fromMs, double toMs)
         {
             double n = 0.0, sx = 0.0, sy = 0.0, sxx = 0.0, sxy = 0.0;
@@ -164,8 +159,7 @@ namespace gh2::bot_live
             }
         }
 
-        // When the music reaches `ms`, from the last two heard positions a
-        // half second or more apart, so a run at --speed keeps time too.
+        // When the music reaches `ms`; the rate is measured, so --speed keeps time.
         uint64_t when(float ms)
         {
             std::lock_guard lock(s_mutex);
@@ -191,7 +185,6 @@ namespace gh2::bot_live
                 uint64_t at = 0u;
                 while (!s_stop && (at = when(gems[i].ms)) == 0u)
                     SDL_DelayPrecise(10000000ull);
-                // Aimed again until it is close, as the heard line firms up.
                 while (!s_stop && at > SDL_GetTicksNS() + 20000000ull)
                 {
                     waitUntil(at - 20000000ull);
@@ -206,8 +199,7 @@ namespace gh2::bot_live
                     std::lock_guard lock(s_mutex);
                     s_strums[gems[i].index] = SDL_GetTicksNS();
                 }
-                // The strum held long enough for a poll at 30 fps, let go
-                // before the next gem.
+                // Held long enough for a poll at 30 fps.
                 const float gapMs = i + 1 < gems.size() ? gems[i + 1].ms - gems[i].ms : 1000.0f;
                 waitUntil(at + static_cast<uint64_t>(std::min(40.0f, gapMs / 2.0f) * 1.0e6f));
                 setScriptedDevice(device, static_cast<uint16_t>(frets));
@@ -218,16 +210,15 @@ namespace gh2::bot_live
         void stop()
         {
             s_stop = true;
-            if (s_thread.joinable())
-                s_thread.join();
+            for (std::thread &t : s_threads)
+                if (t.joinable())
+                    t.join();
             s_stop = false;
         }
 
-        bool s_keepStalls = false; // {ghc_bot_live keep_stalls}: a scenario's own (stall)s, measured
+        bool s_keepStalls = false;
 
-        // The music a frame over 100 ms cost, from `from` to `to`: where the
-        // second before had it at the end, less where the second after has
-        // it. A long one starves the stream, and the music stops with it.
+        // A long stall starves the music stream; how much it lost.
         double musicLostMs(uint64_t from, uint64_t to)
         {
             const double heldMs = static_cast<double>(to - from) / 1.0e6;
@@ -237,11 +228,8 @@ namespace gh2::bot_live
             return before - after;
         }
 
-        // Whether `ns` falls near a frame over 100 ms (a loaded Mac), from a
-        // second before it to 1.5 after, the late misses' time: a strum let
-        // go within it is never seen, and the music's line bends around it.
-        // With keep_stalls, only near one that cost music: then there is no
-        // music's time to measure against.
+        // Near a frame over 100 ms a strum can go unseen and the music's line
+        // bends. With keep_stalls, only stalls that cost music count.
         bool nearStall(uint64_t ns)
         {
             for (size_t i = 1; i < s_pictures.size(); ++i)
@@ -267,8 +255,6 @@ namespace gh2::bot_live
                 ++stalls;
                 if (!s_keepStalls)
                     continue;
-                // Each strum from half a second before to half after: its
-                // judged - true, or that it was never hit.
                 std::cerr << "[bot_live] stall " << (to - from) / 1000000ull << " ms, music lost "
                           << std::round(musicLostMs(from, to)) << " ms:";
                 for (const auto &[gem, ns] : s_strums)
@@ -289,8 +275,7 @@ namespace gh2::bot_live
             s_misses = 0;
             for (const uint64_t ns : s_missNs)
                 ++(nearStall(ns) ? missesAside : s_misses);
-            // A strum neither hit nor missed, never seen, is a miss too; not
-            // one so new its frame may be still to come.
+            // A strum neither hit nor missed was never seen: a miss too.
             const uint64_t settled = SDL_GetTicksNS() - 200000000ull;
             for (const auto &[gem, ns] : s_strums)
                 unseen += ns < settled && !nearStall(ns) &&
@@ -346,17 +331,13 @@ namespace gh2::bot_live
         }
 
 #ifdef __APPLE__
-        // The sound's way to its device, heard back: clicks on the song's
-        // timeline every half second, the game's output on BlackHole, and
-        // BlackHole's input read with its own host times. Each click's
-        // arrival, against the song clock then, is how late the sound reached
-        // the device (the input's time is the output's: BlackHole loops a
-        // sample time back to the same one).
+        // Timeline clicks played out to BlackHole and read back on its input,
+        // whose host times match the output's: each arrival is the sound's delay.
         AudioObjectID s_probeDevice = 0;
         AudioDeviceIOProcID s_probeProc = nullptr;
         std::mutex s_probeMutex;
         std::vector<double> s_arrivals;   // the song clock as each click arrived
-        std::vector<double> s_clicks;     // song ms
+        std::vector<double> s_clicks;
         int64_t s_hostToSdl = 0;          // CLOCK_UPTIME_RAW less SDL's
         double s_probeRate = 48000.0;
         uint64_t s_quietFrames = 0;
@@ -463,7 +444,6 @@ namespace gh2::bot_live
             std::lock_guard lock(s_probeMutex);
             for (const double song : s_arrivals)
             {
-                // The click it is: the last one scheduled before the song then.
                 const auto click = std::upper_bound(s_clicks.begin(), s_clicks.end(), song);
                 if (click != s_clicks.begin())
                     late.push_back(song - *(click - 1));
@@ -494,12 +474,12 @@ namespace gh2::bot_live
         {
             const BeatMatcher matcher(rdram, GPR_U32(ctx, 4));
             const GuitarTrackWatcherImpl track(rdram, matcher.swingWatcher());
-            if (!track.address || track.vtable() != s_addresses->guitarWatcherVtable || track.player() != 0)
+            const int p = track.address ? track.player() : -1;
+            if (p < 0 || p >= kPlayers || track.vtable() != s_addresses->guitarWatcherVtable)
                 return;
-            s_matcher = matcher.address;
-            if (s_armed.empty())
+            s_matchers[p] = matcher.address;
+            if (s_armed[p].empty())
                 return;
-            // Gems from a second on, as the song clock counts them.
             std::vector<Gem> gems;
             const auto list = track.gems();
             for (int i = 0; i < list.size(); ++i)
@@ -511,46 +491,52 @@ namespace gh2::bot_live
                 for (int slot = 0; slot < 5; ++slot)
                     if ((list[i].slots() >> slot) & 1u)
                         buttons |= input::kActions[slot].button;
-                gems.push_back({i, ms, buttons});
+                gems.push_back({p * kKey + i, ms, buttons});
             }
-            stop();
+            if (!playing() || s_threads[p].joinable())
             {
-                std::lock_guard lock(s_mutex);
-                s_heard.clear();
-                s_strums.clear();
+                stop();
+                {
+                    std::lock_guard lock(s_mutex);
+                    s_heard.clear();
+                    s_strums.clear();
+                }
+                s_hits.clear();
+                s_missNs.clear();
+                s_pictures.clear();
             }
-            s_hits.clear();
-            s_missNs.clear();
-            s_pictures.clear();
             song_time::onHeard = onHeard;
             onPictureClock = pictureClock;
-            std::cerr << "[bot_live] playing " << gems.size() << " gems on " << s_armed << std::endl;
-            s_thread = std::thread(play, s_armed, std::move(gems));
-            s_armed.clear();
+            std::cerr << "[bot_live] playing " << gems.size() << " gems on " << s_armed[p] << " for P" << p + 1
+                      << std::endl;
+            s_threads[p] = std::thread(play, s_armed[p], std::move(gems));
+            s_armed[p].clear();
         }
 
         struct HitTag;
-        void onHit(uint8_t *, R5900Context *ctx, PS2Runtime *)
+        void onHit(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
-            // Player::Hit(float ms, int gem, ...): the ms it was judged at.
-            if (s_matcher && s_thread.joinable())
-                s_hits.emplace_back(static_cast<int32_t>(GPR_U32(ctx, 5)), ctx->f[12]);
+            // TrackWatcherImpl::HitGem(float ms, int gem, bool)
+            const GuitarTrackWatcherImpl track(rdram, GPR_U32(ctx, 4));
+            if (playing())
+                s_hits.emplace_back(track.player() * kKey + static_cast<int32_t>(GPR_U32(ctx, 5)), ctx->f[12]);
         }
 
         struct MissTag;
         void onMiss(uint8_t *, R5900Context *, PS2Runtime *)
         {
-            if (s_thread.joinable())
+            if (playing())
                 s_missNs.push_back(SDL_GetTicksNS());
         }
 
         struct DtorTag;
         void onDtor(uint8_t *, R5900Context *ctx, PS2Runtime *)
         {
-            if (GPR_U32(ctx, 4) != s_matcher)
+            uint32_t *matcher = std::find(std::begin(s_matchers), std::end(s_matchers), GPR_U32(ctx, 4));
+            if (matcher == std::end(s_matchers))
                 return;
-            s_matcher = 0u;
-            if (!s_thread.joinable())
+            *matcher = 0u;
+            if (!playing())
                 return;
             stop();
             song_time::onHeard = nullptr;
@@ -588,11 +574,11 @@ namespace gh2::bot_live
             else if (call.symbol(1) == "lead")
                 screen_delay::forcedMs = call.number(2);
             else
-                s_armed = call.symbol(1);
+                s_armed[call.size() > 2 ? static_cast<int>(call.number(2)) : 0] = call.symbol(1);
             return {};
         });
         EntryHook<PollTag>::install(runtime, addresses.beatMatcherPoll, onPoll);
-        EntryHook<HitTag>::install(runtime, addresses.playerHit, onHit);
+        EntryHook<HitTag>::install(runtime, addresses.trackWatcherHitGem, onHit);
         EntryHook<MissTag>::install(runtime, addresses.playerMiss, onMiss);
         EntryHook<DtorTag>::install(runtime, addresses.beatMatcherDtor, onDtor);
     }
