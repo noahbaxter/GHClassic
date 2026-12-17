@@ -378,6 +378,7 @@ set(GHC_GAME_SOURCES
     src/gameplay/engine/gh1/scoring.cpp
     src/gameplay/engine/gh1/star_power.cpp
     src/gameplay/engine/gh1/watcher.cpp
+    src/gameplay/engine/hit_offset.cpp
     src/gameplay/engine/hopo_lock.cpp
     src/gameplay/engine/no_autoplay.cpp
     src/gameplay/engine/press_time.cpp
