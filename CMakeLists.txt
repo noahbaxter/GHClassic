@@ -501,6 +501,8 @@ set(GHC_GAME_SOURCES
     src/ui/song_progress.cpp
     src/ui/faceoff_hud.cpp
     src/ui/hud_messages.cpp
+    src/ui/judgements.cpp
+    src/ui/judgement_labels.cpp
     src/ui/zebra_wall.cpp
     src/host/audio.cpp
     src/host/bind.cpp
@@ -708,6 +710,14 @@ file(READ assets/crown/crown.bin GHC_CROWN HEX)
 string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," GHC_CROWN "${GHC_CROWN}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/crown/crown.bin)
 configure_file(src/ui/crown_bitmap.h.in "${GHC_DTA_DIR}/crown_bitmap.h" @ONLY)
+# The face the hit timing labels are lettered in (ui/judgement_labels.cpp).
+foreach(GHC_FACE BlocklettersFill Blockletters)
+    string(TOUPPER "${GHC_FACE}" GHC_FACE_UPPER)
+    file(READ fonts/blockletters/${GHC_FACE}.otf GHC_JUDGEMENT_FACE_${GHC_FACE_UPPER} HEX)
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," GHC_JUDGEMENT_FACE_${GHC_FACE_UPPER} "${GHC_JUDGEMENT_FACE_${GHC_FACE_UPPER}}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS fonts/blockletters/${GHC_FACE}.otf)
+endforeach()
+configure_file(src/ui/judgement_faces.h.in "${GHC_DTA_DIR}/judgement_faces.h" @ONLY)
 # The custom list printout's instrument icons (content/setlist_printout.cpp), tools/procedural/instrument_icons.py's bitmaps.
 foreach(GHC_PART guitar bass drums vocals)
     string(TOUPPER "${GHC_PART}" GHC_PART_UPPER)

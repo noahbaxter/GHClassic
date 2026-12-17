@@ -58,6 +58,7 @@
 #include "ui/song_crown.h"
 #include "ui/faceoff_hud.h"
 #include "ui/hud_messages.h"
+#include "ui/judgements.h"
 #include "ui/zebra_wall.h"
 #include "settings/latency.h"
 #include "settings/settings.h"
@@ -234,6 +235,7 @@ namespace
         gh2::installMenus(runtime);
         gh2::installPhotoMode(runtime, gh2::kSlus21447);
         gh2::background_save::install(runtime, gh2::kSlus21447);
+        gh2::judgements::install(runtime, gh2::kSlus21447);
         gh2::installHelpBar(runtime, gh2::kSlus21447);
         gh2::menu_guitarist::install(runtime, gh2::kSlus21447);
         gh2::installPlayers(runtime);

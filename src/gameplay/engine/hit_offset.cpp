@@ -34,14 +34,19 @@ namespace gh2::hit_offset
             const int player = watcher.player();
             if (player < 0 || player >= kPlayers)
                 return;
-            std::lock_guard lock(s_mutex);
-            Track &t = s_tracks[player];
-            const uint32_t gems = watcher.gems().address;
-            if (gems != t.gems || gem <= t.last)
-                t.offsets.clear();
-            t.gems = gems;
-            t.last = gem;
-            t.offsets.push_back(ctx->f[12] - watcher.gems()[gem].ms());
+            const float offset = ctx->f[12] - watcher.gems()[gem].ms();
+            {
+                std::lock_guard lock(s_mutex);
+                Track &t = s_tracks[player];
+                const uint32_t gems = watcher.gems().address;
+                if (gems != t.gems || gem <= t.last)
+                    t.offsets.clear();
+                t.gems = gems;
+                t.last = gem;
+                t.offsets.push_back(offset);
+            }
+            if (onOffset)
+                onOffset(player, offset);
         }
     }
 

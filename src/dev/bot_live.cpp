@@ -573,6 +573,8 @@ namespace gh2::bot_live
 #endif
             else if (call.symbol(1) == "lead")
                 screen_delay::forcedMs = call.number(2);
+            else if (call.symbol(1) == "stop")
+                stop();
             else
                 s_armed[call.size() > 2 ? static_cast<int>(call.number(2)) : 0] = call.symbol(1);
             return {};

@@ -39,6 +39,8 @@ namespace gh2::settings
         kStarPowerOverlap, // a star phrase finished during star power adds to it
         kNoteStreak, // the streak counter under the score meter and its popups
         kSongProgress, // a bar under the rock meter filling as the song plays
+        kJudgements,   // each hit's timing label at the player's highway (ui/judgements.h)
+        kJudgementMs,  // the last hit's offset and the song's average in ms, on their own
         kTapRope,      // the line joining a run of taps on the track
         kUnlockAll,    // outside a career, every song, venue, guitarist and guitar open
         kNoteSpeedEasy, // Clone Hero's note speed in tenths, on easy and medium
