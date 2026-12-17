@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -16,6 +17,16 @@ namespace gh2
         // press strumming (pad.cpp), its frets L2 L1 R1 R2 X, whatever plays
         // for the seat. A seat's mode is its controller's, set as it sits.
         bool joypad = false;
+        // A ring of the last changes: SDL ns and the buttons held after.
+        // changes[n % kChanges] is the nth.
+        struct Change
+        {
+            uint64_t ns = 0;
+            uint16_t pressed = 0;
+        };
+        static constexpr uint32_t kChanges = 32;
+        std::array<Change, kChanges> changes{};
+        uint32_t changeCount = 0;
         // --timing: the last poll that saw a button go down, counted, with
         // the OS's time for the press (0 if it gave none) and the poll's.
         uint32_t pressCount = 0;

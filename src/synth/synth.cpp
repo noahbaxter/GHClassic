@@ -14,6 +14,7 @@
 #include "synth/synth.h"
 
 #include "dev/timing.h"
+#include "gameplay/engine/song_time.h"
 #include "guest.h"
 #include "hook.h"
 #include "host/audio.h"
@@ -215,8 +216,9 @@ namespace gh2
             if (rate == 0u)
                 return;
             // The song's stream, the one its clock is held to, times the
-            // timeline's sounds (GH2 plays one stream through a song).
-            s_module.timeline().setClock(synth::Timeline::Clock{id, rate, load<float>(rdram, self + kStartMs)});
+            // timeline's sounds; a venue's own stream, alongside, does not.
+            if (song_time::isSong(self))
+                s_module.timeline().setClock(synth::Timeline::Clock{id, rate, load<float>(rdram, self + kStartMs)});
 
             const auto now = ps2x::host_clock::now();
             const float timerRate = load<float>(rdram, self + kTimer + kTimerRate);
@@ -226,6 +228,7 @@ namespace gh2
             const float audioMs = static_cast<float>(samples * 1000.0 / rate) + load<float>(rdram, self + kStartMs) + ageMs;
             const float error = clockMs - audioMs;
             store<int32_t>(rdram, self + kPlayed, -1);
+            song_time::heard(self, timing::now(), audioMs);
 
             const auto [lock, first] = s_locks.try_emplace(self, Lock{now, clockMs, now});
             const float dtMs = std::chrono::duration<float, std::milli>(now - lock->second.at).count() * timerRate;

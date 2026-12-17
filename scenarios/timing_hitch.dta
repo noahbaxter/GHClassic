@@ -1,0 +1,23 @@
+; Game-thread stalls of 0.1 to 0.3 s: presses near them, even inside them,
+; still hit at their own time. Ones near a stall that starved the music are
+; set aside, with no music's time to judge against.
+#include common/first_boot.dta
+#include common/timing_start.dta
+{ghc_bot_live keep_stalls}
+(wait 12)
+(stall 0.1) (wait 3.1)
+(stall 0.1) (wait 3.3)
+(stall 0.1) (wait 3.7)
+(stall 0.2) (wait 3.1)
+(stall 0.2) (wait 3.3)
+(stall 0.2) (wait 3.7)
+(stall 0.3) (wait 3.1)
+(stall 0.3) (wait 3.3)
+(stall 0.3) (wait 3.7)
+(wait 10)
+{ghc_bot_live report}
+(expect {ghc_bot_live misses} 0 0)
+(expect {> {ghc_bot_live hits} 50} 1)
+(expect {ghc_bot_live mean} 0 1)
+(expect {< {ghc_bot_live worst} 10} 1)
+(quit)

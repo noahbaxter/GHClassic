@@ -1,4 +1,4 @@
-#include "dev/scripted_play.h"
+#include "dev/bot_frame.h"
 
 #include "guest/beatmatch.h"
 #include "guest/data_array.h"
@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-namespace gh2::scripted_play
+namespace gh2::bot_frame
 {
     namespace
     {
@@ -483,7 +483,7 @@ namespace gh2::scripted_play
                 queue({gems[last - 1].ms() + 50.0f, Kind::kRelease});
                 return integer(1);
             }
-            std::cerr << "[play] usage: scripted_play.h; no " << op << (track.address ? "" : " with no guitar track")
+            std::cerr << "[play] usage: bot_frame.h; no " << op << (track.address ? "" : " with no guitar track")
                       << std::endl;
             return {};
         }

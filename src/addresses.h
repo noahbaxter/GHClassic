@@ -144,6 +144,7 @@ namespace gh2
         uint32_t trackWatcherHitGem;          // TrackWatcherImpl::HitGem(float ms, int gem, bool)
         uint32_t trackWatcherSendReleaseGem;  // TrackWatcherImpl::SendReleaseGem(float ms, int gem, float ms left)
         uint32_t trackWatcherJump;            // TrackWatcherImpl::Jump(float ms)
+        uint32_t trackWatcherCheckForPasses;  // TrackWatcherImpl::CheckForPasses(float ms), each poll
         uint32_t trackWatcherSustainTimeout;  // TrackWatcherImpl::CheckForSustainedNoteTimeout(float ms), each poll
         uint32_t guitarWatcherTryToFinishSwing; // GuitarTrackWatcherImpl::TryToFinishSwing(float, int slot)
         uint32_t playerCheckHeldNote;         // Player::CheckHeldNote(float ms)
@@ -289,6 +290,8 @@ namespace gh2
         uint32_t taskMgrAddTask; // TaskMgr::AddTask(Task *, Task::Units, float)
         uint32_t taskMgrSetUISeconds;
         uint32_t taskMgrSetSecondsBeat;
+        uint32_t taskMgrSeconds; // TaskMgr::Seconds() const
+        uint32_t taskMgrBeat;    // TaskMgr::Beat() const
         uint32_t systemPoll;  // SystemPoll(bool): pads, files, the loader
         uint32_t synthPoll;   // Synth::Poll
         uint32_t synthEEPoll; // SynthEE::Poll
@@ -596,6 +599,7 @@ namespace gh2
         .trackWatcherHitGem = 0x2488d0u,
         .trackWatcherSendReleaseGem = 0x249990u,
         .trackWatcherJump = 0x248558u,
+        .trackWatcherCheckForPasses = 0x248a00u,
         .trackWatcherSustainTimeout = 0x248c40u,
         .guitarWatcherTryToFinishSwing = 0x24dab0u,
         .playerCheckHeldNote = 0x112280u,
@@ -737,6 +741,8 @@ namespace gh2
         .taskMgrAddTask = 0x2c6b18u,
         .taskMgrSetUISeconds = 0x2c6738u,
         .taskMgrSetSecondsBeat = 0x2c6798u,
+        .taskMgrSeconds = 0x2c67e0u,
+        .taskMgrBeat = 0x2c6808u,
         .systemPoll = 0x2a85d0u,
         .synthPoll = 0x225cc8u,
         .synthEEPoll = 0x22cc80u,

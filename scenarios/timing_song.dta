@@ -1,0 +1,4 @@
+; Presses judged at their own time under GH2's note engine
+; (common/timing_play.dta).
+#include common/first_boot.dta
+#include common/timing_play.dta

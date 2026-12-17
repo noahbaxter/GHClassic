@@ -19,6 +19,13 @@ namespace gh2
     // How far down a scripted run holds the whammy, 0 to 1 (0 lets go).
     void setScriptedWhammy(float down);
 
+    // Song ms a bit changed at, if the port's last read gave that change, else
+    // NaN. Fixed at the read, so a replay can store it. Game thread.
+    float changedMs(int port, uint16_t bit);
+
+    // Song ms of the first press on `bits` not yet read, else NaN. Game thread.
+    float unreadPressMs(int port, uint16_t bits);
+
     // Every seat's buttons held now, a scripted run's too.
     uint16_t buttonsDown();
 

@@ -26,6 +26,9 @@ namespace gh2
     void closeAudio();
     void mixAudioTo(std::chrono::steady_clock::time_point to);
 
+    // Mix to device output, ms. 0 muted, and on Windows and Linux for now. Game thread.
+    float soundDelayMs();
+
     // What is pulled. Silence until one is set; settable any time.
     void setAudioSource(AudioSource source);
 

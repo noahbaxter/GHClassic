@@ -9,6 +9,7 @@
 #include "host/perf.h"
 #include "host/record.h"
 #include "host/scene_renderer.h"
+#include "host/screen_delay.h"
 #include "host/song_log.h"
 #include "movie/screen.h"
 #include "render/frame.h"
@@ -25,12 +26,15 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <deque>
 #include <fstream>
 #include <iostream>
 #include <mutex>
@@ -146,19 +150,102 @@ namespace gh2
         std::array<Slot, kFramesInFlight> slots{};
         uint32_t slot = 0;
 
-        // --timing: when each present reached the display, where the driver
-        // says (VK_GOOGLE_display_timing), on its clock, which runs
-        // driverClockAhead of timing::now().
+        // VK_GOOGLE_display_timing (MoltenVK): its clock runs driverClockAhead of timing::now().
         PFN_vkGetPastPresentationTimingGOOGLE pastTiming = nullptr;
         uint64_t driverClockAhead = 0;
         uint32_t presentId = 0;
         struct Present
         {
             uint32_t id = 0;
-            uint64_t calledNs = 0, publishedNs = 0;
+            uint64_t calledNs = 0, publishedNs = 0, clockNs = 0;
         };
         static constexpr uint32_t kPresentsKept = 64;
         std::array<Present, kPresentsKept> presents{};
+
+        // Elsewhere VK_KHR_present_wait on a thread. A swapchain must never be
+        // destroyed under its wait (forget).
+        struct PresentWaiter
+        {
+            struct Wait
+            {
+                VkSwapchainKHR swapchain;
+                uint64_t id, clockNs;
+            };
+            VkDevice device = VK_NULL_HANDLE;
+            std::thread thread;
+            std::mutex mutex, use;
+            std::condition_variable wake;
+            std::deque<Wait> waits;
+            std::atomic<uint32_t> generation{0};
+            bool stop = false;
+
+            bool on() const { return thread.joinable(); }
+
+            void start(VkDevice d)
+            {
+                device = d;
+                thread = std::thread([this] { run(); });
+            }
+
+            void add(VkSwapchainKHR swapchain, uint64_t id, uint64_t clockNs)
+            {
+                {
+                    std::lock_guard lock(mutex);
+                    if (waits.size() >= 8u)
+                        return;
+                    waits.push_back({swapchain, id, clockNs});
+                }
+                wake.notify_one();
+            }
+
+            void forget()
+            {
+                if (!on())
+                    return;
+                {
+                    std::lock_guard lock(mutex);
+                    waits.clear();
+                    ++generation;
+                }
+                std::lock_guard held(use);
+            }
+
+            void finish()
+            {
+                if (!on())
+                    return;
+                {
+                    std::lock_guard lock(mutex);
+                    stop = true;
+                    ++generation;
+                }
+                wake.notify_one();
+                thread.join();
+            }
+
+            void run()
+            {
+                for (;;)
+                {
+                    std::unique_lock lock(mutex);
+                    wake.wait(lock, [this] { return stop || !waits.empty(); });
+                    if (stop)
+                        return;
+                    const Wait wait = waits.front();
+                    waits.pop_front();
+                    const uint32_t from = generation;
+                    std::lock_guard held(use);
+                    lock.unlock();
+                    VkResult result;
+                    while ((result = vkWaitForPresentKHR(device, wait.swapchain, wait.id, 4000000u)) == VK_TIMEOUT &&
+                           generation == from)
+                        ;
+                    if (result == VK_SUCCESS)
+                        screen_delay::shown(wait.clockNs, timing::now());
+                }
+            }
+        };
+        PresentWaiter presentWaiter;
 
         VkBuffer readback = VK_NULL_HANDLE;
         VmaAllocation readbackMemory = VK_NULL_HANDLE;
@@ -427,6 +514,7 @@ namespace gh2
 
         void destroySwapchain()
         {
+            presentWaiter.forget();
             for (VkSemaphore semaphore : renderFinished)
                 vkDestroySemaphore(device.device, semaphore, nullptr);
             renderFinished.clear();
@@ -791,7 +879,30 @@ namespace gh2
         VkPhysicalDeviceFeatures clip{};
         clip.shaderClipDistance = VK_TRUE;
         physical.value().enable_features_if_present(clip);
-        const bool displayTiming = timing::on() && physical.value().enable_extension_if_present("VK_GOOGLE_display_timing");
+        // MoltenVK's present wait fires when the GPU is done, not when shown,
+        // so it uses display timing; NVIDIA has only present wait.
+#if defined(__APPLE__) || defined(__linux__)
+        const bool displayTiming = physical.value().enable_extension_if_present("VK_GOOGLE_display_timing");
+#else
+        const bool displayTiming = false; // AMD's Windows driver has it, but its times go unread there
+#endif
+        bool presentWait = false;
+#ifndef __APPLE__
+        if (!displayTiming && physical.value().is_extension_present("VK_KHR_present_id") &&
+            physical.value().is_extension_present("VK_KHR_present_wait"))
+        {
+            VkPhysicalDevicePresentIdFeaturesKHR id{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR};
+            id.presentId = VK_TRUE;
+            VkPhysicalDevicePresentWaitFeaturesKHR wait{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR};
+            wait.presentWait = VK_TRUE;
+            presentWait = physical.value().are_extension_features_present(id) &&
+                          physical.value().are_extension_features_present(wait) &&
+                          physical.value().enable_extension_features_if_present(id) &&
+                          physical.value().enable_extension_features_if_present(wait) &&
+                          physical.value().enable_extension_if_present("VK_KHR_present_id") &&
+                          physical.value().enable_extension_if_present("VK_KHR_present_wait");
+        }
+#endif
         auto device = vkb::DeviceBuilder(physical.value()).build();
         if (!device)
         {
@@ -825,10 +936,10 @@ namespace gh2
             s.driverClockAhead = static_cast<uint64_t>(ts.tv_sec) * 1000000000ull + static_cast<uint64_t>(ts.tv_nsec) - timing::now();
 #endif
         }
-#else
-        (void)displayTiming;
 #endif
         volkLoadDevice(s.device.device);
+        if (presentWait && !s.hidden && vkWaitForPresentKHR)
+            s.presentWaiter.start(s.device.device);
         s.queue = s.device.get_queue(vkb::QueueType::graphics).value();
         s.queueFamily = s.device.get_queue_index(vkb::QueueType::graphics).value();
 
@@ -980,8 +1091,16 @@ namespace gh2
         using LogClock = State::FrameLog::Clock;
         const LogClock::time_point acquireStart = LogClock::now();
         State::Slot &slot = s.slots[s.slot];
+        // Waits go a millisecond at a time with the controllers read between,
+        // so a press is timed to the ms. SDL pumps on this thread only.
+        const auto pollAgain = [] {
+            SDL_PumpEvents();
+            pollInput(false);
+        };
+        constexpr uint64_t kPollNs = 1000000u;
         const uint64_t tFence = timed ? timing::now() : 0u;
-        vkWaitForFences(s.device.device, 1, &slot.done, VK_TRUE, UINT64_MAX);
+        while (vkWaitForFences(s.device.device, 1, &slot.done, VK_TRUE, kPollNs) == VK_TIMEOUT)
+            pollAgain();
         const uint64_t t3 = timed ? timing::now() : 0u;
 
         uint32_t imageIndex = 0;
@@ -994,8 +1113,11 @@ namespace gh2
                 if (!s.createSwapchain())
                     return false;
             }
-            const VkResult acquired = vkAcquireNextImageKHR(s.device.device, s.swapchain.swapchain, UINT64_MAX,
-                                                            slot.imageAvailable, VK_NULL_HANDLE, &imageIndex);
+            VkResult acquired;
+            while ((acquired = vkAcquireNextImageKHR(s.device.device, s.swapchain.swapchain, kPollNs,
+                                                     slot.imageAvailable, VK_NULL_HANDLE, &imageIndex)) == VK_TIMEOUT ||
+                   acquired == VK_NOT_READY)
+                pollAgain();
             if (acquired == VK_ERROR_OUT_OF_DATE_KHR)
             {
                 s.swapchainStale = true;
@@ -1016,11 +1138,24 @@ namespace gh2
         // in order, or stepped, the newest made by now without waiting. With
         // none, the last is shown again.
         bool isNew = false;
+        const auto inSlices = [&](bool newest, std::chrono::microseconds wait) {
+            using namespace std::chrono;
+            const auto until = steady_clock::now() + wait;
+            for (;;)
+            {
+                const auto left = duration_cast<microseconds>(until - steady_clock::now());
+                const microseconds slice = std::clamp(left, microseconds(0), microseconds(kPollNs / 1000u));
+                if (newest ? frames().latest(s.shown, slice) : frames().next(s.shown, slice))
+                    return true;
+                if (left <= slice)
+                    return false;
+                pollAgain();
+            }
+        };
         if (!moviePlaying)
-            isNew = present ? frames().latest(s.shown, std::chrono::duration_cast<std::chrono::microseconds>(
-                                                           s.gamePeriod * 2))
+            isNew = present ? inSlices(true, std::chrono::duration_cast<std::chrono::microseconds>(s.gamePeriod * 2))
                     : stepped ? frames().latest(s.shown, {})
-                              : frames().next(s.shown, s.frameWait);
+                              : inSlices(false, s.frameWait);
         const Frame &frame = s.shown;
         // The boot's first frame that draws anything ends the kept picture,
         // and is kept for the next boot: a window's, not a hidden test run's.
@@ -1148,8 +1283,12 @@ namespace gh2
             VkPresentInfoKHR info{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
             VkPresentTimeGOOGLE presentTime{++s.presentId, 0u};
             VkPresentTimesInfoGOOGLE presentTimes{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, nullptr, 1u, &presentTime};
+            const uint64_t id = s.presentId;
+            VkPresentIdKHR presentIds{VK_STRUCTURE_TYPE_PRESENT_ID_KHR, nullptr, 1u, &id};
             if (s.pastTiming)
                 info.pNext = &presentTimes;
+            else if (s.presentWaiter.on())
+                info.pNext = &presentIds;
             info.waitSemaphoreCount = 1;
             info.pWaitSemaphores = &s.renderFinished[imageIndex];
             info.swapchainCount = 1;
@@ -1158,6 +1297,35 @@ namespace gh2
             const VkResult presented = vkQueuePresentKHR(s.queue, &info);
             if (presented == VK_ERROR_OUT_OF_DATE_KHR || presented == VK_SUBOPTIMAL_KHR)
                 s.swapchainStale = true;
+            // MoltenVK reports a covered window's frames as shown when asked.
+            const bool seen =
+                !(SDL_GetWindowFlags(s.window) & (SDL_WINDOW_OCCLUDED | SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN));
+            const uint64_t clockNs = isNew && seen ? frame.clockNs : 0u;
+            if (s.presentWaiter.on() && clockNs != 0u && (presented == VK_SUCCESS || presented == VK_SUBOPTIMAL_KHR))
+                s.presentWaiter.add(s.swapchain.swapchain, id, clockNs);
+            if (s.pastTiming)
+            {
+                s.presents[s.presentId % State::kPresentsKept] = {s.presentId, timing::now(),
+                                                                  isNew ? frame.publishedNs : 0u, clockNs};
+                uint32_t count = 0;
+                s.pastTiming(s.device.device, s.swapchain.swapchain, &count, nullptr);
+                std::vector<VkPastPresentationTimingGOOGLE> past(count);
+                if (count != 0u)
+                    s.pastTiming(s.device.device, s.swapchain.swapchain, &count, past.data());
+                for (const VkPastPresentationTimingGOOGLE &p : past)
+                {
+                    const State::Present &sent = s.presents[p.presentID % State::kPresentsKept];
+                    if (sent.id != p.presentID || p.actualPresentTime == 0u)
+                        continue;
+                    const uint64_t shown = p.actualPresentTime - s.driverClockAhead;
+                    screen_delay::shown(sent.clockNs, shown);
+                    if (!timed)
+                        continue;
+                    timing::span(timing::kPresentToScreen, sent.calledNs, shown);
+                    if (sent.publishedNs != 0u)
+                        timing::span(timing::kPublishToScreen, sent.publishedNs, shown);
+                }
+            }
         }
         s.times.add(isNew || moviePlaying, static_cast<float>(State::FrameLog::ms(waitEnd - acquireEnd)),
                     static_cast<float>(State::FrameLog::ms(recordEnd - recordStart)),
@@ -1183,27 +1351,6 @@ namespace gh2
                 timing::span(timing::kPresentCall, t5, t6);
             if (isNew && frame.publishedNs != 0u)
                 timing::span(timing::kFrameAge, frame.publishedNs, t6);
-            if (s.pastTiming && present)
-            {
-                // What the driver says of presents now shown, each against
-                // when its present call returned and its frame was published.
-                s.presents[s.presentId % State::kPresentsKept] = {s.presentId, t6, isNew ? frame.publishedNs : 0u};
-                uint32_t count = 0;
-                s.pastTiming(s.device.device, s.swapchain.swapchain, &count, nullptr);
-                std::vector<VkPastPresentationTimingGOOGLE> past(count);
-                if (count != 0u)
-                    s.pastTiming(s.device.device, s.swapchain.swapchain, &count, past.data());
-                for (const VkPastPresentationTimingGOOGLE &p : past)
-                {
-                    const State::Present &sent = s.presents[p.presentID % State::kPresentsKept];
-                    if (sent.id != p.presentID || p.actualPresentTime == 0u)
-                        continue;
-                    const uint64_t shown = p.actualPresentTime - s.driverClockAhead;
-                    timing::span(timing::kPresentToScreen, sent.calledNs, shown);
-                    if (sent.publishedNs != 0u)
-                        timing::span(timing::kPublishToScreen, sent.publishedNs, shown);
-                }
-            }
             if (isNew && frame.pressReadNs != 0u)
             {
                 timing::span(timing::kReadToPresent, frame.pressReadNs, t6);
@@ -1243,7 +1390,13 @@ namespace gh2
             const auto now = ps2x::host_clock::now();
             if (s.nextHiddenFrame < now)
                 s.nextHiddenFrame = now;
-            std::this_thread::sleep_until(ps2x::host_clock::real(s.nextHiddenFrame));
+            const auto until = ps2x::host_clock::real(s.nextHiddenFrame);
+            while (std::chrono::steady_clock::now() + std::chrono::nanoseconds(kPollNs) < until)
+            {
+                std::this_thread::sleep_for(std::chrono::nanoseconds(kPollNs));
+                pollAgain();
+            }
+            std::this_thread::sleep_until(until);
         }
         return true;
     }
@@ -1258,6 +1411,7 @@ namespace gh2
         record::finish();
         if (perf::logging())
             std::cerr << s.times.summary();
+        s.presentWaiter.finish();
         if (s.device.device != VK_NULL_HANDLE)
         {
             vkDeviceWaitIdle(s.device.device);

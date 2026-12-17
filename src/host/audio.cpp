@@ -6,10 +6,14 @@
 #include "runtime/host_clock.h"
 
 #include <SDL3/SDL.h>
+#ifdef __APPLE__
+#include <CoreAudio/CoreAudio.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <iostream>
 #include <thread>
 #include <vector>
@@ -61,6 +65,65 @@ namespace gh2
             record::audio(buffer.data(), frames);
             SDL_PutAudioStreamData(stream, buffer.data(), static_cast<int>(frames * 2u * sizeof(float)));
         }
+
+#ifdef __APPLE__
+        template <typename T>
+        T property(AudioObjectID object, AudioObjectPropertySelector selector, AudioObjectPropertyScope scope)
+        {
+            const AudioObjectPropertyAddress address{selector, scope, kAudioObjectPropertyElementMain};
+            T value{};
+            UInt32 size = sizeof(value);
+            return AudioObjectGetPropertyData(object, &address, 0, nullptr, &size, &value) == noErr ? value : T{};
+        }
+
+        // By kAudioObjectPropertyName, else the default output.
+        AudioObjectID coreAudioDevice(const char *name)
+        {
+            const AudioObjectPropertyAddress all{kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal,
+                                                 kAudioObjectPropertyElementMain};
+            UInt32 size = 0;
+            AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &all, 0, nullptr, &size);
+            std::vector<AudioObjectID> devices(size / sizeof(AudioObjectID));
+            if (name && !devices.empty() &&
+                AudioObjectGetPropertyData(kAudioObjectSystemObject, &all, 0, nullptr, &size, devices.data()) == noErr)
+                for (const AudioObjectID device : devices)
+                {
+                    const CFStringRef got = property<CFStringRef>(device, kAudioObjectPropertyName,
+                                                                  kAudioObjectPropertyScopeGlobal);
+                    char text[256] = {};
+                    const bool same = got && CFStringGetCString(got, text, sizeof text, kCFStringEncodingUTF8) &&
+                                      std::string(text) == name;
+                    if (got)
+                        CFRelease(got);
+                    if (same)
+                        return device;
+                }
+            return property<AudioObjectID>(kAudioObjectSystemObject, kAudioHardwarePropertyDefaultOutputDevice,
+                                           kAudioObjectPropertyScopeGlobal);
+        }
+
+        // Summed as JUCE 7.0.9 does: device latency, safety offset, IO buffer
+        // and the first output stream's latency.
+        double coreAudioMs(AudioObjectID device)
+        {
+            const double rate =
+                property<Float64>(device, kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal);
+            if (rate <= 0.0)
+                return 0.0;
+            uint32_t frames = property<UInt32>(device, kAudioDevicePropertyLatency, kAudioObjectPropertyScopeOutput) +
+                              property<UInt32>(device, kAudioDevicePropertySafetyOffset, kAudioObjectPropertyScopeOutput) +
+                              property<UInt32>(device, kAudioDevicePropertyBufferFrameSize, kAudioObjectPropertyScopeGlobal);
+            const AudioObjectPropertyAddress streamsOf{kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput,
+                                                       kAudioObjectPropertyElementMain};
+            UInt32 size = 0;
+            AudioObjectGetPropertyDataSize(device, &streamsOf, 0, nullptr, &size);
+            std::vector<AudioObjectID> streams(size / sizeof(AudioObjectID));
+            if (!streams.empty() &&
+                AudioObjectGetPropertyData(device, &streamsOf, 0, nullptr, &size, streams.data()) == noErr)
+                frames += property<UInt32>(streams[0], kAudioStreamPropertyLatency, kAudioObjectPropertyScopeGlobal);
+            return frames * 1000.0 / rate;
+        }
+#endif
 
         // Muted: 10 ms at a time against the host clock, as a device would.
         void runTimer()
@@ -148,6 +211,25 @@ namespace gh2
         std::cerr << "[audio] " << SDL_GetCurrentAudioDriver() << ", \"" << (name ? name : "?") << "\", " << got.freq
                   << " Hz, " << got.channels << " ch, buffer " << frames << " frames (" << s_periodMs << " ms)"
                   << std::endl;
+    }
+
+    float soundDelayMs()
+    {
+        SDL_AudioSpec got{};
+        int frames = 0;
+        if (!s_stream || !SDL_GetAudioDeviceFormat(SDL_GetAudioStreamDevice(s_stream), &got, &frames) || got.freq <= 0 ||
+            frames <= 0)
+            return 0.0f;
+#ifdef __APPLE__
+        // SDL_coreaudio.m queues three buffers, or pairs enough to hold 15 ms.
+        const double period = frames * 1000.0 / got.freq;
+        const int buffers = period < 15.0 ? static_cast<int>(std::ceil(15.0 / period)) * 2 : 3;
+        const AudioObjectID device = coreAudioDevice(s_deviceName.empty() ? nullptr
+                                                     : SDL_GetAudioDeviceName(SDL_GetAudioStreamDevice(s_stream)));
+        return static_cast<float>(buffers * period + coreAudioMs(device));
+#else
+        return 0.0f;
+#endif
     }
 
     void closeAudio()

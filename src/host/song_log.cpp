@@ -4,6 +4,7 @@
 #include "gameplay/engine/no_fail.h"
 #include "hook.h"
 #include "host/log.h"
+#include "host/screen_delay.h"
 #include "ps2_runtime.h"
 #include "render/texture_store.h"
 #include "script.h"
@@ -166,7 +167,7 @@ namespace gh2::song_log
                           "[song] end %s, %s after %d:%02d: frames p50 %.1f p99 %.1f max %.0f ms, %u of %u missed; "
                           "game %.0f fps p99 %.1f ms, %d held over %.0f ms; per frame p50/p99 ms gpu %.1f/%.1f, "
                           "record %.1f/%.1f, wait for game %.1f/%.1f, wait for gpu+display %.1f/%.1f; "
-                          "song clock to sound mean %+.1f max %.1f ms, %u jumps; "
+                          "song clock to sound mean %+.1f max %.1f ms, %u jumps; picture to screen %.1f ms; "
                           "sound late %u times, worst %.0f ms; game thread read %llu textures in %llu ms; memory "
                           "%llu MB, gpu %llu MB",
                           s_what.c_str(), s_outcome, seconds / 60, seconds % 60, usual, s_frames.at(0.99),
@@ -174,7 +175,8 @@ namespace gh2::song_log
                           s_held.at(0.99), s_hitches, kHitchMs, s_gpu.at(0.5), s_gpu.at(0.99), s_record.at(0.5),
                           s_record.at(0.99), s_gameWait.at(0.5), s_gameWait.at(0.99), s_displayWait.at(0.5),
                           s_displayWait.at(0.99),
-                          s_locks ? s_errorSum / s_locks : 0.0, s_errorMax, s_snaps, s_late, s_lateWorst,
+                          s_locks ? s_errorSum / s_locks : 0.0, s_errorMax, s_snaps, screen_delay::ms(), s_late,
+                          s_lateWorst,
                           static_cast<unsigned long long>(reads.count - s_readsAt.count),
                           static_cast<unsigned long long>((reads.ns - s_readsAt.ns) / 1000000u),
                           static_cast<unsigned long long>(log::memoryBytes() / kMB),

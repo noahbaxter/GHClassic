@@ -1,0 +1,7 @@
+; Presses judged at their own time under GH1's note engine too
+; (common/timing_play.dta).
+(needs gh1)
+#include common/first_boot.dta
+{note_engine set gh1}
+(expect {note_engine} gh1)
+#include common/timing_play.dta

@@ -1,0 +1,20 @@
+#pragma once
+
+// A bot guitarist on the computer's clock: strums each gem as its music is
+// mixed, then reports judged minus true song time per hit.
+//
+//   {ghc_bot_live <device> [player]}  play that player's guitar track on a scripted device
+//   {ghc_bot_live report}             the hits so far
+//   {ghc_bot_live frame_judge}        judge on the frame's time, as GH2 did
+//   {ghc_bot_live keep_stalls}        measure presses near a frame over 100 ms too
+//   {ghc_bot_live sound_probe}, {ghc_bot_live sound_report}  macOS: timeline clicks heard
+//                                 back on BlackHole against the figured delay
+
+#include "addresses.h"
+
+class PS2Runtime;
+
+namespace gh2::bot_live
+{
+    void install(PS2Runtime &runtime, const Addresses &addresses);
+}

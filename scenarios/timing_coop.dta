@@ -1,0 +1,29 @@
+; Co-op, a bot per player on its own guitar, every press judged at its own
+; time.
+#include common/first_boot.dta
+(device guitar)
+(device guitar2)
+(press start guitar)
+{ui goto_screen multi_screen}
+(wait_screen multi_screen)
+(press start guitar2)
+(wait 0.5)
+(expect {seat_has 1 guitar2} 1)
+{no_fail 1}
+{gamecfg set mode multi_coop}
+{game set_num_players 2}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 1} set_difficulty expert}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(wait_until {> {taskmgr seconds} 1} 60)
+{ghc_bot_live guitar 0}
+{ghc_bot_live guitar2 1}
+(wait 90)
+{ghc_bot_live report}
+(expect {ghc_bot_live misses} 0 0)
+(expect {> {ghc_bot_live hits} 300} 1)
+(expect {ghc_bot_live mean} 0 1)
+(expect {< {ghc_bot_live spread} 4} 1)
+(quit)
