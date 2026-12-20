@@ -30,6 +30,7 @@
 #include <iostream>
 #include <map>
 #include <mutex>
+#include <random>
 #include <string>
 #include <thread>
 #include <vector>
@@ -75,6 +76,7 @@ namespace gh2::bot_live
         std::vector<uint64_t> s_missNs;
         int s_misses = 0; // not near a stall
         int s_measured = 0;
+        float s_jitterMs = 0.0f; // each strum's spread off its gem, sd
         float s_mean = 0.0f, s_spread = 0.0f, s_worst = 0.0f;
         std::vector<Heard> s_pictures; // each frame's highway clock, less the latency shift
 
@@ -180,15 +182,18 @@ namespace gh2::bot_live
         void play(std::string device, std::vector<Gem> gems)
         {
             uint32_t frets = 0u;
+            std::mt19937 rng(1u);
+            std::normal_distribution<float> off(0.0f, s_jitterMs);
             for (size_t i = 0; i < gems.size() && !s_stop; ++i)
             {
+                const float due = gems[i].ms + (s_jitterMs > 0.0f ? off(rng) : 0.0f);
                 uint64_t at = 0u;
-                while (!s_stop && (at = when(gems[i].ms)) == 0u)
+                while (!s_stop && (at = when(due)) == 0u)
                     SDL_DelayPrecise(10000000ull);
                 while (!s_stop && at > SDL_GetTicksNS() + 20000000ull)
                 {
                     waitUntil(at - 20000000ull);
-                    at = when(gems[i].ms);
+                    at = when(due);
                 }
                 waitUntil(at);
                 if (s_stop)
@@ -571,6 +576,8 @@ namespace gh2::bot_live
             else if (call.symbol(1) == "sound_report")
                 soundReport();
 #endif
+            else if (call.symbol(1) == "jitter")
+                s_jitterMs = call.number(2);
             else if (call.symbol(1) == "lead")
                 screen_delay::forcedMs = call.number(2);
             else if (call.symbol(1) == "stop")
