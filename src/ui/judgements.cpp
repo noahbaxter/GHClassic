@@ -286,7 +286,20 @@ namespace gh2::judgements
             }
         }
 
-        // {ghc_judgements start <players>}, {ghc_judgements count <label> [player]},
+        // How a full combo still alive stands, while judgements show: 3 every
+        // hit judgement 1, 2 every one 2 or better, else 1; sustains all held.
+        int run(int player)
+        {
+            if (player < 0 || player >= kPlayers || !settings::get(settings::kJudgements))
+                return 1;
+            const auto &n = s_counts[player];
+            if (n[kJudgement3] + n[kJudgement4] + n[kJudgement5] + n[kDropped] > 0)
+                return 1;
+            return n[kJudgement2] > 0 ? 2 : 3;
+        }
+
+        // {ghc_judgements start <players>}, {ghc_judgements run <player>} (run),
+        // {ghc_judgements count <label> [player]},
         // <label> its key in tiers.h, {ghc_judgements name <label>} its words,
         // {ghc_judgements show <label> [ms]}: player 1's, for a look at it; with
         // ms, a hit of that offset, its label from the cutoffs.
@@ -306,6 +319,8 @@ namespace gh2::judgements
                 }
                 return {};
             }
+            if (call.symbol(1) == "run")
+                return {static_cast<uint32_t>(run(static_cast<int>(call.number(2)))), script::kInt};
             const std::string key = call.symbol(2);
             const auto judgement = std::find_if(std::begin(kJudgements), std::end(kJudgements),
                                                 [&](const Judgement &j) { return key == j.key; });

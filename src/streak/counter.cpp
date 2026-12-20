@@ -60,7 +60,7 @@ namespace gh2
                 Counter &counter = s_counters[display];
                 counter.streak = static_cast<int32_t>(call.number(2));
                 counter.shown = call.number(3) != 0.0f;
-                counter.fullCombo = call.size() > 4 && call.number(4) != 0.0f;
+                counter.run = call.size() > 4 ? static_cast<int>(call.number(4)) : 0;
             }
             return {};
         }
@@ -80,12 +80,18 @@ namespace gh2
             return {};
         }
 
-        // {ghc_streak_counter_icon <display> <streak_icon.mat>}. A Mat as
-        // script finds it is the RndMat a display keeps.
+        // {ghc_streak_counter_icon <display> <streak_icon.mat> <streak_icon.tex>
+        // <streak_icon_1.tex> <streak_icon_2.tex> <streak_icon_3.tex>}. A Mat
+        // as script finds it is the RndMat a display keeps.
         script::Node streakCounterIcon(const script::Call &call)
         {
-            if (const uint32_t display = displayOf(call))
-                s_counters[display].icon = call.object(2);
+            if (const uint32_t display = displayOf(call); display && call.size() > 6)
+            {
+                Counter &counter = s_counters[display];
+                counter.icon = call.object(2);
+                for (int n = 0; n < 4; ++n)
+                    counter.iconTex[n] = call.object(3 + n);
+            }
             return {};
         }
 

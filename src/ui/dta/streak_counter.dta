@@ -33,7 +33,8 @@
 {set $streak_counter_display2 0}
 {set $streak_counter_band 0}
 
-; Counter <n>'s streak as `count`, its digits purple while `fc`.
+; Counter <n>'s streak as `count`, its digits coloured by `fc`: 0 none, 1 a
+; full combo still alive, 2 one all judgement 2 or better, 3 all judgement 1.
 {func streak_counter ($n $count $fc)
    {do
       ($display {if_else {== $n 1} $streak_counter_display1 $streak_counter_display2})
@@ -49,13 +50,17 @@
 ; every gem hit so far in one streak. An overstrum ends the streak, which
 ; never again catches up with the gems hit, as {campaigns finished} keeps a
 ; full combo; a miss before the first hit leaves both at 0, so it is kept
-; as it comes.
+; as it comes. Then how it stands by its timing ({ghc_judgements run}).
 {set $streak_counter_broken0 FALSE}
 {set $streak_counter_broken1 FALSE}
 {func streak_counter_fc ($player)
-   {if_else {== $player 0}
-      {&& {! $streak_counter_broken0} {== {player0 current_streak} {player0 gems_hit}}}
-      {&& {! $streak_counter_broken1} {== {player1 current_streak} {player1 gems_hit}}}
+   {if_else
+      {if_else {== $player 0}
+         {&& {! $streak_counter_broken0} {== {player0 current_streak} {player0 gems_hit}}}
+         {&& {! $streak_counter_broken1} {== {player1 current_streak} {player1 gems_hit}}}
+      }
+      {ghc_judgements run $player}
+      0
    }
 }
 
@@ -63,7 +68,7 @@
    {if_else {streak_counter_coop}
       {do
          {set $streak_counter_band {+ $streak_counter_band 1}}
-         {streak_counter 1 $streak_counter_band {&& {streak_counter_fc 0} {streak_counter_fc 1}}}
+         {streak_counter 1 $streak_counter_band {min {streak_counter_fc 0} {streak_counter_fc 1}}}
       }
       {streak_counter {+ $player 1}
          {if_else {== $player 0} {player0 current_streak} {player1 current_streak}}
@@ -109,7 +114,8 @@
       {if {streak_counter_coop} {$display set_local_rot 0 0 0}}
       {$display set_local_scale $scale $scale $scale}
       {ghc_streak_counter_place $display {elem $pos 0} {elem $pos 1} {elem $pos 2} $drop}
-      {ghc_streak_counter_icon $display {$display find streak_icon.mat}}
+      {ghc_streak_counter_icon $display {$display find streak_icon.mat} {$display find streak_icon.tex}
+         {$display find streak_icon_1.tex} {$display find streak_icon_2.tex} {$display find streak_icon_3.tex}}
       ; Each wheel's own digits, so one turns alone.
       {foreach_int $w 0 4
          {foreach_int $d 0 10

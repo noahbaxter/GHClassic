@@ -93,11 +93,10 @@ namespace gh2
         struct SyncTag;
         struct DestroyTag;
 
-        // PsMesh::Sync(flags). Retail acts only when the mesh owns its data.
-        void onSync(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
+        // A mesh's `flags` parts read again. Retail acts only when the mesh
+        // owns its data.
+        void resync(uint8_t *rdram, uint32_t mesh, uint32_t flags)
         {
-            const uint32_t mesh = GPR_U32(ctx, 4);
-            const uint32_t flags = GPR_U32(ctx, 5);
             if (load<uint32_t>(rdram, mesh + milo::mesh::kOwner) != mesh || s_fromPackets)
                 return;
             std::shared_ptr<const MeshData> &slot = s_meshes[mesh];
@@ -113,6 +112,12 @@ namespace gh2
                 return;
             next->transient = (flags & milo::mesh::kSyncVerts) ? markDynamic(mesh) : s_history[mesh].dynamic;
             slot = std::move(next);
+        }
+
+        // PsMesh::Sync(flags).
+        void onSync(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
+        {
+            resync(rdram, GPR_U32(ctx, 4), GPR_U32(ctx, 5));
         }
 
         // PsMesh::UpdateFacePacket, retail 0x3d47f0, less the packet: the old
@@ -181,6 +186,18 @@ namespace gh2
             s_meshes.erase(GPR_U32(ctx, 4));
             s_history.erase(GPR_U32(ctx, 4));
         }
+    }
+
+    bool changeCapturedVerts(uint32_t mesh, const std::function<void(Vertex &)> &change)
+    {
+        const auto found = s_meshes.find(mesh);
+        if (found == s_meshes.end() || !found->second || found->second->verts.empty())
+            return false;
+        auto next = std::make_shared<MeshData>(*found->second);
+        for (Vertex &v : next->verts)
+            change(v);
+        found->second = std::move(next);
+        return true;
     }
 
     std::shared_ptr<const MeshData> capturedMesh(uint8_t *rdram, uint32_t mesh)
