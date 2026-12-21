@@ -4,6 +4,7 @@
 #include "host/audio.h"
 #include "host/boot_picture.h"
 #include "dev/draw_dump.h"
+#include "dev/run_log.h"
 #include "dev/timing.h"
 #include "host/input.h"
 #include "host/perf.h"
@@ -1379,7 +1380,7 @@ namespace gh2
         // the game's own rate, however long this one took to make.
         if (stepped)
         {
-            s.nextHiddenFrame += s.gamePeriod;
+            s.nextHiddenFrame += run_log::stepPeriod(s.gamePeriod);
             mixAudioTo(s.nextHiddenFrame);
             stepTo(runtime, s.nextHiddenFrame);
         }

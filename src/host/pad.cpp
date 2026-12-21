@@ -13,6 +13,7 @@
 #include "host/pad.h"
 #include "script.h"
 
+#include "dev/run_log.h"
 #include "dev/timing.h"
 #include "gameplay/engine/song_time.h"
 #include "guest.h"
@@ -22,6 +23,7 @@
 #include "host/log.h"
 #include "host/song_log.h"
 #include "milo/layout.h"
+#include "settings/latency.h"
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
 
@@ -131,8 +133,20 @@ namespace gh2
                     pressed |= s_scripted.load(std::memory_order_relaxed);
                 }
                 // The stub wants buttons active low.
-                const uint8_t ly = std::min(pad.ly, s_scriptedLy.load(std::memory_order_relaxed));
-                ps2_stubs::setPadOverrideState(static_cast<uint16_t>(~pressed), pad.lx, ly, pad.rx, pad.ry);
+                uint8_t ly = std::min(pad.ly, s_scriptedLy.load(std::memory_order_relaxed));
+                uint8_t lx = pad.lx, rx = pad.rx, ry = pad.ry;
+                if (port == 0)
+                {
+                    run_log::pad(pressed, lx, ly, rx, ry);
+                    // What this read saw change, at the times it was judged by.
+                    for (uint16_t bit = 0; bit < 16u; ++bit)
+                    {
+                        const float ms = changedMs(0, static_cast<uint16_t>(1u << bit));
+                        if (!std::isnan(ms))
+                            run_log::press(bit, ms + clockShiftMs());
+                    }
+                }
+                ps2_stubs::setPadOverrideState(static_cast<uint16_t>(~pressed), lx, ly, rx, ry);
                 ps2_stubs::scePadRead(rdram, ctx, runtime);
             }
             else
@@ -158,11 +172,21 @@ namespace gh2
         return s_changedMs[port][at];
     }
 
+    float pressMs(int port, uint16_t bit)
+    {
+        if (run_log::feeding())
+            return port == 0 ? run_log::fedPressMs(bit) : std::numeric_limits<float>::quiet_NaN();
+        const float ms = changedMs(port, bit);
+        return std::isnan(ms) ? ms : ms + clockShiftMs();
+    }
+
     float unreadPressMs(int port, uint16_t bits)
     {
         float first = std::numeric_limits<float>::quiet_NaN();
         if (port < 0 || port >= kSeats)
             return first;
+        if (run_log::feeding())
+            return port == 0 ? run_log::fedUnreadMs() : first;
         const HostPad pad = hostPad(port);
         uint16_t shown = s_shown[port];
         for (uint32_t n = s_taken[port]; n != pad.changeCount && pad.changeCount - n <= HostPad::kChanges; ++n)
@@ -172,6 +196,10 @@ namespace gh2
                 first = std::fmin(first, songMs(change.ns));
             shown = change.pressed;
         }
+        if (!std::isnan(first))
+            first += clockShiftMs();
+        if (port == 0)
+            run_log::unread(first);
         return first;
     }
 
@@ -233,6 +261,7 @@ namespace gh2
             const std::string name = text != 0u ? reinterpret_cast<const char *>(getMemPtr(rdram, text)) : "";
             log::screen(name.c_str());
             song_log::screen(rdram, ctx, runtime, name);
+            run_log::screen(name);
             songScreen(name == "game_screen" || name == "practice_game_screen" ||
                                name == "ghc_practice_again_screen"
                            ? SongScreen::kPlaying

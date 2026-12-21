@@ -103,11 +103,7 @@ namespace gh2::save
         // engine picked, and where the menus were left (state()). Written at
         // every change, where the save holds the game only once it saves
         // again, and read before the boot loads the save.
-        std::string statePath()
-        {
-            return s_path.empty() ? settings::userDataPath("state.ini")
-                                  : (std::filesystem::path(s_path).parent_path() / "state.ini").string();
-        }
+        std::string statePath() { return besideSave("state.ini"); }
 
         // Its values by section and key, read once.
         using State = std::map<std::string, std::map<std::string, std::string>>;
@@ -1042,6 +1038,12 @@ namespace gh2::save
     void usePath(const std::string &path)
     {
         s_path = path;
+    }
+
+    std::string besideSave(const std::string &file)
+    {
+        return s_path.empty() ? settings::userDataPath(file)
+                              : (std::filesystem::path(s_path).parent_path() / file).string();
     }
 
     void keepInMemory()

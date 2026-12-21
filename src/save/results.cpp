@@ -1,5 +1,6 @@
 #include "save/results.h"
 #include "content/song_speed.h"
+#include "dev/run_log.h"
 
 #include "gameplay/engine/no_fail.h"
 #include "gameplay/engine/note_engine.h"
@@ -227,6 +228,7 @@ namespace gh2::save
         void onGameOver(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             song_log::gameOver(GPR_U32(ctx, 5) != 0u);
+            run_log::gameOver(rdram, ctx, runtime, GPR_U32(ctx, 5) != 0u);
             if (GPR_U32(ctx, 5) == 0u)
                 return;
             const R5900Context saved = *ctx;

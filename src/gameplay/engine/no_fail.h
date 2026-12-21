@@ -21,4 +21,6 @@ namespace gh2
     void installNoFail(PS2Runtime &runtime, const Addresses &addresses);
     // This play of the song ran the meter out and played on.
     bool failedThisPlay();
+    // The modifier is ticked.
+    bool noFailTicked();
 }

@@ -355,6 +355,8 @@ set(GHC_GAME_SOURCES
     src/dev/draw_dump.cpp
     src/dev/mesh_packet.cpp
     src/dev/null_rnd.cpp
+    src/dev/run_log.cpp
+    src/online/run_pack.cpp
     src/dev/scenario.cpp
     src/dev/bot_frame.cpp
     src/dev/seed.cpp
@@ -748,7 +750,8 @@ option(GHC_DEV_TOOLS "Scenarios, scripted play and autoplay, for local testing" 
 if(NOT GHC_DEV_TOOLS)
     set_source_files_properties(src/dev/scenario.cpp src/dev/bot_frame.cpp src/dev/bot_live.cpp
                                 PROPERTIES HEADER_FILE_ONLY ON)
-    set_source_files_properties(src/main.cpp src/game.cpp PROPERTIES COMPILE_DEFINITIONS GHC_PLAYER_BUILD)
+    set_source_files_properties(src/main.cpp src/game.cpp src/dev/run_log.cpp
+                                PROPERTIES COMPILE_DEFINITIONS GHC_PLAYER_BUILD)
 endif()
 option(GHC_EXPERIMENTAL "The experimental track: its own name, saves and settings" OFF)
 set(GHC_EXPERIMENTAL_VALUE 0)

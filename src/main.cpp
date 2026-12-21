@@ -44,6 +44,7 @@
 #include "host/input.h"
 #include "host/log.h"
 #include "host/perf.h"
+#include "dev/run_log.h"
 #include "host/record.h"
 #include "host/song_log.h"
 #include "host/update.h"
@@ -257,7 +258,7 @@ int main(int argc, char *argv[])
     // A hidden, muted recording steps the game's clock a frame at a time
     // (runtime/host_clock.h), as fast as the machine makes them, so no
     // --speed.
-    if (recording && hostOptions.hidden && hostOptions.mute)
+    if ((recording || gh2::run_log::replaying()) && hostOptions.hidden && hostOptions.mute)
     {
         if (speed != 1.0)
         {
