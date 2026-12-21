@@ -13,8 +13,11 @@
 // the speed where it is not 100% (".s150", save/results.h); then
 // the best run's score, stars, percent hit and longest streak, all one run's,
 // and whether any run was a full combo (1 or 0). Before profiles every best
-// was in [best].
+// was in [best]. Then whether the run failed, and its timing
+// (gameplay/engine/tiers.h): the best accuracy and clear of any run, and the
+// kept run's tier counts and average offset.
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -29,6 +32,10 @@ namespace gh2::save
         uint32_t score = 0u, stars = 0u, percent = 0u, streak = 0u;
         bool fullCombo = false;
         bool failed = false; // played on past the rock meter running out (no_fail)
+        uint32_t accuracy = 0u; // hundredths of a percent
+        uint32_t clear = 0u;    // 0 no full combo, 1 FC, 2 PFC, 3 MFC
+        std::array<uint32_t, 8> tiers{}; // tiers::Label's order
+        int32_t offset = 0; // tenths of a ms, early below zero
     };
 
     std::optional<Best> parseBest(const std::string &text);

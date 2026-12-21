@@ -55,9 +55,7 @@ namespace gh2::judgements
             uint64_t at = 0;
         };
         Popup s_popups[kPlayers];
-        std::array<int, kLabels> s_counts[kPlayers]{};
-        double s_sum[kPlayers] = {}; // this song's offsets, for their average
-        int s_hits[kPlayers] = {};
+        Tally s_tally[kPlayers];
         float s_last[kPlayers] = {}; // the latest hit's offset
         int s_numPlayers = 1;
         bool s_over = false; // the song won or lost: its message has the screen
@@ -96,19 +94,25 @@ namespace gh2::judgements
         {
             if (player < 0 || player >= kPlayers)
                 return;
-            ++s_counts[player][label];
             s_popups[player] = {label, nowNs()};
+        }
+
+        // A label that is no hit's: a miss or a sustain's end.
+        void count(int player, Label label)
+        {
+            if (player < 0 || player >= kPlayers)
+                return;
+            ++s_tally[player].counts[label];
+            show(player, label);
         }
 
         void onHit(int player, float offset)
         {
+            if (player < 0 || player >= kPlayers)
+                return;
+            s_tally[player].hit(offset);
+            s_last[player] = offset;
             show(player, of(offset));
-            if (player >= 0 && player < kPlayers)
-            {
-                s_sum[player] += offset;
-                s_last[player] = offset;
-                ++s_hits[player];
-            }
         }
 
         // Drawn from the start on a thread of its own, ready well before a song.
@@ -184,11 +188,11 @@ namespace gh2::judgements
                 // The last hit over the song's average: two players', over the
                 // label; one's, on top of the label, else just over the tube,
                 // both ending in MS on the tube glass's right edge.
-                if (ms && s_hits[p] > 0)
+                if (ms && s_tally[p].hits > 0)
                 {
                     char last[16], mean[16];
                     std::snprintf(last, sizeof last, "%+d MS", static_cast<int>(std::lround(s_last[p])));
-                    std::snprintf(mean, sizeof mean, "AVG %+.1f MS", s_sum[p] / s_hits[p]);
+                    std::snprintf(mean, sizeof mean, "AVG %+.1f MS", s_tally[p].offsets / s_tally[p].hits);
                     // Two players': beside the score meter, on its inner side,
                     // where there is room at any width.
                     const float narrow = 16.0f / 9.0f * across - 1.0f; // 0 at 16:9, a third at 4:3
@@ -235,8 +239,9 @@ namespace gh2::judgements
         struct EndTag;
         void onEndDrawing(uint8_t *, R5900Context *, PS2Runtime *) { draw(); }
 
-        struct HudEnterTag;
-        void onHudEnter(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        // As a song starts or starts over, a restart too.
+        struct HudResetTag;
+        void onHudReset(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const EntryArgs args(ctx);
             script::run(rdram, ctx, runtime, "{ghc_judgements start {game num_players}}");
@@ -250,7 +255,11 @@ namespace gh2::judgements
         struct PassTag;
         void onPass(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
-            show(guitarPlayer(guest::TrackWatcherImpl(rdram, GPR_U32(ctx, 4))), kMissed);
+            const guest::TrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
+            const int player = guitarPlayer(watcher);
+            count(player, kMissed);
+            if (player >= 0 && !watcher.gems()[static_cast<int32_t>(GPR_U32(ctx, 5))].noSustain())
+                s_tally[player].sustain(0.0);
         }
 
         // TrackWatcherImpl::SendReleaseGem(float ms, int gem, float ms left):
@@ -266,7 +275,10 @@ namespace gh2::judgements
             if (watcher.gems()[gem].noSustain())
                 return;
             s_ended[player] = gem;
-            show(player, ctx->f[13] > static_cast<float>(settings::get(settings::kSustainReleaseMs)) ? kDropped : kHeld);
+            const float left = ctx->f[13], length = watcher.gems()[gem].lengthMs();
+            const bool early = left > static_cast<float>(settings::get(settings::kSustainReleaseMs));
+            s_tally[player].sustain(early && length > 0.0f ? std::clamp(1.0f - left / length, 0.0f, 1.0f) : 1.0f);
+            count(player, early ? kDropped : kHeld);
         }
 
         // CheckForSustainedNoteTimeout: a sustain that runs out held ends
@@ -282,7 +294,8 @@ namespace gh2::judgements
                 !watcher.gems()[held].noSustain())
             {
                 s_ended[player] = held;
-                show(player, kHeld);
+                s_tally[player].sustain(1.0);
+                count(player, kHeld);
             }
         }
 
@@ -292,10 +305,7 @@ namespace gh2::judgements
         {
             if (player < 0 || player >= kPlayers || !settings::get(settings::kJudgements))
                 return 1;
-            const auto &n = s_counts[player];
-            if (n[kJudgement3] + n[kJudgement4] + n[kJudgement5] + n[kDropped] > 0)
-                return 1;
-            return n[kJudgement2] > 0 ? 2 : 3;
+            return static_cast<int>(s_tally[player].clear());
         }
 
         // {ghc_judgements start <players>}, {ghc_judgements run <player>} (run),
@@ -311,11 +321,9 @@ namespace gh2::judgements
                 s_over = false;
                 for (int p = 0; p < kPlayers; ++p)
                 {
-                    s_counts[p] = {};
+                    s_tally[p] = {};
                     s_popups[p] = {};
                     s_ended[p] = -1;
-                    s_sum[p] = 0.0;
-                    s_hits[p] = 0;
                 }
                 return {};
             }
@@ -332,17 +340,22 @@ namespace gh2::judgements
             if (call.symbol(1) == "show" && call.size() > 3)
                 onHit(0, call.number(3));
             else if (call.symbol(1) == "show")
-                show(0, static_cast<Label>(label));
+                count(0, static_cast<Label>(label));
             else if (call.symbol(1) == "count")
             {
                 int n = 0;
                 for (int p = 0; p < kPlayers; ++p)
                     if (call.size() < 4 || p == static_cast<int>(call.number(3)))
-                        n += s_counts[p][label];
+                        n += s_tally[p].counts[label];
                 return script::floatNode(static_cast<float>(n));
             }
             return {};
         }
+    }
+
+    tiers::Tally tally(int player)
+    {
+        return player >= 0 && player < kPlayers ? s_tally[player] : tiers::Tally{};
     }
 
     // After native_rnd's, so it draws before the frame is published.
@@ -353,7 +366,7 @@ namespace gh2::judgements
         hit_offset::onOffset = onHit;
         script::addCommand("ghc_judgements", command);
         EntryHook<EndTag>::install(runtime, addresses.psRndEndDrawing, onEndDrawing);
-        EntryHook<HudEnterTag>::install(runtime, addresses.hudPanelEnter, onHudEnter);
+        EntryHook<HudResetTag>::install(runtime, addresses.hudPanelReset, onHudReset);
         EntryHook<GameOverTag>::install(runtime, addresses.hudPanelOnGameOver, onGameOver);
         EntryHook<PollTag>::install(runtime, addresses.beatMatcherPoll, onPoll);
         EntryHook<PassTag>::install(runtime, addresses.trackWatcherOnPass, onPass);

@@ -100,6 +100,22 @@ namespace
         CHECK(failedBack && failedBack->failed && failedBack->fullCombo);
         const auto old = parseBest("123 4 98 412 1");
         CHECK(old && old->score == 123u && old->fullCombo && !old->failed);
+        CHECK(old && old->accuracy == 0u && old->clear == 0u && old->tiers[0] == 0u);
+        // Timing reads back, and the best accuracy and clear stay whichever
+        // run scored higher.
+        Best timed = run;
+        timed.accuracy = 9012u;
+        timed.clear = 2u;
+        timed.tiers = {300u, 100u, 12u, 0u, 0u, 0u, 40u, 0u};
+        timed.offset = -35;
+        const auto timedBack = parseBest(bestText(timed));
+        CHECK(timedBack && timedBack->accuracy == 9012u && timedBack->clear == 2u && timedBack->tiers == timed.tiers &&
+              timedBack->offset == -35);
+        Best higher = run;
+        higher.score = 999999u;
+        higher.accuracy = 5000u;
+        for (const Best &best : {better(timed, higher), better(higher, timed)})
+            CHECK(best.score == 999999u && best.accuracy == 9012u && best.clear == 2u);
         // A failed run never takes a clean best, however high it scored.
         Best highFailed = run;
         highFailed.score = 999999u;

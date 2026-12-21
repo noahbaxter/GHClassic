@@ -1,8 +1,11 @@
 #pragma once
 
-// A hit's timing tier, what the popups name (ui/judgements.h).
+// A hit's timing tier and a song's tally of them: what the popups name
+// (ui/judgements.h) and a best keeps (save/best.h).
 
+#include <array>
 #include <cmath>
+#include <cstdint>
 
 namespace gh2::tiers
 {
@@ -48,4 +51,44 @@ namespace gh2::tiers
             ++label;
         return static_cast<Label>(label);
     }
+
+    struct Tally
+    {
+        std::array<int, kLabels> counts{};
+        double offsets = 0.0; // their sum, ms, early below zero
+        int hits = 0;
+        // Sustains come to, and how much of each was held, 0 to 1, summed.
+        int sustains = 0;
+        double held = 0.0;
+
+        void hit(float offsetMs)
+        {
+            ++counts[of(offsetMs)];
+            offsets += offsetMs;
+            ++hits;
+        }
+        void sustain(double share)
+        {
+            ++sustains;
+            held += share;
+        }
+
+        // Hundredths of a percent: judgement 1 3, 2 2, 3 1, else 0 a note, and
+        // 3 a sustain by how long it was held.
+        uint32_t accuracy() const
+        {
+            const double earned = 3 * counts[kJudgement1] + 2 * counts[kJudgement2] + counts[kJudgement3] + 3.0 * held;
+            const int possible = 3 * (hits + counts[kMissed] + sustains);
+            return possible > 0 ? static_cast<uint32_t>(std::lround(10000.0 * earned / possible)) : 0u;
+        }
+
+        // How clean a full combo was: 3 every hit judgement 1, 2 every one 2
+        // or better, else 1; 2 and 3 with every sustain held.
+        uint32_t clear() const
+        {
+            if (counts[kJudgement3] + counts[kJudgement4] + counts[kJudgement5] + counts[kDropped] > 0)
+                return 1u;
+            return counts[kJudgement2] > 0 ? 2u : 3u;
+        }
+    };
 }
