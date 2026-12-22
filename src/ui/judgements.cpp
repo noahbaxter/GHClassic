@@ -61,6 +61,8 @@ namespace gh2::judgements
         float s_last[kPlayers] = {}; // the latest hit's offset
         int s_numPlayers = 1;
         bool s_over = false; // the song won or lost: its message has the screen
+        int s_held = -1;     // a label held up for a look, at its largest
+        float s_heldMs = 0.0f;
         int32_t s_ended[kPlayers] = {-1, -1}; // the sustain last judged
         // Whether each player's labels show: their profile's own, a guest's
         // kept apart, else the setting's. Read as a song starts and as the
@@ -200,11 +202,13 @@ namespace gh2::judgements
                 // The last hit over the song's average: two players', over the
                 // label; one's, on top of the label, else just over the tube,
                 // both ending in MS on the tube glass's right edge.
-                if (ms && s_tally[p].hits > 0)
+                const bool held = s_held >= 0;
+                if (ms && (held || s_tally[p].hits > 0))
                 {
                     char last[16], mean[16];
-                    std::snprintf(last, sizeof last, "%+d MS", static_cast<int>(std::lround(s_last[p])));
-                    std::snprintf(mean, sizeof mean, "AVG %+.1f MS", s_tally[p].offsets / s_tally[p].hits);
+                    std::snprintf(last, sizeof last, "%+d MS", static_cast<int>(std::lround(held ? s_heldMs : s_last[p])));
+                    std::snprintf(mean, sizeof mean, "AVG %+.1f MS",
+                                  held ? s_heldMs : s_tally[p].offsets / s_tally[p].hits);
                     // Two players': beside the score meter, on its inner side,
                     // where there is room at any width.
                     const float narrow = 16.0f / 9.0f * across - 1.0f; // 0 at 16:9, a third at 4:3
@@ -218,11 +222,12 @@ namespace gh2::judgements
                 }
                 const Popup &up = s_popups[p];
                 const float t = static_cast<float>(now - up.at) / 1.0e6f;
-                if (!shown || up.label < 0 || t > kIn + kHold + kOut)
+                if (!shown || (!held && (up.label < 0 || t > kIn + kHold + kOut)))
                     continue;
-                const float alpha = std::clamp(t < kIn ? t / kIn : 1.0f - (t - kIn - kHold) / kOut, 0.0f, 1.0f);
-                const float pop = 1.0f + 0.2f * std::max(0.0f, 1.0f - t / kIn);
-                const auto &r = sheet.places[up.label];
+                const float alpha =
+                    held ? 1.0f : std::clamp(t < kIn ? t / kIn : 1.0f - (t - kIn - kHold) / kOut, 0.0f, 1.0f);
+                const float pop = 1.0f + 0.2f * (held ? 1.0f : std::max(0.0f, 1.0f - t / kIn));
+                const auto &r = sheet.places[held ? s_held : up.label];
                 const float h = kHeight * pop * (two ? kTwoSize : 1.0f), w = h * r[2] / r[3] * across;
                 const float across1 = 1.0f / sheet.texture->width, down1 = 1.0f / sheet.texture->height;
                 const float uv[4] = {r[0] * across1, r[1] * down1, (r[0] + r[2]) * across1, (r[1] + r[3]) * down1};
@@ -328,6 +333,8 @@ namespace gh2::judgements
         // <label> its key in tiers.h, {ghc_judgements name <label>} its words,
         // {ghc_judgements show <label> [ms]}: player 1's, for a look at it; with
         // ms, a hit of that offset, its label from the cutoffs.
+        // {ghc_judgements hold <label> <ms>}: every player's up and at its
+        // largest until {ghc_judgements hold off}, to check what it covers.
         script::Node command(const script::Call &call)
         {
             if (call.symbol(1) == "start")
@@ -369,11 +376,20 @@ namespace gh2::judgements
             const auto judgement = std::find_if(std::begin(kJudgements), std::end(kJudgements),
                                                 [&](const Judgement &j) { return key == j.key; });
             if (judgement == std::end(kJudgements))
+            {
+                if (call.symbol(1) == "hold")
+                    s_held = -1;
                 return script::floatNode(-1.0f);
+            }
             const auto label = static_cast<size_t>(judgement - std::begin(kJudgements));
             if (call.symbol(1) == "name")
                 return call.word(judgement->name);
-            if (call.symbol(1) == "show" && call.size() > 3)
+            if (call.symbol(1) == "hold")
+            {
+                s_held = static_cast<int>(label);
+                s_heldMs = call.number(3);
+            }
+            else if (call.symbol(1) == "show" && call.size() > 3)
                 onHit(0, call.number(3));
             else if (call.symbol(1) == "show")
                 count(0, static_cast<Label>(label));
