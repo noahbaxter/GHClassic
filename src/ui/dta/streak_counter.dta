@@ -6,8 +6,8 @@
 ; it back in.
 ;
 ; Single player: player 0's, under the score meter, which with the rock meter
-; sits higher all song to make room, the two kept level (raiseMeters,
-; counter_scene.h).
+; sits higher while the HUD is extended, the two kept level
+; (streak_counter_room).
 ; Face-off: each player's under their own meter. Co-op: the band's under the
 ; middle meter, a note either player hits, broken by a miss or a pass from
 ; either, as its popups count it (note_streak.dta).
@@ -39,7 +39,12 @@
    {do
       ($display {if_else {== $n 1} $streak_counter_display1 $streak_counter_display2})
       {if $display
-         {ghc_streak_counter $display $count {>= $count $streak_counter_from} $fc}
+         {ghc_streak_counter $display $count
+            {&& {>= $count $streak_counter_from}
+               {if_else {streak_counter_coop} {ghc_hud extended} {== {ghc_hud mode {- $n 1}} 2}}
+            }
+            $fc
+         }
       }
    }
 }
@@ -126,7 +131,34 @@
    }
 }
 
+; Single player's score and rock meters up to make room for the counter while
+; the HUD is extended, else where retail has them. Each hangs from a Group of
+; its own, which the lift moves: their TransAnims (the slide in, the shake)
+; set their own places.
+{set $streak_counter_lift 20}
+{func streak_counter_room
+   {if {&& {hud find hud1_score_meter0.view FALSE} {hud find hud1_rock_meter.view FALSE}}
+      {do
+         {if {! {hud find ghc_score_lift.grp FALSE}} {ghc_with_this hud streak_counter_room_make}}
+         {foreach $group (ghc_score_lift.grp ghc_rock_lift.grp)
+            {{hud find $group} set_local_pos 0 0 {if_else {== {ghc_hud mode 0} 2} $streak_counter_lift 0}}
+         }
+      }
+   }
+}
+{func streak_counter_room_make
+   {foreach $meter ((hud1_score_meter0.view ghc_score_lift.grp) (hud1_rock_meter.view ghc_rock_lift.grp))
+      {do
+         ($view {hud find {elem $meter 0}})
+         {new Group {elem $meter 1}}
+         {{hud find {elem $meter 1}} set trans_parent {$view get trans_parent}}
+         {$view set trans_parent {hud find {elem $meter 1}}}
+      }
+   }
+}
+
 {func streak_counter_enter
+   {streak_counter_room}
    {set $streak_counter_band 0}
    {set $streak_counter_broken0 FALSE}
    {set $streak_counter_broken1 FALSE}

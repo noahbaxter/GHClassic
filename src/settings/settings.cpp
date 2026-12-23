@@ -98,8 +98,7 @@ namespace gh2::settings
             {"whammy_hold", Type::kBool, 0, 1, 1, 0},
             {"strum_limit", Type::kBool, 0, 1, 1, 1},
             {"star_power_overlap", Type::kBool, 0, 1, 1, 0},
-            {"note_streak", Type::kBool, 0, 1, 1, 0},
-            {"song_progress", Type::kBool, 0, 1, 1, 0},
+            {"hud", Type::kChoice, 0, 2, 1, 2, "minimal normal extended"},
             {"judgements", Type::kBool, 0, 1, 1, 0},
             {"judgement_ms", Type::kBool, 0, 1, 1, 0},
             {"tap_rope", Type::kChoice, 0, 2, 1, kRopeRails, "off line rails"},
@@ -276,6 +275,14 @@ namespace gh2::settings
                 {
                     if (pair->second == "false")
                         state.value[kBoot] = kPartAuthentic;
+                    continue;
+                }
+                // Up to 0.9.3 the extended HUD's two parts each had a switch:
+                // either off is the normal HUD.
+                if (pair->first == "note_streak" || pair->first == "song_progress")
+                {
+                    if (pair->second == "false" && !state.set[kHud])
+                        parse(kEntries[kHud], "normal", state.value[kHud]);
                     continue;
                 }
                 if (!entry || !parse(*entry, pair->second, value))

@@ -188,8 +188,7 @@ namespace gh2
                                     auto scene = milo::read(file);
                                     if (!scene)
                                         return;
-                                    const bool added = streak_counter::addCounter(*scene);
-                                    if (streak_counter::raiseMeters(*scene) || added)
+                                    if (streak_counter::addCounter(*scene))
                                         file = milo::write(*scene);
                                 });
     }

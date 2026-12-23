@@ -501,6 +501,7 @@ set(GHC_GAME_SOURCES
     src/ui/slider_scale.cpp
     src/ui/song_crown.cpp
     src/ui/song_progress.cpp
+    src/ui/hud_mode.cpp
     src/ui/faceoff_hud.cpp
     src/ui/hud_messages.cpp
     src/ui/judgements.cpp
