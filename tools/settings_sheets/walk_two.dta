@@ -1,0 +1,32 @@
+; walk.dta's pages that change with two players: the second joins, as
+; scenarios/settings_pages.dta has it, and pauses.
+(needs gh1)
+(record off)
+(device guitar)
+(device guitar2)
+#include ../../scenarios/common/first_boot.dta
+(press green guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{quickplay song_defaults 0}
+{ui goto_screen multi_screen}
+(wait_screen multi_screen)
+(press start guitar2)
+(wait 0.5)
+(press red guitar2)
+(wait 0.5)
+{ghc_profile make 1 "Beta"}
+
+{set $look gh2}
+#include menus_two.dta
+{set $look gh1}
+#include menus_two.dta
+
+{set $who guitar2}
+{set $group two}
+{set $mode multi_vs}
+{set $look gh2}
+#include song.dta
+{set $look gh1}
+#include song.dta
+(quit)

@@ -1,0 +1,55 @@
+; Practice under $look, its pause menu and every page from there.
+{campaigns switch $look}
+(wait 2)
+{quickplay in_song_ui $look}
+{campaigns venues_from gh2}
+{gamecfg set mode practice}
+{game set_num_players 1}
+{game set_song shoutatthedevil}
+{gamecfg set_track 0 0}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{ghc_practice_whole}
+{ui goto_screen practice_loading_screen}
+(wait_screen practice_game_screen 120)
+(wait_until {> {taskmgr seconds} 4} 60)
+(press start guitar)
+(wait_screen pract_pause_screen 20)
+(wait 1.5)
+(shot {sprint "practice-pause-" $look})
+{ui goto_screen ghc_practice_settings_screen}
+(wait_screen ghc_practice_settings_screen)
+(wait 1.5)
+(shot {sprint "practice-settings-" $look})
+{ui goto_screen ghc_practice_audio_screen}
+(wait_screen ghc_practice_audio_screen)
+(wait 1.5)
+(shot {sprint "practice-audio-" $look})
+{ui goto_screen ghc_practice_video_screen}
+(wait_screen ghc_practice_video_screen)
+(wait 1.5)
+(shot {sprint "practice-video-" $look})
+{set $ghc_hud_seat 0}
+{ui goto_screen ghc_practice_hud_screen}
+(wait_screen ghc_practice_hud_screen)
+(wait 1.5)
+(shot {sprint "practice-hud-" $look})
+{ui goto_screen ghc_practice_highway_screen}
+(wait_screen ghc_practice_highway_screen)
+(wait 1.5)
+(shot {sprint "practice-highway-" $look})
+{ui goto_screen ghc_practice_options_screen}
+(wait_screen ghc_practice_options_screen)
+(wait 1.5)
+(shot {sprint "practice-page-" $look})
+{ui goto_screen ghc_practice_controllers_screen}
+(wait_screen ghc_practice_controllers_screen)
+(wait 1.5)
+(shot {sprint "practice-controllers-" $look})
+{ui goto_screen ghc_practice_lag_screen}
+(wait_screen ghc_practice_lag_screen)
+(wait 1.5)
+(shot {sprint "practice-lag-" $look})
+{meta_loading_nosave_goto main_screen}
+(wait_screen main_screen 60)
+(wait 1.5)
