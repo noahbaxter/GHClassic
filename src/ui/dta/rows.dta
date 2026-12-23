@@ -1,0 +1,160 @@
+; A settings page's rows in its own layout: a window of them that scrolls to
+; the one in focus, and a chevron over or under it while there are more. Each
+; poster and frame has its own places, clear of its art.
+;
+; A page hands its own objects, a row at a time from the top, each
+; (role name dx): label (a button or label), value (text), box (a checkbox),
+; slider; dx further right of its role's place. Its panel keeps (rows_top 0).
+;
+; A look is (pitch size head label_x value_x box_x slider_x shown mark_x
+; align centre): the rows' pitch and text size, the first row's drop under
+; the title, where each role stands right of the title, the most rows that
+; show, the chevrons' middle, the names' alignment (33 starting at label_x, 36
+; ending there), and where an action or a group's name is centred.
+; Video Settings: on its poster, in the pause frame and in GH1's.
+{set $ghc_look_video (25.5 14.7 54 -74 35 47 0 7 8 33 0)}
+{set $ghc_look_video_pause (26 14.7 59 -116 -3 7 0 7 -40 33 0)}
+{set $ghc_look_video_pause_gh1 (23.4 14.7 50 -87 50 61 0 7 -5 33 0)}
+; Gameplay: on the whale's sea, and beside GH1's singer, whose title is
+; placed by its right end.
+{set $ghc_look_game (31 17 188 -121 99 108 0 6 -6 33 -6)}
+{set $ghc_look_game_gh1 (29 18 50 -250 -70 -58 0 7 -150 33 -150)}
+; In a pause frame, names and boxes balanced about its middle: Practice's few
+; rows, larger.
+{set $ghc_look_practice (40 23 76 46 62 74 0 6 0 36 0)}
+; A HUD page's: on its poster, in GH1's, and in a column beside the track.
+{set $ghc_look_hud (31 17 188 -121 40 108 0 6 -6 33 -6)}
+{set $ghc_look_hud_gh1 (29 18 50 -250 -110 -58 0 7 -150 33 -150)}
+{set $ghc_look_hud_side (34 14.7 56 -88 -5 72 0 6 0 33 0)}
+; Highway's column beside the track: a slider under each name, the slider and
+; its number together under the name's middle. GH1's number is wider.
+{set $ghc_look_highway (70 16 63 22 0 38 -100 6 0 36 0)}
+{set $ghc_look_highway_gh1 (70 16 63 22 0 38 -115 6 0 36 0)}
+
+; One part of a row, and a row of one or two parts.
+{func ghc_part ($role $name $dx)
+   {do
+      ($part {array 0})
+      {push_back $part $role}
+      {push_back $part $name}
+      {push_back $part $dx}
+      $part
+   }
+}
+{func ghc_parts ($a $b)
+   {do
+      ($row {array 0})
+      {push_back $row $a}
+      {push_back $row $b}
+      $row
+   }
+}
+; The depth of the first row's first object, else $else.
+{func ghc_rows_depth ($panel $rows $else)
+   {do
+      ($x 0) ($y 0) ($z 0)
+      {if_else {size $rows}
+         {do
+            {{$panel find {elem {elem {elem $rows 0} 0} 1}} get_local_pos $x $y $z}
+            $y
+         }
+         $else
+      }
+   }
+}
+; $focus is the row the strum is on, -1 to leave the window be.
+{func ghc_rows_place ($panel $title $rows $focus $look)
+   {do
+      ($pitch {elem $look 0})
+      ($size {elem $look 1})
+      ($head {elem $look 2})
+      ($shown {elem $look 7})
+      ($n {size $rows})
+      ($top {$panel get rows_top})
+      ($dir {$panel loaded_dir})
+      ($x 0) ($y 0) ($z 0) ($i 0)
+      {if {>= $focus 0}
+         {if {< $focus $top} {set $top $focus}}
+         {if {>= $focus {'+' $top $shown}} {set $top {'+' 1 {'-' $focus $shown}}}}
+      }
+      {set $top {max 0 {min $top {'-' $n $shown}}}}
+      {$panel set rows_top $top}
+      {if {! {$dir exists ghc_rows.grp}}
+         {do
+            ($head_lbl {$panel find $title})
+            {new Group ghc_rows.grp}
+            {ghc_rows.grp set trans_parent {$head_lbl get trans_parent}}
+            {$head_lbl get_local_pos $x $y $z}
+            ; At the rows' own depth, not the title's: a slider's track is
+            ; tested against what stands behind it.
+            {ghc_rows.grp set_local_pos $x {'-' {ghc_rows_depth $panel $rows $y} 4} $z}
+            {$dir sync_objects}
+         }
+      }
+      {foreach $row $rows
+         {do
+            ($in {&& {>= $i $top} {< $i {'+' $top $shown}}})
+            ($at {'-' 0 {'+' $head {'*' {'-' $i $top} $pitch}}})
+            {foreach $part $row
+               {if {$dir exists {elem $part 1}}
+                  {do
+                     ($o {$panel find {elem $part 1}})
+                     ($role {elem $part 0})
+                     ($dx {elem $part 2})
+                     {$o set trans_parent {$panel find ghc_rows.grp}}
+                     {switch $role
+                        (label
+                           {$o set fit_text 0}
+                           {$o set alignment {elem $look 9}}
+                           {$o set text_size $size}
+                           {$o set_local_pos {'+' $dx {elem $look 3}} 0 $at}
+                        )
+                        (button
+                           {$o set fit_text 0}
+                           {$o set alignment 34}
+                           {$o set text_size $size}
+                           {$o set_local_pos {'+' $dx {elem $look 10}} 0 $at}
+                        )
+                        (value
+                           {$o set fit_text 0}
+                           {$o set alignment 33}
+                           {$o set text_size $size}
+                           {$o set_local_pos {'+' $dx {elem $look 4}} 0 $at}
+                        )
+                        (box {$o set_local_pos {'+' $dx {elem $look 5}} 0 $at})
+                        (slider {$o set_local_pos {'+' $dx {elem $look 6}} 0 $at})
+                     }
+                     {if {! $in} {$o set_showing FALSE}}
+                  }
+               }
+            }
+            {set $i {'+' $i 1}}
+         }
+      }
+      {ghc_rows_marks $panel $n $top $shown $pitch $head {elem $look 8}}
+   }
+}
+; A chevron above the rows and below them, while there are more that way,
+; their middles at $x. Forward of the rows, clear of the posters and the
+; pause frame.
+{func ghc_rows_marks ($panel $n $top $shown $pitch $head $x)
+   {do
+      ($dir {$panel loaded_dir})
+      ($past {'*' $pitch 0.85})
+      ($up 0) ($down 0)
+      {if {! {$dir exists ghc_more_up.mesh}}
+         {foreach $mark ((ghc_more_up "ui/image/ghc_chevron_up.png") (ghc_more_down "ui/image/ghc_chevron_down.png"))
+            {do
+               ($o {ghc_image_make $panel {elem $mark 0} {$panel find ghc_rows.grp} 2 {elem $mark 1}})
+               {$o set_local_scale 1.75 1 1.5}
+            }
+         }
+      }
+      {set $up {$panel find ghc_more_up.mesh}}
+      {set $down {$panel find ghc_more_down.mesh}}
+      {$up set_local_pos {'-' $x 14} -7 {'-' $past $head}}
+      {$down set_local_pos {'-' $x 14} -7 {'-' 0 {'+' $head {'+' {'*' {'-' $shown 1} $pitch} $past}}}}
+      {$up set_showing {> $top 0}}
+      {$down set_showing {< {'+' $top $shown} $n}}
+   }
+}

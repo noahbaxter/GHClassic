@@ -55,6 +55,7 @@ namespace gh2
         script::patchUi(kSfxDta);
         script::patchUi(kFretsDta);
         script::patchUi(kPickerDta);
+        script::patchUi(kRowsDta);
         // Before the screens that hold its panel (ui/players.h).
         script::patchUi(kProfilesDta);
         script::patchUi(kFretColorsDta);

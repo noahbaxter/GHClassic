@@ -14,12 +14,7 @@
 {ui goto_screen game_settings_screen}
 (wait_screen game_settings_screen)
 (wait 1)
-(press down)
-(press down)
-(press down)
-(press down)
-(press down)
-(wait 1)
+(expect {game_settings_panel focus_name} gm_engine.btn)
 (shot options_game_engine_lit)
 {ui goto_screen main_screen}
 (wait_screen main_screen)
@@ -89,17 +84,14 @@
 {set $index 0}
 #include common/career_song.dta
 (wait 15)
-; Off in a career: it cannot be set, and down from the lag row is round.
+; Off in a career: it cannot be set. A paused song has no Gameplay at all.
 {ui goto_screen pause_screen}
 (wait_screen pause_screen 20)
-{ui goto_screen pause_game_settings_screen}
-(wait_screen pause_game_settings_screen 20)
 (wait 2)
-(shot career_pause_game)
+(shot career_pause)
 (expect {note_engine locked} 1)
 (expect {note_engine set gh2} 0)
 (expect {note_engine} gh1)
-(expect {== {gm_lag.btn get nav_down} {pause_game_settings_panel find gm_engine.btn}} 0)
 {ui goto_screen pause_screen}
 (wait_screen pause_screen 20)
 (press green)
@@ -147,7 +139,7 @@
 (wait 0.5)
 (expect {ghc_pick_panel get open} 0)
 
-; The row in a quickplay song: GH1's, then picked, GH2's and the song again.
+; A quickplay song, and the engine picked in it.
 {quickplay song_defaults 0}
 {{game get_player_config 0} set_difficulty expert}
 {{game get_player_config 0} set autoplay TRUE}
@@ -159,42 +151,10 @@
 (wait 15)
 {ui goto_screen pause_screen}
 (wait_screen pause_screen 20)
-{ui goto_screen pause_game_settings_screen}
-(wait_screen pause_game_settings_screen 20)
 (wait 2)
-; Expert's speed alone, so down from it: length, P1, the lag row, this.
-(press down)
-(press down)
-(press down)
-(press down)
-(wait 1)
-(shot quickplay_pause_game_gh1)
-(press green)
-(wait_screen game_screen 60)
-(expect {note_engine} gh2)
+(shot quickplay_pause_gh1)
+{note_engine set gh2}
 (expect {note_engine picked} gh2)
-
-; GH1's scenes' Game Settings, in GH1's basement.
-{meta_loading_nosave_goto main_screen}
-(wait_screen main_screen 60)
-{gamecfg set mode quickplay}
-{game set_quickplay}
-{game set_venue battle}
-{campaigns venues_from gh1}
-{ui goto_screen loading_screen}
-(wait_screen game_screen 60)
-(wait 15)
-{ui goto_screen pause_screen}
-(wait_screen pause_screen 20)
-{ui goto_screen pause_game_settings_screen}
-(wait_screen pause_game_settings_screen 20)
-(wait 2)
-(press down)
-(press down)
-(press down)
-(press down)
-(wait 1)
-(shot gh1_pause_game)
 
 ; GH1's menus: Options' Game Settings and the campaigns.
 {meta_loading_nosave_goto main_screen}

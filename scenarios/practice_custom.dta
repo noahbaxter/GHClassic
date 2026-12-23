@@ -44,10 +44,10 @@
 (wait_screen ghc_practice_options_screen 10)
 (wait 0.5)
 (expect {practice_option solo_stems} 1)
-(expect {== {{ghc_practice_options_panel find widescreen.btn} get_state} kDisabled} 1)
-(expect {{ghc_practice_options_panel find widescreen.chk} get_check} 0)
+(expect {== {{ghc_practice_options_panel find ghc_stems.btn} get_state} kDisabled} 1)
+(expect {{ghc_practice_options_panel find ghc_stems.chk} get_check} 0)
 (shot no_stems)
-{ghc_practice_options_panel set_focus widescreen.btn}
+{ghc_practice_options_panel set_focus ghc_stems.btn}
 (press green)
 (wait 0.2)
 (expect {practice_option solo_stems} 1)

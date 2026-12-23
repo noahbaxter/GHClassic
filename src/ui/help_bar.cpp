@@ -4,6 +4,7 @@
 #include "dta.h"
 #include "gh1/scene.h"
 #include "guest.h"
+#include "chevron_bitmaps.h"
 #include "helpbar_glyphs.h"
 #include "hook.h"
 #include "hub/poster_meshes.h"
@@ -503,6 +504,11 @@ namespace gh2
     {
         s_addresses = &addresses;
         buildIcons();
+        // A settings page's chevrons ({set_bitmap "ui/image/ghc_chevron_up.png"}).
+        ark::addFile("ui/image/gen/ghc_chevron_up.png_ps2",
+                     std::vector<uint8_t>(std::begin(kChevronUp), std::end(kChevronUp)));
+        ark::addFile("ui/image/gen/ghc_chevron_down.png_ps2",
+                     std::vector<uint8_t>(std::begin(kChevronDown), std::end(kChevronDown)));
         script::addCommand("ghc_user_prompt", userPrompt);
         script::patchUi(kBoxDta);
         EntryHook<FinishLoadTag>::install(runtime, addresses.helpBarFinishLoad, onFinishLoad);

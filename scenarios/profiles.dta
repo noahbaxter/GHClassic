@@ -61,8 +61,8 @@
 (expect {ghc_profile_panel get seat} 0)
 (expect {ghc_profile_panel get poster} 1)
 (expect {ghc_profile_panel get pick} 0)
-(expect {{ghc_profile_panel find ghc_row3.lbl} showing} 1)
-(expect {ghc_profile_panel usable 3} 1)
+(expect {{ghc_profile_panel find ghc_row2.lbl} showing} 1)
+(expect {ghc_profile_panel usable 2} 1)
 (shot menu)
 (press green guitar)
 (wait_screen ghc_profile_screen 10)
@@ -208,9 +208,9 @@
 (press star_power guitar2)
 (wait 0.5)
 (expect {ghc_profile_panel get seat} 1)
-(expect {ghc_profile_panel usable 3} 1)
+(expect {ghc_profile_panel usable 2} 1)
 (shot menu_p2)
-; Down past LEFTY FLIP and HIGHWAY to DROP OUT.
+; Down past HIGHWAY and HUD to DROP OUT.
 (press down guitar2)
 (wait 0.3)
 (press down guitar2)

@@ -267,7 +267,7 @@
 (audio_settings_panel
    (needs game_settings)
    (enter
-      {gs_title.lbl set_localized "AUDIO SETTINGS"}
+      {gs_title.lbl set_localized "AUDIO"}
       {ghc_gh1_audio_rows $this})
    (SELECT_START_MSG {ghc_gh1_audio_miss $this $component} kDataUnhandled)
    (update_help_display {ghc_gh1_audio_miss $this none} kDataUnhandled))

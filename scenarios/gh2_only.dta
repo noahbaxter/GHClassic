@@ -24,7 +24,7 @@
 {ui goto_screen game_settings_screen}
 (wait_screen game_settings_screen)
 (wait 1)
-(expect {== {gm_lag.btn get nav_down} {game_settings_panel find gm_engine.btn}} 0)
+(expect {== {gm_loading.btn get nav_down} {game_settings_panel find gm_engine.btn}} 0)
 (shot options_game)
 
 ; A band leads straight to the difficulty: no campaign picker.

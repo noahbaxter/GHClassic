@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <string>
+#include <vector>
 
 namespace gh2
 {
@@ -77,15 +78,42 @@ namespace gh2
                     settings::set(settings::kPerfOverlay, static_cast<int>(call.number(3)));
                 return {static_cast<uint32_t>(settings::get(settings::kPerfOverlay)), script::kInt};
             }
-            const settings::Key key = row == "temporal_aa"    ? settings::kTemporalAa
-                                      : row == "lighting"     ? settings::kLighting
-                                      : row == "vector_fonts" ? settings::kVectorFonts
-                                                              : settings::kHighDetail;
+            // The rest, on the Video, Audio and Gameplay pages: each its values
+            // in the order stepped, a switch's two where none are given.
+            struct Row
+            {
+                const char *name;
+                settings::Key key;
+                std::vector<int> values;
+            };
+            static const std::vector<Row> kRows = {
+                {"temporal_aa", settings::kTemporalAa, {}},
+                {"lighting", settings::kLighting, {}},
+                {"vector_fonts", settings::kVectorFonts, {}},
+                {"high_detail", settings::kHighDetail, {}},
+                {"fullscreen", settings::kFullscreen, {}},
+                {"vsync", settings::kVsync, {}},
+                {"frame_rate_cap", settings::kFrameRateCap, {0, 30, 60, 90, 120, 144, 240}},
+                {"depth_of_field", settings::kDepthOfField, {}},
+                {"gh1_band_shadows", settings::kBandShadows, {0, 1, 2}},
+                {"maintain_pitch", settings::kMaintainPitch, {}},
+                {"star_power_overlap", settings::kStarPowerOverlap, {}},
+                {"loading", settings::kLoading, {}},
+            };
+            const auto it = std::find_if(kRows.begin(), kRows.end(), [&](const Row &r) { return row == r.name; });
+            if (it == kRows.end())
+                return {0u, script::kInt};
+            const std::vector<int> values = it->values.empty() ? std::vector<int>{0, 1} : it->values;
             if (step != 0)
-                settings::set(key, !settings::get(key));
+            {
+                const int count = static_cast<int>(values.size());
+                const auto at = std::find(values.begin(), values.end(), settings::get(it->key));
+                const int from = at == values.end() ? 0 : static_cast<int>(at - values.begin());
+                settings::set(it->key, values[static_cast<size_t>((from + step + count) % count)]);
+            }
             if (does == "set")
-                settings::set(key, static_cast<int>(call.number(3)));
-            return {static_cast<uint32_t>(settings::get(key)), script::kInt};
+                settings::set(it->key, static_cast<int>(call.number(3)));
+            return {static_cast<uint32_t>(settings::get(it->key)), script::kInt};
         }
     }
 

@@ -66,10 +66,10 @@
       (tile_tall 18)
       (tile_z 124)
       (tile_name_z 143)
-      (set_names ("SP NOTES" "NOTE STYLE" "TAP ROPE" "NOTE SPEED" "HWY LENGTH"))
+      (set_names ("SP NOTES" "NOTE STYLE" "TAP ROPE" "NOTE SPEED" "HWY LENGTH" "LEFTY FLIP"))
       (rope_names ("OFF" "LINE" "RAILS"))
-      (list_top 94)
-      (list_step 18)
+      (list_top 96)
+      (list_step 16.5)
       (list_size 0.34)
       (tan (0.76 0.62 0.54))
       (name_x -84)
@@ -190,7 +190,7 @@
             }
             ; The color being picked's name, over the palette.
             {ghc_ct_label $this ghc_fc_slot.lbl [chip_mid] [tile_name_z] 34 0.24 helveticablack}
-            {foreach_int $i 0 5
+            {foreach_int $i 0 6
                {do
                   ($z {$this list_z $i})
                   {ghc_ct_label $this {sprint ghc_fc_set_name $i ".lbl"} [name_x] $z 33 [list_size] helveticablack}
@@ -236,7 +236,7 @@
                {{$this find {sprint ghc_fc_tile $i ".lbl"}} set_showing {! $spotted}}
             }
          }
-         {foreach_int $i 0 5
+         {foreach_int $i 0 6
             {do
                ($on {== {'+' $i 7} $row})
                ($text {if_else $on (1 1 1) [tan]})
@@ -248,6 +248,7 @@
                      (2 {elem [rope_names] {ghc_profile pref $seat rope}})
                      (3 {ghc_profile shown {ghc_profile pref $seat speed}})
                      (4 {ghc_profile shown {ghc_profile pref $seat length}})
+                     (5 {if_else {options get_lefty $seat} "ON" "OFF"})
                   }
                }
             }
@@ -410,7 +411,7 @@
       (was_lefty FALSE)
       (lit_made FALSE)
       (row 0)
-      (rows 12)
+      (rows 13)
       (picking FALSE)
       ; What the row picked held, for red.
       (was 0)
@@ -571,6 +572,8 @@
       (step
          ($by)
          {cond
+            ; The last row only flips, with the pick.
+            ({== [row] 12} TRUE)
             ({== [row] 9}
                {ghc_profile set_pref [seat] rope
                   {mod {'+' {ghc_profile pref [seat] rope} {'+' $by [rope_ways]}} [rope_ways]}}
@@ -611,6 +614,16 @@
             ({== [row] 7}
                {ghc_profile set_star_notes [seat] {! {ghc_profile star_notes [seat]}}}
                {if {! {ghc_fret_colors_screen get paused}} {ghc_preview_song star_power player0 2}}
+            )
+            ; Lefty flip, which the preview's track (player 0's) goes by, so
+            ; it is made again as it is changed; the seat's own is kept with
+            ; its profile or guest by the menus' poll (profiles.dta).
+            ({== [row] 12}
+               {options set_lefty [seat] {! {options get_lefty [seat]}}}
+               {options set_lefty 0 {options get_lefty [seat]}}
+               {if {== [seat] 0} {set [was_lefty] {options get_lefty 0}}}
+               {if [lit_made] {ghc_fret_colors_panel lit_place}}
+               {track_panel intro_skip}
             )
             ({>= [row] 9}
                {set [was] {ghc_profile pref [seat] {$this tune_key [row]}}}
