@@ -465,8 +465,7 @@ namespace gh2::guitar
 
     int seatTapRope(int seat)
     {
-        const auto profile = save::seatProfile(seat);
-        const auto own = profile ? save::profilePref(*profile, "rope") : std::nullopt;
+        const auto own = save::seatPref(seat, "rope");
         return std::clamp(own.value_or(settings::get(settings::kTapRope)), int(settings::kRopeOff), int(settings::kRopeRails));
     }
 

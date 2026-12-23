@@ -54,6 +54,13 @@ namespace gh2::save
     std::optional<std::string> profilePrefText(int profile, const std::string &key);
     void keepProfilePrefText(int profile, const std::string &key, const std::string &value);
 
+    // The same for whoever sits in `seat`: their profile's, or for a guest
+    // the seat's own, kept apart in state.ini's [guest] as "<key> p<seat>".
+    std::optional<int> seatPref(int seat, const std::string &key);
+    void keepSeatPref(int seat, const std::string &key, int value);
+    std::optional<std::string> seatPrefText(int seat, const std::string &key);
+    void keepSeatPrefText(int seat, const std::string &key, const std::string &value);
+
     // The profile seat `seat` plays as, none for a guest; and the one its
     // controller is to play as from now (a profile plays on one controller,
     // so whichever had it last forgets it).

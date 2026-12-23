@@ -157,8 +157,7 @@ namespace gh2
 
         NoteColors seatColors(int seat)
         {
-            const auto profile = save::seatProfile(seat);
-            const auto kept = profile ? save::profilePrefText(*profile, kPref) : std::nullopt;
+            const auto kept = save::seatPrefText(seat, kPref);
             return kept ? parsed(*kept) : kStockColors;
         }
 
@@ -503,8 +502,7 @@ namespace gh2
 
     void keepSeatColor(int seat, int row, int color)
     {
-        const auto profile = save::seatProfile(seat);
-        if (!profile || row < 0 || row >= kRows || color < (row == kStarRow ? kStock : 0) || color >= kCount)
+        if (row < 0 || row >= kRows || color < (row == kStarRow ? kStock : 0) || color >= kCount)
             return;
         NoteColors colors = seatColors(seat);
         rowColor(colors, row) = color;
@@ -514,26 +512,23 @@ namespace gh2
             const int c = rowColor(colors, r);
             text += (text.empty() ? "" : " ") + std::string(c == kStock ? kStockWord : kColors[c].name);
         }
-        save::keepProfilePrefText(*profile, kPref, text);
+        save::keepSeatPrefText(seat, kPref, text);
     }
 
     void applySeatColors(int seat, const std::string &set)
     {
-        if (const auto profile = save::seatProfile(seat))
-            save::keepProfilePrefText(*profile, kPref, set);
+        save::keepSeatPrefText(seat, kPref, set);
     }
 
     bool seatStarNotes(int seat)
     {
-        const auto profile = save::seatProfile(seat);
-        const auto kept = profile ? save::profilePref(*profile, kStarNotesPref) : std::nullopt;
+        const auto kept = save::seatPref(seat, kStarNotesPref);
         return !kept || *kept != 0;
     }
 
     void keepSeatStarNotes(int seat, bool on)
     {
-        if (const auto profile = save::seatProfile(seat))
-            save::keepProfilePref(*profile, kStarNotesPref, on ? 1 : 0);
+        save::keepSeatPref(seat, kStarNotesPref, on ? 1 : 0);
     }
 
     ColorLook colorLook(int color)

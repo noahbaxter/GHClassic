@@ -10,6 +10,8 @@
 #include "render/camera.h"
 #include "render/frame.h"
 #include "render/pixel_font.h"
+#include "save/profiles.h"
+#include "save/save.h"
 #include "script.h"
 #include "settings/settings.h"
 #include "ui/judgement_labels.h"
@@ -60,6 +62,15 @@ namespace gh2::judgements
         int s_numPlayers = 1;
         bool s_over = false; // the song won or lost: its message has the screen
         int32_t s_ended[kPlayers] = {-1, -1}; // the sustain last judged
+        // Whether each player's labels show: their profile's own, a guest's
+        // kept apart, else the setting's. Read as a song starts and as the
+        // row is changed, not each frame.
+        bool s_shown[kPlayers] = {};
+        bool storedShown(int seat)
+        {
+            return save::seatPref(seat, "judgements").value_or(settings::get(settings::kJudgements)) != 0;
+        }
+        void storeShown(int seat, bool on) { save::keepSeatPref(seat, "judgements", on ? 1 : 0); }
         const Addresses *s_addresses = nullptr;
 
         // The watcher each player's presses go to (BeatMatcher's): GH2 also
@@ -167,8 +178,8 @@ namespace gh2::judgements
 
         void draw()
         {
-            const bool shown = settings::get(settings::kJudgements), ms = settings::get(settings::kJudgementMs);
-            if (s_over || !(shown || ms))
+            const bool ms = settings::get(settings::kJudgementMs);
+            if (s_over || !(s_shown[0] || s_shown[1] || ms))
                 return;
             const Sheet &sheet = s_sheet.get();
             Frame &frame = building();
@@ -180,6 +191,7 @@ namespace gh2::judgements
             for (int p = 0; p < std::min(s_numPlayers, kPlayers); ++p)
             {
                 const bool two = s_numPlayers > 1;
+                const bool shown = s_shown[p];
                 // One player's meters are placed as at 16:9 and stand further
                 // out on a narrower screen; two players' are where they are.
                 const float wide = two ? 1.0f : 16.0f / 9.0f * across;
@@ -303,13 +315,14 @@ namespace gh2::judgements
         // hit judgement 1, 2 every one 2 or better, else 1; sustains all held.
         int run(int player)
         {
-            if (player < 0 || player >= kPlayers || !settings::get(settings::kJudgements))
+            if (player < 0 || player >= kPlayers || !s_shown[player])
                 return 1;
             return static_cast<int>(s_tally[player].clear());
         }
 
-        // {ghc_judgements start <players>}, {ghc_judgements shown [on]} (the
-        // setting, Game Settings' row), {ghc_judgements run <player>} (run),
+        // {ghc_judgements start <players>}, {ghc_judgements shown <seat> [on]}
+        // (whether the seat's player has labels, Game Settings' row),
+        // {ghc_judgements run <player>} (run),
         // {ghc_judgements count <label> [player]}, {ghc_judgements accuracy},
         // {ghc_judgements offset},
         // <label> its key in tiers.h, {ghc_judgements name <label>} its words,
@@ -326,14 +339,19 @@ namespace gh2::judgements
                     s_tally[p] = {};
                     s_popups[p] = {};
                     s_ended[p] = -1;
+                    s_shown[p] = storedShown(p);
                 }
                 return {};
             }
             if (call.symbol(1) == "shown")
             {
-                if (call.size() > 2)
-                    settings::set(settings::kJudgements, call.number(2) != 0.0f ? 1 : 0);
-                return {static_cast<uint32_t>(settings::get(settings::kJudgements)), script::kInt};
+                const int seat = std::clamp(static_cast<int>(call.number(2)), 0, kPlayers - 1);
+                if (call.size() > 3)
+                {
+                    storeShown(seat, call.number(3) != 0.0f);
+                    s_shown[seat] = storedShown(seat);
+                }
+                return {storedShown(seat) ? 1u : 0u, script::kInt};
             }
             if (call.symbol(1) == "run")
                 return {static_cast<uint32_t>(run(static_cast<int>(call.number(2)))), script::kInt};

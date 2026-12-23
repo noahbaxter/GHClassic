@@ -207,7 +207,7 @@ namespace gh2
         // {ghc_profile pref <seat> speed|length}: what it plays with, its
         //   profile's own else the game's (highway/note_speed.h).
         // {ghc_profile set_pref <seat> lefty|speed|length <value>}: on its
-        //   profile; a guest's goes nowhere.
+        //   profile; a guest's is kept apart (save/profiles.h seatPref).
         // {ghc_profile shown <value>}: a speed or length as Game Settings
         //   shows it, in tenths: 60 "6.0".
         // {ghc_profile lefty <seat> <now>}: whether the seat plays left
@@ -313,8 +313,7 @@ namespace gh2
             }
             if (op == "set_pref")
             {
-                if (const auto profile = save::seatProfile(n))
-                    save::keepProfilePref(*profile, call.symbol(3), static_cast<int>(call.number(4)));
+                save::keepSeatPref(n, call.symbol(3), static_cast<int>(call.number(4)));
                 return {};
             }
             // By the HIGHWAY menu's row: open, the frets, star power.

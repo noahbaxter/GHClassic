@@ -3,7 +3,7 @@
 ; without them. The live bot strumming
 ; around each gem, for counts in more than one tier.
 #include common/first_boot.dta
-{ghc_judgements shown TRUE}
+{ghc_judgements shown 0 TRUE}
 {ghc_bot_live jitter 30}
 #include common/timing_start.dta
 (wait_screen endgame_screen 500)
@@ -28,7 +28,7 @@
 (record off)
 (shot gh2_bottom)
 ; Off: the rows gone, the sections back where they were.
-{ghc_judgements shown FALSE}
+{ghc_judgements shown 0 FALSE}
 {ui goto_screen endgame_screen}
 (wait_screen endgame_screen)
 (wait 1)
