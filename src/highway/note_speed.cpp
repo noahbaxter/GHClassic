@@ -26,7 +26,6 @@
 
 #include "highway/note_speed.h"
 
-#include "dta.h"
 #include "guest.h"
 #include "highway/fret_colors.h"
 #include "hook.h"
@@ -353,8 +352,5 @@ namespace gh2
         EntryHook<FadeTag>::install(runtime, addresses.trackSetupFade, onSetupFade);
         EntryHook<DrawTag>::install(runtime, addresses.trackDraw, onDraw);
         script::addCommand("note_speed", command);
-        script::addCommand("highway_length", lengthCommand);
-        // The pause menu's among them: a song's own.
-        script::patchUi(kGameSettingsDta, true);
-    }
+        script::addCommand("highway_length", lengthCommand);    }
 }

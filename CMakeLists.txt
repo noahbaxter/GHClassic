@@ -501,6 +501,7 @@ set(GHC_GAME_SOURCES
     src/ui/slider_scale.cpp
     src/ui/song_crown.cpp
     src/ui/song_progress.cpp
+    src/ui/hud_mode.cpp
     src/ui/faceoff_hud.cpp
     src/ui/hud_messages.cpp
     src/ui/judgements.cpp
@@ -655,6 +656,11 @@ file(READ src/ui/dta/players.dta GHC_PLAYERS_DTA)
 file(READ src/ui/dta/profiles.dta GHC_PROFILES_DTA)
 file(READ src/ui/dta/fret_colors.dta GHC_FRET_COLORS_DTA)
 file(READ src/ui/dta/controllers.dta GHC_CONTROLLERS_DTA)
+foreach(GHC_MENU rows audio_settings options_menu bonus_videos pause_menu results_screen practice_mode pause_settings settings_pages)
+    string(TOUPPER "${GHC_MENU}" GHC_MENU_UPPER)
+    file(READ src/ui/dta/${GHC_MENU}.dta GHC_${GHC_MENU_UPPER}_DTA)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/ui/dta/${GHC_MENU}.dta)
+endforeach()
 configure_file(src/ui/dta/dta.h.in "${GHC_DTA_DIR}/dta.h" @ONLY)
 file(READ config/settings.template.ini GHC_SETTINGS_TEMPLATE)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS config/settings.template.ini)
@@ -712,6 +718,14 @@ file(READ assets/crown/crown.bin GHC_CROWN HEX)
 string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," GHC_CROWN "${GHC_CROWN}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/crown/crown.bin)
 configure_file(src/ui/crown_bitmap.h.in "${GHC_DTA_DIR}/crown_bitmap.h" @ONLY)
+# A settings page's marks for more rows (ui/help_bar.cpp), tools/procedural/chevron.py's bitmaps.
+foreach(GHC_WAY up down)
+    string(TOUPPER "${GHC_WAY}" GHC_WAY_UPPER)
+    file(READ assets/chevron/${GHC_WAY}.bin GHC_CHEVRON_${GHC_WAY_UPPER} HEX)
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," GHC_CHEVRON_${GHC_WAY_UPPER} "${GHC_CHEVRON_${GHC_WAY_UPPER}}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/chevron/${GHC_WAY}.bin)
+endforeach()
+configure_file(src/ui/chevron_bitmaps.h.in "${GHC_DTA_DIR}/chevron_bitmaps.h" @ONLY)
 # The face the hit timing labels are lettered in (ui/judgement_labels.cpp).
 foreach(GHC_FACE BlocklettersFill Blockletters)
     string(TOUPPER "${GHC_FACE}" GHC_FACE_UPPER)

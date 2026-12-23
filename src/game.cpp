@@ -58,6 +58,7 @@
 #include "ui/song_crown.h"
 #include "ui/faceoff_hud.h"
 #include "ui/hud_messages.h"
+#include "ui/hud_mode.h"
 #include "ui/judgements.h"
 #include "ui/zebra_wall.h"
 #include "settings/latency.h"
@@ -179,15 +180,11 @@ namespace
         gh2::guitar::installTapGems(runtime, gh2::kSlus21447);
         gh2::guitar::installTapLine(runtime, gh2::kSlus21447);
         gh2::installHopoLock(runtime, gh2::kSlus21447);
-        // Off, neither is installed: the score and rock meters stay where
-        // retail has them.
-        if (gh2::settings::get(gh2::settings::kNoteStreak))
-        {
-            gh2::installNoteStreak(runtime, gh2::kSlus21447);
-            gh2::installStreakCounter(runtime, gh2::kSlus21447);
-        }
-        if (gh2::settings::get(gh2::settings::kSongProgress))
-            gh2::installSongProgress(runtime, gh2::kSlus21447);
+        // Each shows where a player's HUD is extended (ui/hud_mode.h).
+        gh2::hud_mode::install(runtime, gh2::kSlus21447);
+        gh2::installNoteStreak(runtime, gh2::kSlus21447);
+        gh2::installStreakCounter(runtime, gh2::kSlus21447);
+        gh2::installSongProgress(runtime, gh2::kSlus21447);
         gh2::installFaceoffHud(runtime, gh2::kSlus21447);
         gh2::installHudMessages(runtime, gh2::kSlus21447);
         gh2::installFontBake();
@@ -213,6 +210,7 @@ namespace
         gh2::installNoFail(runtime, gh2::kSlus21447);
         gh2::installTourOrHigher(runtime, gh2::kSlus21447);
         gh2::installNoteSpeed(runtime, gh2::kSlus21447);
+        gh2::installSongMenus();
         gh2::installFretColors(runtime, gh2::kSlus21447);
         gh2::installPreviewFrame(runtime, gh2::kSlus21447);
         gh2::installRetrack(runtime, gh2::kSlus21447);
@@ -233,7 +231,7 @@ namespace
         gh2::bin_reads::install(runtime, gh2::kSlus21447);
         gh2::text_fit::install(gh2::kSlus21447);
         gh2::installFrameStep(runtime, gh2::kSlus21447);
-        gh2::installMenus(runtime);
+        gh2::installMenus(runtime, gh2::kSlus21447);
         gh2::installPhotoMode(runtime, gh2::kSlus21447);
         gh2::background_save::install(runtime, gh2::kSlus21447);
         gh2::judgements::install(runtime, gh2::kSlus21447);

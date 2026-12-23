@@ -153,14 +153,6 @@
                {helpbar.view insert (objects 0) {$this find {elem $e 1}}}
                {helpbar.view insert (objects {helpbar.view size objects}) {$this find {elem $e 2}}}
             }
-            ; LEFTY FLIP's box on the poster: its line, the black in it and
-            ; the fill, each over the last.
-            {foreach $box ((prof_chk 1) (prof_chk_in 1.1) (prof_chk_on 1.2))
-               {ghc_box_make $this {elem $box 0} {help_box_mid.mesh get trans_parent} {elem $box 1}}
-               {foreach $part ("_left.mesh" "_mid.mesh" "_right.mesh")
-                  {helpbar.view insert (objects 0) {$this find {sprint {elem $box 0} $part}}}
-               }
-            }
             {foreach $t [texts]
                {new Text $t}
                {{$this find $t} copy help_bar.txt 0}
@@ -178,7 +170,6 @@
          {ghc_dim_panel show FALSE}
          {$this badge prof_title_tag.txt prof_title.txt prof_ring.mesh -1 0 0 1}
          {prof_name.txt set_showing FALSE}
-         {foreach $box (prof_chk prof_chk_in prof_chk_on) {ghc_box_show $this $box FALSE}}
       )
       ; What a free seat's badge says in its name's place, none for "".
       (free_text "")
@@ -262,7 +253,13 @@
             ($x {'+' {elem [title_was] 0} [name_x]})
             ($y {elem [title_was] 1})
             ($z {'+' {elem [title_was] 2} [name_lift]})
-            ($lines {$this fit_name {text_fit upper {$this badge_text $seat}}})
+            ($lines
+               {$this fit_name
+                  {text_fit upper
+                     {if_else {== {ghc_profile holder $seat} ""} {localize ghc_guest} {$this badge_text $seat}}
+                  }
+               }
+            )
             {do
                ($size {/ {$lbl get text_size} [title_size_was]})
                ($left {elem [plate_eyes] 0})
@@ -469,25 +466,29 @@
       ; text group. The first's height under the title's and each next's,
       ; in the dialog's units, their size against the title's, and the
       ; picked one's scale.
-      (rows (ghc_profile_change ghc_profile_lefty ghc_profile_frets ghc_profile_drop))
+      (rows (ghc_profile_change ghc_profile_frets ghc_profile_hud ghc_profile_drop))
       (row_top -12)
       (row_pitch -28)
       (row_size 0.75)
       (row_focus 1.12)
       ; The picked row. HIGHWAY is a profile's alone.
       (pick 0)
-      (usable ($i) {|| {!= {elem [rows] $i} ghc_profile_frets} {>= {ghc_profile current [seat]} 0}})
+      ; The screen the menu is pushed over (ghc_user_screen), 0 on a screen
+      ; that hosts it; and whether that is a paused song's.
+      (over 0)
+      (in_song FALSE)
+      (under {if_else [over] [over] {ui current_screen}})
+      ; Change Profile and Drop Out are the menus' alone. Highway and HUD are
+      ; a profile's out of a song, and anyone's in one.
+      (usable ($i)
+         {cond
+            ({find_elem (ghc_profile_frets ghc_profile_hud) {elem [rows] $i}}
+               {|| [in_song] {>= {ghc_profile current [seat]} 0}}
+            )
+            (TRUE {! [in_song]})
+         }
+      )
       (row_text ($i) {localize {elem [rows] $i}})
-      ; LEFTY FLIP's box, on the help bar after its row's text: the gap to
-      ; it, its width and height and its line's, in the help bar's units;
-      ; the rows' middle (the title's height on the help bar) and the
-      ; dialog's units in the help bar's.
-      (check_gap 7)
-      (check_wide 12.6)
-      (check_tall 12.6)
-      (check_line 1.5)
-      (rows_z 54.6)
-      (dialog_scale 0.85)
       ; The text group the rows went into, so a dialog loaded again gets
       ; them.
       (rows_group 0)
@@ -552,7 +553,7 @@
             {{dialog find dl_button2.btn} set_showing FALSE}
          }
          {$this build_rows}
-         {$this pick_row 0}
+         {$this pick_row {if_else [in_song] 1 0}}
          {$this header $seat}
          {{ui current_screen} ghc_help_set ((fret1 help_select) (fret2 help_back) (strum help_updown))}
       )
@@ -632,43 +633,6 @@
                {$l set text_size {'*' [title_size_was] {'*' [row_size] $s}}}
             }
          }
-         {$this lefty_box}
-      )
-      ; LEFTY FLIP's box after its row's text, in the row's colour, filled
-      ; while the seat plays left handed: a box of the line's colour, a
-      ; black one inside it, and the fill (box.dta's, their ends flat). At
-      ; the poster's tilt, and as much higher as the row rises that far
-      ; along it.
-      (lefty_box
-         {do
-            ($k 1)
-            ($rx 0) ($ry 0) ($rz 0)
-            ($l {$this find {sprint "ghc_row" $k ".lbl"}})
-            ($c {$l get color})
-            ($wide
-               {'*' {text_fit label_width {text_fit upper {localize ghc_profile_lefty}} $l {$l get text_size}}
-                  [name_scale]})
-            ($x {'+' {/ $wide 2.0} [check_gap]})
-            ($z {'+' [rows_z] {'*' [dialog_scale] {'+' [row_top] {'*' $k [row_pitch]}}}})
-            ($line [check_line])
-            {{dialog find dl_title.lbl} get_world_rot $rx $ry $rz}
-            {foreach $box ((prof_chk 0 1) (prof_chk_in 1 0) (prof_chk_on 2 1))
-               {do
-                  ($name {elem $box 0})
-                  ($in {'*' {elem $box 1} $line})
-                  {ghc_box_show $this $name FALSE}
-                  {$this tilt {sprint $name "_mid.mesh"} dl_title.lbl}
-                  {ghc_box_put $this $name {'+' $x $in} 0 {'+' $z {'*' $x {'*' $ry 0.01745}}}
-                     {'-' [check_wide] {'*' 2 $in}} {'-' [check_tall] {'*' 2 $in}} 0 0}
-                  {if_else {elem $box 2}
-                     {ghc_box_color $this $name
-                        {/ {mod $c 256} 255.0} {/ {mod {int {/ $c 256}} 256} 255.0} {/ {int {/ $c 65536}} 255.0} 1}
-                     {ghc_box_color $this $name 0 0 0 1}}
-                  {{$this find {sprint $name "_mid.mesh"}} set_showing
-                     {|| {!= $name prof_chk_on} {options get_lefty [seat]}}}
-               }
-            }
-         }
       )
       ; The next usable row $step (1 or -1) from the picked one, -1 for
       ; none.
@@ -717,9 +681,7 @@
                }
             }
             {if {{$this loaded_dir} exists ghc_name.lbl} {ghc_name.lbl set_showing FALSE}}
-            {foreach $box (prof_chk prof_chk_in prof_chk_on prof_plate)
-               {if {{$this loaded_dir} exists {sprint $box "_mid.mesh"}} {ghc_box_show $this $box FALSE}}
-            }
+            {if {{$this loaded_dir} exists prof_plate_mid.mesh} {ghc_box_show $this prof_plate FALSE}}
          }
          {if {dialog loaded_dir}
             {{dialog find dl_poster.mesh} set_mat {dialog find dl_poster.mat}}
@@ -742,7 +704,7 @@
                {{$this find {sprint "ghc_row" $i ".lbl"}} set_showing FALSE}
             }
             {ghc_name.lbl set_showing FALSE}
-            {foreach $box (prof_chk prof_chk_in prof_chk_on prof_plate) {ghc_box_show $this $box FALSE}}
+            {ghc_box_show $this prof_plate FALSE}
          }
       )
       ; A press on the poster from its seat.
@@ -761,25 +723,39 @@
                      }
                   }
                )
-               ({== $button kPad_Tri}
+               ({|| {== $button kPad_Tri} {ghc_pressed $button profile}}
                   {ghc_back}
                   {$this shut}
-               )
-               ({&& {== $button kPad_X} {== $row ghc_profile_lefty}}
-                  {ghc_select}
-                  {options set_lefty [seat] {! {options get_lefty [seat]}}}
-                  {$this lefty_box}
                )
                ({== $button kPad_X}
                   {ghc_select}
                   {do
                      ($seat [seat])
-                     {$this shut}
+                     ($under {$this under})
+                     ($in_song [in_song])
+                     ; In a song Highway takes this menu's own place as it
+                     ; comes down: going on after a pop leaves the pause menu
+                     ; under it, its panels never let go.
+                     {if_else {&& $in_song {find_elem (ghc_profile_frets ghc_profile_hud) $row}}
+                        {do {$this release} {$this paint_badges}}
+                        {$this shut}
+                     }
                      {cond
+                        ({&& $in_song {== $row ghc_profile_hud}}
+                           {set $ghc_hud_seat $seat}
+                           {ui pop_screen {ghc_pause_screen pause_hud_screen}})
+                        ({== $row ghc_profile_hud}
+                           {set $ghc_hud_seat $seat}
+                           {set $ghc_hud_back $under}
+                           {ui goto_screen ghc_hud_screen})
                         ({== $row ghc_profile_change}
-                           {ghc_profile_screen show $seat {ui current_screen} {ui current_screen}})
+                           {ghc_profile_screen show $seat $under $under})
+                        ; In a song, its pause menu's Highway, this seat's.
+                        ({&& $in_song {== $row ghc_profile_frets}}
+                           {set $ghc_pauser $seat}
+                           {ui pop_screen {ghc_pause_screen pause_highway_screen}})
                         ({== $row ghc_profile_frets}
-                           {ghc_fret_colors_screen show $seat {ui current_screen}})
+                           {ghc_fret_colors_screen show $seat $under})
                         (TRUE
                            ; The drop takes effect a poll on: the corner
                            ; stays blank till poll sees it, never showing
@@ -840,7 +816,8 @@
                TRUE
             )
             ; A seat not signed in picks its profile, as one joining.
-            ({ghc_pressed $button profile}
+            ({|| {ghc_pressed $button profile}
+                 {&& {ghc_pressed $button join} {== {ghc_profile holder $player} ""}}}
                {if {! {$this join}}
                   {if_else {== {ghc_profile holder $player} ""}
                      {ghc_profile_screen join $player {ui current_screen} {ui current_screen}}
@@ -913,6 +890,71 @@
             }
          }
       )
+   )
+}
+; The same menu on every other menu screen and the pause menus, on a screen
+; pushed over it. The main menu and Multiplayer's host it themselves; a song
+; in play has Select for star power, and the screens listed have it for
+; their own or are part way through something.
+{set $ghc_no_user_menu
+   (splash_screen main_screen multi_screen game_screen practice_game_screen ghc_practice_again_screen
+      ghc_user_screen ghc_profile_screen ghc_nameprofile_screen ghc_delete_screen ghc_profile_error_screen
+      ghc_fret_colors_screen ghc_controllers_screen ghc_pause_controllers_screen ghc_practice_controllers_screen
+      photo_screen play_bonus_video_screen credits_screen)
+}
+{set $ghc_song_menus
+   (pause_screen pract_pause_screen pause_settings_screen ghc_practice_settings_screen
+      pause_audio_settings_screen ghc_practice_audio_screen pause_video_settings_screen ghc_practice_video_screen
+      pause_hud_screen ghc_practice_hud_screen pause_highway_screen ghc_practice_highway_screen)
+}
+{func ghc_user_press ($player)
+   {do
+      ($screen {ui current_screen})
+      {if {&& $screen {! {ui in_transition}} {! {find_elem $ghc_no_user_menu {$screen name}}}}
+         ; A paused song's opens for a guest too: it is their way to Highway.
+         ; A menu's with nobody there takes one in.
+         {if_else {|| {!= {ghc_profile holder $player} ""} {find_elem $ghc_song_menus {$screen name}}}
+            {do
+               {ghc_user_screen set seat $player}
+               {ghc_profile_panel set over $screen}
+               {ghc_profile_panel set in_song {find_elem $ghc_song_menus {$screen name}}}
+               {ui push_screen ghc_user_screen}
+            }
+            {ghc_profile_screen join $player $screen $screen}
+         }
+      }
+   }
+}
+; Whether the help bar names Select (ui/help_bar.cpp): where it opens the
+; menu over the screen: for P1 signed in, or in a paused song. The main menu
+; lists its own.
+{func ghc_user_prompt_check
+   {do
+      ($screen {ui current_screen})
+      {ghc_user_prompt
+         {&& $screen {! {find_elem $ghc_no_user_menu {$screen name}}}
+            {|| {!= {ghc_profile holder 0} ""} {find_elem $ghc_song_menus {$screen name}}}}}
+   }
+}
+{set $ghc_user_ready TRUE}
+{if {! {exists ghc_user_screen}} {new GHScreen ghc_user_screen}}
+{retype ghc_user_screen
+   (
+      (panels ghc_dim_panel dialog ghc_profile_panel helpbar)
+      (focus ghc_profile_panel)
+      (allow_back FALSE)
+      (animate_transition FALSE)
+      (seat 0)
+      (enter {ghc_profile_panel open [seat]})
+      (exit
+         {ghc_profile_panel leave}
+         {ghc_profile_panel set over 0}
+         {ghc_profile_panel set in_song FALSE}
+      )
+      (ghc_help_set ($array) {helpbar set_display $array})
+      ; The menu shut (its shut asks the screen for its help bar back).
+      (ghc_help {ui pop_screen})
+      (BUTTON_DOWN_MSG {ghc_profile_panel button $player_num $button} TRUE)
    )
 }
 ; A band screen's title as <token>, as its token, which GH1's scene puts
@@ -997,6 +1039,10 @@
             ($tag {sprint "ghc_mark" $i ".txt"})
             ($seat {if_else $show {ghc_profile seat_of $i} -1})
             ($x 0)
+            ; GH1's rows stand closer, with no group of their own: its emblem
+            ; smaller, and level with the name.
+            ($gh1 {! {{$this loaded_dir} exists {sprint "cp_band" $i ".grp"}}})
+            ($across {if_else $gh1 24 [mark_across]})
             {if {! {{$this loaded_dir} exists $ring}}
                {ghc_emblem_make $this $ring $disc $tag $btn}
                {$grp insert (objects {$grp size objects}) {$this find $disc}}
@@ -1010,7 +1056,7 @@
             {if {>= $seat 0}
                {do
                   ; The disc's width: the ring's, 1.15 times.
-                  ($side {'+' [mark_gap] {'*' 1.15 [mark_across]}})
+                  ($side {'+' [mark_gap] {'*' 1.15 $across}})
                   ($size {'*' [mark_grow] [mark_size]})
                   ($wide
                      {text_fit label_width {text_fit upper {ghc_profile name_of $i}} $btn $size})
@@ -1034,12 +1080,12 @@
                   ; letter, the line's middle 0.
                   {set $x
                      {'-' {'*' $k {'-' $pad {/ {'+' $pad $wide} 2.0}}}
-                        {'+' [mark_gap] {'*' 1.075 [mark_across]}}}}
+                        {'+' [mark_gap] {'*' 1.075 $across}}}}
                }
             }
-            {ghc_emblem $this $ring $disc $tag $seat $x [mark_z]
+            {ghc_emblem $this $ring $disc $tag $seat $x {if_else $gh1 0 [mark_z]}
                {if_else {>= $seat 0}
-                  {/ [mark_across] {ghc_emblem_width {$this find $tag} $seat 1}}
+                  {/ $across {ghc_emblem_width {$this find $tag} $seat 1}}
                   1}}
          }
       }

@@ -56,6 +56,6 @@
 {ui goto_screen ghc_practice_options_screen}
 (wait_screen ghc_practice_options_screen 10)
 (wait 0.5)
-(expect {== {{ghc_practice_options_panel find widescreen.btn} get_state} kDisabled} 0)
-(expect {{ghc_practice_options_panel find widescreen.chk} get_check} 1)
+(expect {== {{ghc_practice_options_panel find ghc_stems.btn} get_state} kDisabled} 0)
+(expect {{ghc_practice_options_panel find ghc_stems.chk} get_check} 1)
 (quit)

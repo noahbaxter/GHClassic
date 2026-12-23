@@ -121,7 +121,7 @@ namespace gh2::custom
     void addKeyframes(BandTracks &band, bool chartHasLighting);
 
     // TRIGGERS: practice's drum clicks, 24 the kick, 25 the snare and 26
-    // the hi-hat, on the chart's expert drums (ui/dta/game_settings.dta,
+    // the hi-hat, on the chart's expert drums (ui/dta/practice_mode.dta,
     // ghc_practice_solo).
     void addPracticeClicks(BandTracks &band);
 }

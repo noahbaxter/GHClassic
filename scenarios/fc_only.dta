@@ -1,0 +1,33 @@
+; FC Only (no_fail.dta): a song with nobody playing is lost at its first gem
+; gone by, a restart is too, and a perfect one plays on until a strum at
+; nothing.
+(device guitar)
+#include common/first_boot.dta
+(press down guitar)
+(expect {seat_has 0 guitar} 1)
+{fail_mode 2}
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_screen lose_screen 30)
+(shot lost)
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_screen lose_screen 30)
+; The live bot plays by real presses, so a strum of our own is one too many.
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {taskmgr seconds} 1} 60)
+{ghc_bot_live guitar 0}
+(wait_until {>= {player0 gems_hit} 6} 30)
+(expect {{ui current_screen} name} game_screen)
+(shot played_on)
+; Three, as one may land on a gem.
+(press down guitar)
+(press down guitar)
+(press down guitar)
+(wait_screen lose_screen 10)
+(quit)

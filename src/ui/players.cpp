@@ -14,7 +14,9 @@
 #include "save/profiles.h"
 #include "save/save.h"
 #include "script.h"
+#include "ui/hud_mode.h"
 #include "ui/seat_colors.h"
+#include "settings/settings.h"
 
 #include <algorithm>
 #include <array>
@@ -309,6 +311,10 @@ namespace gh2
             if (op == "pref")
             {
                 const std::string key = call.symbol(3);
+                if (key == "hud")
+                    return number(hud_mode::of(n));
+                if (key == "judgement_ms")
+                    return number(save::seatPref(n, key).value_or(settings::get(settings::kJudgementMs)));
                 return number(key == "speed" ? seatSpeed(n) : key == "rope" ? guitar::seatTapRope(n) : seatLength(n));
             }
             if (op == "set_pref")
@@ -494,10 +500,12 @@ namespace gh2
         locale::add("ghc_guest", "guest");
         locale::add("ghc_profile_change", "CHANGE PROFILE");
         locale::add("ghc_profile_drop", "DROP OUT");
-        locale::add("ghc_profile_lefty", "LEFTY FLIP");
         locale::add("ghc_profile_speed", "NOTE SPEED");
         locale::add("ghc_profile_length", "HWY LENGTH");
         locale::add("ghc_profile_frets", "HIGHWAY");
+        locale::add("ghc_profile_hud", "HUD");
+        // LOADING is the game's own token, with dots.
+        locale::add("ghc_row_loading", "LOADING");
         locale::add("ghc_fret_play", "PLAY");
         locale::add("ghc_fret_pause", "PAUSE");
         locale::add("ghc_rename", "RENAME");

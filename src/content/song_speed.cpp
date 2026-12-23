@@ -338,7 +338,7 @@ namespace gh2::song_speed
         }
 
         // BeatMatch reads its song's audio at the speed, practice's with
-        // the played part alone (ghc_practice_solo, ui/dta/game_settings.dta),
+        // the played part alone (ghc_practice_solo, ui/dta/practice_mode.dta),
         // and leaves the song as it was for the menus' previews. Only
         // quickplay, practice and multiplayer play at a speed: a career or
         // tutorial song reached past the menus that set it plays at 100%.

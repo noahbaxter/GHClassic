@@ -1,5 +1,5 @@
 ; The HIGHWAY menu's preview plays as practice, autoplayed, to its section's
-; end and round again: practice's best and full combo (game_settings.dta)
+; end and round again: practice's best and full combo (practice_mode.dta)
 ; stay as the last real practice left them.
 #include common/first_boot.dta
 (device guitar)
@@ -11,10 +11,8 @@
 {ui goto_screen main_screen}
 (wait_screen main_screen 10)
 (wait 1.5)
-(press start guitar)
+(press star_power guitar)
 (wait 0.8)
-(press down guitar)
-(wait 0.3)
 (press down guitar)
 (wait 0.4)
 (press green guitar)

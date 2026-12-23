@@ -1,0 +1,6 @@
+#pragma once
+
+// assets/chevron/{up,down}.bin (ui/help_bar.cpp): a settings page's marks for
+// more rows that way (ui/dta/rows.dta).
+inline constexpr unsigned char kChevronUp[] = {@GHC_CHEVRON_UP@};
+inline constexpr unsigned char kChevronDown[] = {@GHC_CHEVRON_DOWN@};

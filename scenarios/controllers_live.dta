@@ -7,8 +7,8 @@
 (wait_screen options_screen)
 (wait 1)
 (shot options_top)
-; Options' Settings row shows Audio, Video, Controllers and Game Settings, and
-; Controllers leads here, from the keyboard as from a guitar.
+; Options' Settings row shows Audio, Video, Calibration, Controllers and Game
+; Settings, and Controllers leads here, from the keyboard as from a guitar.
 (expect {options_screen focus_name} op_audio.btn)
 (record on options)
 (key Return)
@@ -17,6 +17,7 @@
 (expect {{options_panel find memory_card.btn} showing} 0)
 (expect {{options_panel find controllers.btn} showing} 1)
 (shot options_settings)
+(key Down)
 (key Down)
 (key Down)
 (expect {options_screen focus_name} controllers.btn)

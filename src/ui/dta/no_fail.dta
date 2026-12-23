@@ -73,6 +73,19 @@
    }
 }
 
+; FC Only ({fail_mode 2}): the first gem missed or gone by, or a strum at
+; nothing, loses the song. Its sinks go on the player matcher as each song's
+; HUD enters (no_fail.cpp), as the note streak's do.
+{new Object fc_only_sink
+   (gem_miss_callback ($slot_hit $real_slot $timing_error) {fc_only_lose})
+   (gem_pass_callback {fc_only_lose})
+}
+{func fc_only_lose
+   {if {! {game get game_over}} {player0 lose}}
+}
+{func fc_only_enter
+   {if {exists player_matcher0} {player_matcher0 add_sink fc_only_sink}}
+}
 {func no_fail_meter_back
    {do
       ($meter {hud find BandCrowdMeterDir1})

@@ -1074,6 +1074,15 @@ namespace gh2
                 cheats::key(event.key.key);
             }
         }
+        // Video Settings' row, taken as it changes. Only a change of the
+        // setting: the window going either way by itself writes it above.
+        static int asked = settings::get(settings::kFullscreen);
+        if (s.window && !s.hidden && settings::get(settings::kFullscreen) != asked)
+        {
+            asked = settings::get(settings::kFullscreen);
+            if (((SDL_GetWindowFlags(s.window) & SDL_WINDOW_FULLSCREEN) != 0) != (asked != 0))
+                SDL_SetWindowFullscreen(s.window, asked != 0);
+        }
         // The free camera looks about with the mouse, which stays in the
         // window, unseen, for as long as it flies.
         if (s.window && flying() != s.mouseKept)

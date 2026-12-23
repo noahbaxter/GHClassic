@@ -1,4 +1,5 @@
 #include "ui/judgements.h"
+#include "ui/hud_mode.h"
 
 #include "gameplay/engine/hit_offset.h"
 #include "gameplay/engine/tiers.h"
@@ -68,11 +69,17 @@ namespace gh2::judgements
         // kept apart, else the setting's. Read as a song starts and as the
         // row is changed, not each frame.
         bool s_shown[kPlayers] = {};
+        bool s_ms[kPlayers] = {}; // the offsets, read with them
         bool storedShown(int seat)
         {
             return save::seatPref(seat, "judgements").value_or(settings::get(settings::kJudgements)) != 0;
         }
         void storeShown(int seat, bool on) { save::keepSeatPref(seat, "judgements", on ? 1 : 0); }
+        void readShown(int seat)
+        {
+            s_shown[seat] = storedShown(seat);
+            s_ms[seat] = hud_mode::ms(seat);
+        }
         const Addresses *s_addresses = nullptr;
 
         // The watcher each player's presses go to (BeatMatcher's): GH2 also
@@ -180,8 +187,7 @@ namespace gh2::judgements
 
         void draw()
         {
-            const bool ms = settings::get(settings::kJudgementMs);
-            if (s_over || !(s_shown[0] || s_shown[1] || ms))
+            if (s_over || !(s_shown[0] || s_shown[1] || s_ms[0] || s_ms[1]))
                 return;
             const Sheet &sheet = s_sheet.get();
             Frame &frame = building();
@@ -203,7 +209,7 @@ namespace gh2::judgements
                 // label; one's, on top of the label, else just over the tube,
                 // both ending in MS on the tube glass's right edge.
                 const bool held = s_held >= 0;
-                if (ms && (held || s_tally[p].hits > 0))
+                if (s_ms[p] && (held || s_tally[p].hits > 0))
                 {
                     char last[16], mean[16];
                     std::snprintf(last, sizeof last, "%+d MS", static_cast<int>(std::lround(held ? s_heldMs : s_last[p])));
@@ -267,6 +273,10 @@ namespace gh2::judgements
 
         struct GameOverTag;
         void onGameOver(uint8_t *, R5900Context *, PS2Runtime *) { s_over = true; }
+
+        // Left for the menus, a song quit too: nothing of it drawn over them.
+        struct LeftTag;
+        void onLeft(uint8_t *, R5900Context *, PS2Runtime *) { s_over = true; }
 
         // TrackWatcherImpl::OnPass(float ms, int gem): a note gone by unplayed.
         struct PassTag;
@@ -346,8 +356,14 @@ namespace gh2::judgements
                     s_tally[p] = {};
                     s_popups[p] = {};
                     s_ended[p] = -1;
-                    s_shown[p] = storedShown(p);
+                    readShown(p);
                 }
+                return {};
+            }
+            if (call.symbol(1) == "refresh")
+            {
+                for (int p = 0; p < kPlayers; ++p)
+                    readShown(p);
                 return {};
             }
             if (call.symbol(1) == "shown")
@@ -356,7 +372,7 @@ namespace gh2::judgements
                 if (call.size() > 3)
                 {
                     storeShown(seat, call.number(3) != 0.0f);
-                    s_shown[seat] = storedShown(seat);
+                    readShown(seat);
                 }
                 return {storedShown(seat) ? 1u : 0u, script::kInt};
             }
@@ -420,6 +436,7 @@ namespace gh2::judgements
         EntryHook<EndTag>::install(runtime, addresses.psRndEndDrawing, onEndDrawing);
         EntryHook<HudResetTag>::install(runtime, addresses.hudPanelReset, onHudReset);
         EntryHook<GameOverTag>::install(runtime, addresses.hudPanelOnGameOver, onGameOver);
+        EntryHook<LeftTag>::install(runtime, addresses.gamePanelExit, onLeft);
         EntryHook<PollTag>::install(runtime, addresses.beatMatcherPoll, onPoll);
         EntryHook<PassTag>::install(runtime, addresses.trackWatcherOnPass, onPass);
         EntryHook<ReleaseTag>::install(runtime, addresses.trackWatcherSendReleaseGem, onRelease);

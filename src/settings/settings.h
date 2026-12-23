@@ -37,10 +37,9 @@ namespace gh2::settings
         kWhammyHold, // a whammy bar held down bends every sustain
         kStrumLimit, // a strum within 52 ms of the last taken is dropped, as retail
         kStarPowerOverlap, // a star phrase finished during star power adds to it
-        kNoteStreak, // the streak counter under the score meter and its popups
-        kSongProgress, // a bar under the rock meter filling as the song plays
-        kJudgements,   // each hit's timing label at the player's highway (ui/judgements.h)
-        kJudgementMs,  // the last hit's offset and the song's average in ms, on their own
+        kHud,         // minimal, normal or extended (ui/hud_mode.h), a profile's own over it
+        kJudgements,  // each hit's timing label at the player's highway (ui/judgements.h)
+        kJudgementMs, // the last hit's offset and the song's average in ms, on their own
         kTapRope,      // the line joining a run of taps on the track
         kUnlockAll,    // outside a career, every song, venue, guitarist and guitar open
         kNoteSpeedEasy, // Clone Hero's note speed in tenths, on easy and medium

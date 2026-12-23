@@ -52,7 +52,7 @@
 (shot printout_after)
 ; Select's HIGH SCORES: its board, the preview going on under it.
 (expect $ghc_preview_on {game get_song})
-(press star_power)
+(press start)
 (wait 0.5)
 (press down)
 (wait 0.3)

@@ -38,7 +38,7 @@
 (expect {!= {custom best {game get_song}} "NOT PLAYED"} 1)
 (shot printout_120)
 ; The custom list's menu opens on RANDOM SONG; speed is under it.
-(press star_power)
+(press start)
 (wait 1)
 (press down)
 (press green)

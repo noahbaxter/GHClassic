@@ -1,7 +1,7 @@
 ; Every vertical menu goes round both ways from the keyboard: each Down and
 ; Up moves the focus, and a lap of as many as it has rows comes back to the
 ; row it began on. A hidden row left pointing at a shown one stops Up there
-; (game_settings.dta).
+; (audio_settings.dta).
 #include common/first_boot.dta
 (device guitar)
 (press down guitar)
@@ -86,6 +86,10 @@
 (wait 0.5)
 (expect {options_screen focus_name} op_audio.btn)
 {set $start {{ui current_screen} focus_name}}
+; Five rows: Audio, Video, Gameplay, Highway, Controllers.
+{set $was {{ui current_screen} focus_name}}
+(key Down)
+(expect {!= {{ui current_screen} focus_name} $was} 1)
 {set $was {{ui current_screen} focus_name}}
 (key Down)
 (expect {!= {{ui current_screen} focus_name} $was} 1)
@@ -100,6 +104,9 @@
 (expect {!= {{ui current_screen} focus_name} $was} 1)
 (expect {== {{ui current_screen} focus_name} $start} 1)
 {set $start {{ui current_screen} focus_name}}
+{set $was {{ui current_screen} focus_name}}
+(key Up)
+(expect {!= {{ui current_screen} focus_name} $was} 1)
 {set $was {{ui current_screen} focus_name}}
 (key Up)
 (expect {!= {{ui current_screen} focus_name} $was} 1)
@@ -133,6 +140,9 @@
 {set $was {{ui current_screen} focus_name}}
 (key Down)
 (expect {!= {{ui current_screen} focus_name} $was} 1)
+{set $was {{ui current_screen} focus_name}}
+(key Down)
+(expect {!= {{ui current_screen} focus_name} $was} 1)
 (expect {== {{ui current_screen} focus_name} $start} 1)
 {set $start {{ui current_screen} focus_name}}
 {set $was {{ui current_screen} focus_name}}
@@ -150,8 +160,11 @@
 {set $was {{ui current_screen} focus_name}}
 (key Up)
 (expect {!= {{ui current_screen} focus_name} $was} 1)
+{set $was {{ui current_screen} focus_name}}
+(key Up)
+(expect {!= {{ui current_screen} focus_name} $was} 1)
 (expect {== {{ui current_screen} focus_name} $start} 1)
-; Video Settings.
+; Video Settings, thirteen rows.
 {ui goto_screen video_settings_screen}
 (wait_screen video_settings_screen)
 (wait 1)
@@ -180,34 +193,31 @@
 {set $was {{ui current_screen} focus_name}}
 (key Down)
 (expect {!= {{ui current_screen} focus_name} $was} 1)
+{set $was {{ui current_screen} focus_name}}
+(key Down)
+(key Down)
+(key Down)
+(key Down)
+(key Down)
 (expect {== {{ui current_screen} focus_name} $start} 1)
 {set $start {{ui current_screen} focus_name}}
 {set $was {{ui current_screen} focus_name}}
 (key Up)
 (expect {!= {{ui current_screen} focus_name} $was} 1)
-{set $was {{ui current_screen} focus_name}}
 (key Up)
-(expect {!= {{ui current_screen} focus_name} $was} 1)
-{set $was {{ui current_screen} focus_name}}
 (key Up)
-(expect {!= {{ui current_screen} focus_name} $was} 1)
-{set $was {{ui current_screen} focus_name}}
 (key Up)
-(expect {!= {{ui current_screen} focus_name} $was} 1)
-{set $was {{ui current_screen} focus_name}}
 (key Up)
-(expect {!= {{ui current_screen} focus_name} $was} 1)
-{set $was {{ui current_screen} focus_name}}
 (key Up)
-(expect {!= {{ui current_screen} focus_name} $was} 1)
-{set $was {{ui current_screen} focus_name}}
 (key Up)
-(expect {!= {{ui current_screen} focus_name} $was} 1)
-{set $was {{ui current_screen} focus_name}}
 (key Up)
-(expect {!= {{ui current_screen} focus_name} $was} 1)
+(key Up)
+(key Up)
+(key Up)
+(key Up)
+(key Up)
 (expect {== {{ui current_screen} focus_name} $start} 1)
-; Game Settings.
+; Gameplay: the engine, fail mode, SP overlap, unlock all, loading.
 {ui goto_screen game_settings_screen}
 (wait_screen game_settings_screen)
 (wait 1)
@@ -227,20 +237,8 @@
 {set $was {{ui current_screen} focus_name}}
 (key Down)
 (expect {!= {{ui current_screen} focus_name} $was} 1)
-{set $was {{ui current_screen} focus_name}}
-(key Down)
-(expect {!= {{ui current_screen} focus_name} $was} 1)
-{set $was {{ui current_screen} focus_name}}
-(key Down)
-(expect {!= {{ui current_screen} focus_name} $was} 1)
 (expect {== {{ui current_screen} focus_name} $start} 1)
 {set $start {{ui current_screen} focus_name}}
-{set $was {{ui current_screen} focus_name}}
-(key Up)
-(expect {!= {{ui current_screen} focus_name} $was} 1)
-{set $was {{ui current_screen} focus_name}}
-(key Up)
-(expect {!= {{ui current_screen} focus_name} $was} 1)
 {set $was {{ui current_screen} focus_name}}
 (key Up)
 (expect {!= {{ui current_screen} focus_name} $was} 1)
