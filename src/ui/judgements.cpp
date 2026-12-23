@@ -308,8 +308,10 @@ namespace gh2::judgements
             return static_cast<int>(s_tally[player].clear());
         }
 
-        // {ghc_judgements start <players>}, {ghc_judgements run <player>} (run),
-        // {ghc_judgements count <label> [player]},
+        // {ghc_judgements start <players>}, {ghc_judgements shown [on]} (the
+        // setting, Game Settings' row), {ghc_judgements run <player>} (run),
+        // {ghc_judgements count <label> [player]}, {ghc_judgements accuracy},
+        // {ghc_judgements offset},
         // <label> its key in tiers.h, {ghc_judgements name <label>} its words,
         // {ghc_judgements show <label> [ms]}: player 1's, for a look at it; with
         // ms, a hit of that offset, its label from the cutoffs.
@@ -327,8 +329,24 @@ namespace gh2::judgements
                 }
                 return {};
             }
+            if (call.symbol(1) == "shown")
+            {
+                if (call.size() > 2)
+                    settings::set(settings::kJudgements, call.number(2) != 0.0f ? 1 : 0);
+                return {static_cast<uint32_t>(settings::get(settings::kJudgements)), script::kInt};
+            }
             if (call.symbol(1) == "run")
                 return {static_cast<uint32_t>(run(static_cast<int>(call.number(2)))), script::kInt};
+            // Player 1's, for the breakdown, whole numbers as its sprintf takes:
+            // hundredths of a percent, the mean in tenths of a ms.
+            if (call.symbol(1) == "accuracy")
+                return {s_tally[0].accuracy(), script::kInt};
+            if (call.symbol(1) == "offset")
+            {
+                const Tally &t = s_tally[0];
+                const long tenths = t.hits > 0 ? std::lround(10.0 * t.offsets / t.hits) : 0l;
+                return {static_cast<uint32_t>(static_cast<int32_t>(tenths)), script::kInt};
+            }
             const std::string key = call.symbol(2);
             const auto judgement = std::find_if(std::begin(kJudgements), std::end(kJudgements),
                                                 [&](const Judgement &j) { return key == j.key; });
