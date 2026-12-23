@@ -216,9 +216,18 @@ namespace gh2::streak_counter
         // A 4- or 8-bit picture as a wheel's, `width` by `height`: what of
         // it is not its darkest colour, scaled up (each pixel the nearest of
         // its own) as far as fits kIconWidth by kIconHeight, in the middle,
-        // on that darkest colour.
-        std::optional<milo::Bytes> wheelPicture(const uint8_t *data, size_t size, size_t width, size_t height)
+        // on that darkest colour. With a `tier` (1 gold, 2 pearl, 3 rainbow),
+        // its three tones, the outer orange, the inner yellow and the blue
+        // core, each in that tier's colour at the same brightness.
+        std::optional<milo::Bytes> wheelPicture(const uint8_t *data, size_t size, size_t width, size_t height, int tier)
         {
+            // Outer, inner, core.
+            static constexpr float kTones[4][3][3] = {
+                {},
+                {{1.0f, 0.62f, 0.1f}, {1.0f, 0.93f, 0.45f}, {1.0f, 1.0f, 0.85f}},
+                {{0.65f, 0.3f, 1.0f}, {0.35f, 0.6f, 1.0f}, {0.6f, 1.0f, 1.0f}},
+                {{1.0f, 0.35f, 0.6f}, {1.0f, 0.8f, 0.3f}, {0.5f, 0.5f, 1.0f}},
+            };
             const auto header = bitmap::read(data, size);
             if (!header || (header->bpp != 4u && header->bpp != 8u))
                 return std::nullopt;
@@ -261,8 +270,18 @@ namespace gh2::streak_counter
             // Its darkest colours clear, as a digit's are, so the wheel's own
             // face shows behind it: the frame, drawn under every wheel.
             for (size_t c = out.size() - palette; c < out.size(); c += 4u)
+            {
                 if (out[c] + out[c + 1u] + out[c + 2u] <= light(black) + 24u)
                     out[c + 3u] = 0u;
+                if (!tier)
+                    continue;
+                const float r = out[c], g = out[c + 1u], b = out[c + 2u];
+                const float top = std::max({r, g, b});
+                // Blue wins the core, a green near the red the yellow.
+                const auto &tone = kTones[tier][b > r ? 2 : g > 0.6f * r ? 1 : 0];
+                for (size_t ch = 0; ch < 3u; ++ch)
+                    out[c + ch] = static_cast<uint8_t>(std::min(255.0f, tone[ch] * top));
+            }
             const size_t start = out.size();
             out.resize(start + wheel.rowBytes * height, 0u);
             for (size_t y = 0; y < height; ++y)
@@ -278,9 +297,9 @@ namespace gh2::streak_counter
             return out;
         }
 
-        // The icon's wheel picture in a copy of the blank wheel's Tex. None
-        // without the lighter's scene.
-        std::optional<milo::Bytes> iconTex(const milo::Bytes &blank, uint32_t version)
+        // The icon's wheel picture in a copy of the blank wheel's Tex, as the
+        // lighter's colours or a tier's. None without the lighter's scene.
+        std::optional<milo::Bytes> iconTex(const milo::Bytes &blank, uint32_t version, int tier)
         {
             const auto file = ark::readFile(0u, kLighterScene);
             const auto scene = file ? milo::read(*file) : std::nullopt;
@@ -291,7 +310,7 @@ namespace gh2::streak_counter
             if (!source || !header)
                 return std::nullopt;
             const milo::Bytes &body = scene->bodies[*at];
-            const auto picture = wheelPicture(body.data() + source->bitmap, body.size() - source->bitmap, header->width, header->height);
+            const auto picture = wheelPicture(body.data() + source->bitmap, body.size() - source->bitmap, header->width, header->height, tier);
             if (!picture)
                 return std::nullopt;
             milo::Bytes out(blank.begin(), blank.begin() + static_cast<std::ptrdiff_t>(tex->bitmap));
@@ -321,14 +340,24 @@ namespace gh2::streak_counter
 
             std::vector<std::pair<std::string, milo::Bytes>> added;
             milo::Bytes icon = scene->bodies[*blankTex], iconMat = scene->bodies[*blankMat];
-            if (auto picture = iconTex(icon, scene->version))
+            std::array<milo::Bytes, 3> tiers{icon, icon, icon};
+            if (auto picture = iconTex(icon, scene->version, 0))
+            {
+                for (int tier = 1; tier <= 3; ++tier)
+                    tiers[static_cast<size_t>(tier - 1)] = std::move(*iconTex(icon, scene->version, tier));
                 icon = std::move(*picture);
+            }
             else
+            {
                 invert(icon, scene->version);
+                tiers.fill(icon);
+            }
             if (!replaceStr(iconMat, "score_none.tex", "streak_icon.tex"))
                 return std::nullopt;
             whiten(iconMat);
             added.emplace_back("streak_icon.tex", std::move(icon));
+            for (size_t tier = 0; tier < tiers.size(); ++tier)
+                added.emplace_back("streak_icon_" + std::to_string(tier + 1) + ".tex", std::move(tiers[tier]));
             added.emplace_back("streak_icon.mat", std::move(iconMat));
 
             for (int n = 0; n <= 9; ++n)

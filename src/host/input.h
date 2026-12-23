@@ -44,6 +44,8 @@ namespace gh2
         constexpr uint16_t kUp = 1u << 4, kRight = 1u << 5, kDown = 1u << 6, kLeft = 1u << 7;
         constexpr uint16_t kL2 = 1u << 8, kR2 = 1u << 9, kL1 = 1u << 10, kR1 = 1u << 11;
         constexpr uint16_t kTriangle = 1u << 12, kCircle = 1u << 13, kCross = 1u << 14, kSquare = 1u << 15;
+        // A guitar's five frets, green to orange (host/bindings.h's actions).
+        constexpr uint16_t kGuitarFrets[5] = {kR2, kCircle, kTriangle, kCross, kSquare};
     }
 
     // The frontend's side, on the thread that pumps SDL events. Poll after

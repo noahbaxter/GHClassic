@@ -26,6 +26,10 @@
 (expect {player0 gems_hit} 32)
 (expect {player0 gems_passed} 0)
 (expect {== {best score {game get_song} expert} {player0 score}} 1)
+; Its timing kept with it: autoplay is on time, an MFC.
+(print accuracy {best accuracy {game get_song} expert} clear {best clear {game get_song} expert})
+(expect {best clear {game get_song} expert} 3)
+(expect {> {best accuracy {game get_song} expert} 9900} 1)
 (press green)
 (wait_screen highscore_screen 30)
 (wait 1)

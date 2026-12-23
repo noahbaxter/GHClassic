@@ -1,5 +1,6 @@
 #include "save/results.h"
 #include "content/song_speed.h"
+#include "dev/run_log.h"
 
 #include "gameplay/engine/no_fail.h"
 #include "gameplay/engine/note_engine.h"
@@ -10,11 +11,13 @@
 #include "save/profiles.h"
 #include "save/save.h"
 #include "script.h"
+#include "ui/judgements.h"
 
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <vector>
@@ -179,6 +182,8 @@ namespace gh2::save
         // {best score <song> <difficulty> [<seat> <mode>]}   its best score
         //   as the seat (P1's by default) plays it now, in that mode (as
         //   gamecfg's, solo's by default), 0 for none
+        // {best accuracy ...}, {best clear ...}   the same of its timing
+        //   (save/best.h)
         script::Node bestCommand(const script::Call &call)
         {
             const std::string op = call.symbol(1);
@@ -193,11 +198,16 @@ namespace gh2::save
                 // As the campaign hub's full combos: every gem hit in one streak.
                 run.fullCombo = hit > 0u && passed == 0u && run.streak == hit;
                 run.failed = failedThisPlay();
+                const tiers::Tally timing = judgements::tally(seat);
+                run.accuracy = timing.accuracy();
+                run.clear = run.fullCombo ? timing.clear() : 0u;
+                std::copy(timing.counts.begin(), timing.counts.end(), run.tiers.begin());
+                run.offset = timing.hits ? static_cast<int32_t>(std::lround(10.0 * timing.offsets / timing.hits)) : 0;
                 keepBest(playedKey(call.symbol(4), call.symbol(5), call.symbol(6), seatController(seat)),
                          seatProfile(seat), run, *mode);
                 return {};
             }
-            if (op == "score")
+            if (op == "score" || op == "accuracy" || op == "clear")
             {
                 const int seat = call.size() > 4 ? static_cast<int>(call.number(4)) : 0;
                 const auto mode = call.size() > 5 ? modeBests(call.symbol(5)) : std::optional<std::string>("");
@@ -205,7 +215,8 @@ namespace gh2::save
                     return {0u, script::kInt};
                 const auto best = keptBest(playedKey(call.symbol(2), call.symbol(3), "guitar", seatController(seat)),
                                            seatProfile(seat), *mode);
-                return {best ? best->score : 0u, script::kInt};
+                return {!best ? 0u : op == "score" ? best->score : op == "clear" ? best->clear : best->accuracy,
+                        script::kInt};
             }
             std::cerr << "[best] usage: {best score <song> <difficulty> [<seat> <mode>]}" << std::endl;
             return {};
@@ -217,6 +228,7 @@ namespace gh2::save
         void onGameOver(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             song_log::gameOver(GPR_U32(ctx, 5) != 0u);
+            run_log::gameOver(rdram, ctx, runtime, GPR_U32(ctx, 5) != 0u);
             if (GPR_U32(ctx, 5) == 0u)
                 return;
             const R5900Context saved = *ctx;

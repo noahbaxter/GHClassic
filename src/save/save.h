@@ -43,6 +43,9 @@ namespace gh2::save
 
     // Read and write `path` in place of the user data directory's save.bin.
     void usePath(const std::string &path);
+    // `file` beside save.bin, or beside --save's file, so a test run keeps
+    // its own.
+    std::string besideSave(const std::string &file);
     // Saves succeed without writing the save file or a card: the run leaves
     // the player's save as it found it.
     void keepInMemory();

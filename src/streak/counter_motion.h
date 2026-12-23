@@ -27,11 +27,15 @@ namespace gh2::streak_counter
     {
         int32_t streak = 0;
         // Whether the streak is every gem hit so far, a full combo still
-        // alive: its digits purple, and `tinted` whether they are, unknown
-        // (so set) on a song's first frame, the Mats a retry's as left.
-        bool fullCombo = false, tinted = true;
+        // alive, and how (streak_counter.dta): 0 none, digits white; 1 gold;
+        // 2 all judgement 2 or better, pearl; 3 all judgement 1, a rainbow
+        // across them (gameplay/engine/tiers.h). `tinted` the run the icon's picture is for, unknown (so set)
+        // on a song's first frame, the Mats a retry's as left.
+        int run = 0, tinted = -1;
         std::array<std::array<uint32_t, 10>, kWheels> digits{};
-        uint32_t icon = 0;
+        // The icon's Mat, and its pictures by run: the flame as GH2's with
+        // none, then the gold, pearl and rainbow ones.
+        uint32_t icon = 0, iconTex[4]{};
         // Its slide: where it rests, how far below that it hides, `out` how
         // far along it is (0 in, 1 out), and the streak it shows, the last
         // it was out with while it goes back in.
@@ -48,6 +52,7 @@ namespace gh2::streak_counter
             uint32_t mat = 0, mesh = 0;
             float rest = NAN, along = 1.0f, length = 0.0f;
             bool turning = false;
+            int painted = -1; // the run its quad's colours are for
         };
         std::array<Wheel, kWheels> wheels{};
     };
@@ -56,7 +61,8 @@ namespace gh2::streak_counter
     // ones turn quicker than the rest.
     void turnTo(uint8_t *rdram, Counter::Wheel &wheel, uint32_t mat, uint32_t mesh, bool atOnce, bool ones);
 
-    // Every digit Mat purple for a full combo, else back to white.
+    // The counter coloured for its run: one gradient across the wheels'
+    // quads, left to right, the flame's picture the grey one while it has one.
     void tint(uint8_t *rdram, Counter &counter);
 
     // A frame of the counter: its wheels' turns a step on, and its slide a

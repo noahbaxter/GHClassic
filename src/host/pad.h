@@ -23,7 +23,13 @@ namespace gh2
     // NaN. Fixed at the read, so a replay can store it. Game thread.
     float changedMs(int port, uint16_t bit);
 
-    // Song ms of the first press on `bits` not yet read, else NaN. Game thread.
+    // The song clock's ms (the latency shift in) a bit changed at in the
+    // port's last read, else NaN. A replaying run gives the log's.
+    float pressMs(int port, uint16_t bit);
+
+    // The song clock's ms of the first press on `bits` not yet read, else NaN.
+    // Game thread. A replaying run gives the log's, for the frame's calls
+    // before its read.
     float unreadPressMs(int port, uint16_t bits);
 
     // Every seat's buttons held now, a scripted run's too.

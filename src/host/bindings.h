@@ -54,11 +54,11 @@ namespace gh2::input
         uint16_t button;
     };
     inline constexpr ActionInfo kActions[kActionCount] = {
-        {"green", pad::kR2},
-        {"red", pad::kCircle},
-        {"yellow", pad::kTriangle},
-        {"blue", pad::kCross},
-        {"orange", pad::kSquare},
+        {"green", pad::kGuitarFrets[0]},
+        {"red", pad::kGuitarFrets[1]},
+        {"yellow", pad::kGuitarFrets[2]},
+        {"blue", pad::kGuitarFrets[3]},
+        {"orange", pad::kGuitarFrets[4]},
         {"strum_up", pad::kUp},
         {"strum_down", pad::kDown},
         {"start", pad::kStart},

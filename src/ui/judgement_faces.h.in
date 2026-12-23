@@ -1,0 +1,7 @@
+#pragma once
+
+// The traced face the hit timing labels are lettered in
+// (ui/judgement_labels.cpp), its letters and their outline, from
+// fonts/blockletters.
+inline constexpr unsigned char kBlocklettersFill[] = {@GHC_JUDGEMENT_FACE_BLOCKLETTERSFILL@};
+inline constexpr unsigned char kBlockletters[] = {@GHC_JUDGEMENT_FACE_BLOCKLETTERS@};

@@ -1,0 +1,46 @@
+; Judgements are each player's own, kept on their profile: P1's on and P2's
+; off show labels for P1 alone in a two-player song, whatever the global
+; setting; they come back as each profile sits down again.
+#include common/first_boot.dta
+(setting judgement_ms true)
+(device guitar)
+(device guitar2)
+(press green guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{ui goto_screen multi_screen}
+(wait_screen multi_screen)
+(press start guitar2)
+(wait 0.5)
+(press red guitar2)
+(wait 0.5)
+{ghc_profile make 1 "Beta"}
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+; The row's boxes, as Game Settings sets them.
+{ghc_judgements shown 0 TRUE}
+{ghc_judgements shown 1 FALSE}
+(expect {ghc_judgements shown 0} 1)
+(expect {ghc_judgements shown 1} 0)
+{gamecfg set mode multi_vs}
+{game set_num_players 2}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 1} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{{game get_player_config 1} set autoplay TRUE}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(wait_until {> {taskmgr seconds} 20} 90)
+; P1's streak colour is judged, P2's stock.
+(expect {ghc_judgements run 0} 3)
+(expect {ghc_judgements run 1} 1)
+(shot p1_only)
+; Put back, the other way round, from the pause menu's own row.
+{ghc_judgements shown 0 FALSE}
+{ghc_judgements shown 1 TRUE}
+(expect {ghc_judgements run 0} 1)
+(expect {ghc_judgements run 1} 3)
+(shot p2_only)
+(quit)

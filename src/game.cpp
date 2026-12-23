@@ -58,6 +58,7 @@
 #include "ui/song_crown.h"
 #include "ui/faceoff_hud.h"
 #include "ui/hud_messages.h"
+#include "ui/judgements.h"
 #include "ui/zebra_wall.h"
 #include "settings/latency.h"
 #include "settings/settings.h"
@@ -76,6 +77,7 @@
 #include "ui/slider_scale.h"
 #include "movie/movie.h"
 #include "dev/cheats.h"
+#include "gameplay/engine/hit_offset.h"
 #include "gameplay/engine/hopo_lock.h"
 #include "lefty_guitarist.h"
 #include "highway/note_speed.h"
@@ -103,6 +105,7 @@
 #include "dev/scenario.h"
 #include "dev/bot_frame.h"
 #include "dev/bot_live.h"
+#include "dev/run_log.h"
 #include "script.h"
 #include "dev/seed.h"
 #include "dev/transplant.h"
@@ -233,6 +236,7 @@ namespace
         gh2::installMenus(runtime);
         gh2::installPhotoMode(runtime, gh2::kSlus21447);
         gh2::background_save::install(runtime, gh2::kSlus21447);
+        gh2::judgements::install(runtime, gh2::kSlus21447);
         gh2::installHelpBar(runtime, gh2::kSlus21447);
         gh2::menu_guitarist::install(runtime, gh2::kSlus21447);
         gh2::installPlayers(runtime);
@@ -261,6 +265,8 @@ namespace
         gh2::bot_live::install(runtime, gh2::kSlus21447);
 #endif
         gh2::song_log::installClock(runtime, gh2::kSlus21447);
+        gh2::run_log::install(runtime, gh2::kSlus21447);
+        gh2::hit_offset::install(runtime, gh2::kSlus21447);
         gh2::transplant::install(runtime, gh2::kSlus21447);
         gh2::cheats::install(runtime, gh2::kSlus21447);
         gh2::fast_boot::install(runtime, gh2::kSlus21447);

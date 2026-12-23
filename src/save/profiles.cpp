@@ -170,6 +170,33 @@ namespace gh2::save
         return profile;
     }
 
+    std::optional<std::string> seatPrefText(int seat, const std::string &key)
+    {
+        if (const auto profile = seatProfile(seat))
+            return profilePrefText(*profile, key);
+        const std::string kept = state("guest", key + " p" + std::to_string(seat + 1));
+        return kept.empty() ? std::nullopt : std::optional<std::string>(kept);
+    }
+
+    void keepSeatPrefText(int seat, const std::string &key, const std::string &value)
+    {
+        if (const auto profile = seatProfile(seat))
+            keepProfilePrefText(*profile, key, value);
+        else
+            keepState("guest", key + " p" + std::to_string(seat + 1), value);
+    }
+
+    std::optional<int> seatPref(int seat, const std::string &key)
+    {
+        const auto value = seatPrefText(seat, key);
+        return value ? std::optional<int>(std::atoi(value->c_str())) : std::nullopt;
+    }
+
+    void keepSeatPref(int seat, const std::string &key, int value)
+    {
+        keepSeatPrefText(seat, key, std::to_string(value));
+    }
+
     void keepSeatProfile(int seat, std::optional<int> profile)
     {
         followHandovers();

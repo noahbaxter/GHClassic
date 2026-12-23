@@ -160,4 +160,9 @@ namespace gh2
     {
         return s_failed;
     }
+
+    bool noFailTicked()
+    {
+        return s_on;
+    }
 }

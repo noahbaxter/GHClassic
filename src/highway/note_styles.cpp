@@ -342,8 +342,7 @@ namespace gh2
 
     int seatNoteStyle(int seat)
     {
-        const auto profile = save::seatProfile(seat);
-        const auto kept = profile ? save::profilePrefText(*profile, kPref) : std::nullopt;
+        const auto kept = save::seatPrefText(seat, kPref);
         for (int s = 0; kept && s < kNoteStyles; ++s)
             if (kStyleNames[s] == *kept)
                 return s == kNoteGh1 && !hasGh1Gems() ? kNoteVenue : s;
@@ -352,8 +351,8 @@ namespace gh2
 
     void keepSeatNoteStyle(int seat, int style)
     {
-        if (const auto profile = save::seatProfile(seat); profile && style >= 0 && style < kNoteStyles)
-            save::keepProfilePrefText(*profile, kPref, std::string(kStyleNames[style]));
+        if (style >= 0 && style < kNoteStyles)
+            save::keepSeatPrefText(seat, kPref, std::string(kStyleNames[style]));
     }
 
     bool hasGh1Gems()

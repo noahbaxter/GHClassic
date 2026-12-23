@@ -2,10 +2,8 @@
 
 #include "guest/beatmatch.h"
 #include "hook.h"
-#include "host/bindings.h"
 #include "host/input.h"
 #include "host/pad.h"
-#include "settings/latency.h"
 
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
@@ -20,7 +18,6 @@ namespace gh2::press_time
     {
         using guest::BeatMatcher;
         using guest::GuitarTrackWatcherImpl;
-        using namespace input;
 
         constexpr uint32_t kNow = 0xa4u;           // BeatMatcher's
         constexpr uint32_t kLastHitMs = 0x94u;     // GuitarTrackWatcherImpl's
@@ -40,12 +37,12 @@ namespace gh2::press_time
         };
         std::map<uint32_t, SameFrame> s_sameFrame;
 
-        bool pressMs(int port, uint16_t bit, float now, float &ms)
+        bool pressAt(int port, uint16_t bit, float now, float &ms)
         {
-            const float changed = changedMs(port, bit);
-            if (std::isnan(changed))
+            const float at = pressMs(port, bit);
+            if (std::isnan(at))
                 return false;
-            ms = changed + clockShiftMs();
+            ms = at;
             return std::fabs(ms - now) <= kFarMs;
         }
 
@@ -67,12 +64,12 @@ namespace gh2::press_time
                 if (strum && guitar)
                 {
                     float up = 0.0f, down = 0.0f;
-                    const bool hasUp = pressMs(port, pad::kUp, now, up), hasDown = pressMs(port, pad::kDown, now, down);
+                    const bool hasUp = pressAt(port, pad::kUp, now, up), hasDown = pressAt(port, pad::kDown, now, down);
                     own = hasUp || hasDown;
                     ms = hasUp && hasDown ? std::max(up, down) : hasUp ? up : down;
                 }
                 else if (slot >= 0 && slot < 5)
-                    own = pressMs(port, guitar ? kActions[slot].button : kJoypadFrets[slot], now, ms);
+                    own = pressAt(port, guitar ? pad::kGuitarFrets[slot] : kJoypadFrets[slot], now, ms);
             }
             if (!own)
             {
@@ -145,10 +142,10 @@ namespace gh2::press_time
                 const bool guitar = watcher.vtable() == s_addresses->guitarWatcherVtable;
                 uint16_t bits = guitar ? static_cast<uint16_t>(pad::kUp | pad::kDown) : 0u;
                 for (int slot = 0; slot < 5; ++slot)
-                    bits |= guitar ? kActions[slot].button : kJoypadFrets[slot];
+                    bits |= guitar ? pad::kGuitarFrets[slot] : kJoypadFrets[slot];
                 const float first = unreadPressMs(watcher.player(), bits);
                 if (!std::isnan(first))
-                    ctx->f[12] = std::min(ctx->f[12], first + clockShiftMs());
+                    ctx->f[12] = std::min(ctx->f[12], first);
             }
             s_checkForPasses(rdram, ctx, runtime);
         }

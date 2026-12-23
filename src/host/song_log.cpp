@@ -1,6 +1,7 @@
 #include "host/song_log.h"
 
 #include "dev/timing.h"
+#include "gameplay/engine/hit_offset.h"
 #include "gameplay/engine/no_fail.h"
 #include "hook.h"
 #include "host/log.h"
@@ -182,6 +183,7 @@ namespace gh2::song_log
                           static_cast<unsigned long long>(log::memoryBytes() / kMB),
                           static_cast<unsigned long long>(gpu / kMB));
             std::cerr << line << std::endl;
+            hit_offset::report();
         }
 
         void end(const char *outcome)

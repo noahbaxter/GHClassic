@@ -17,6 +17,7 @@
 
 #include "input.h"
 
+#include "dev/run_log.h"
 #include "dev/timing.h"
 #include "host/bindings.h"
 #include "host/device.h"
@@ -299,7 +300,7 @@ namespace gh2
         for (int seat = 0; seat < kSeats; ++seat)
         {
             const bool keyboardAlone = seat == 0 && s_seats[0].none() && s_keyboardPad;
-            const bool joypad = (s_seats.pad(seat) || keyboardAlone) && songUp();
+            const bool joypad = (s_seats.pad(seat) || keyboardAlone || (seat == 0 && run_log::replayingGamepad())) && songUp();
             if (seated[seat] && !s_seats.holding(*seated[seat]))
             {
                 pads[seat] = padOf(seated[seat]->held, joypad);
