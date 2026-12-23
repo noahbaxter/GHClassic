@@ -288,7 +288,7 @@
       )
    )
 }
-; A menu's row that is a value, as practice's speed (game_settings.dta):
+; A menu's row that is a value, as practice's speed (practice_mode.dta):
 ; green takes it up, its fill lit, the strum steps the value, green keeps
 ; it, red or select puts back what it was. Its value's own: TRUE from
 ; {ghc_option_edits $option}, then {ghc_option_step $option $dir} and

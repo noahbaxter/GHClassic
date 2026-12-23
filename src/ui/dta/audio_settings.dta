@@ -1,0 +1,190 @@
+; Audio Settings in GH1's scenes (gh1/menus.dta), out of a song and in one:
+; GH1's sliders link to nothing, its own script moved between them, so they
+; are linked down and round. Its rows for playing left handed go, each
+; leading to itself: up is to whatever leads down to the focus, the first
+; the scene lists, and one left leading to the top row stops up there.
+{func ghc_gh1_audio_rows ($panel)
+   {do
+      ($dir {$panel loaded_dir})
+      {ghc_audio_miss_row $panel}
+      {{$dir find gs_band.sld} set nav_down {$dir find gs_guitar.sld}}
+      {{$dir find gs_guitar.sld} set nav_down {$dir find gs_sfx.sld}}
+      {{$dir find gs_sfx.sld} set nav_down {$dir find gs_stereo.btn}}
+      {{$dir find gs_stereo.btn} set nav_down {$dir find miss.btn}}
+      {{$dir find miss.btn} set nav_down {$dir find ghc_pitch.btn}}
+      {foreach $o (gs_left_p1.btn gs_left_p2.btn)
+         {if {$dir exists $o}
+            {{$dir find $o} set_showing FALSE}
+            {$panel disable {$dir find $o}}
+            {{$dir find $o} set nav_down {$dir find $o}}
+         }
+      }
+   }
+}
+
+; Audio Settings' MISS MUTE row under STEREO: a miss or a sustain let go early
+; cuts the played part ({miss_mute}, sustain_release.cpp). Its button and box
+; are STEREO's again, made once a scene load. STEREO stands a slider's gap
+; under the last slider, in a parent of its own; the five rows close to three
+; quarters of that gap, the first where it was, so MISS MUTE stands where
+; STEREO did. GH1's scenes make it from their own enter (ghc_gh1_audio_rows),
+; and toggle it from their own select (gh1/menus.dta).
+{func ghc_audio_miss_row ($panel)
+   {if {! {$panel find miss.btn FALSE}}
+      {do
+         ($x 0) ($y 0) ($z 0) ($top 0) ($gap 0) ($step 0)
+         ; GH2's own poster has no room under STEREO for one more: its rows
+         ; all stand higher. GH1's scene, known by its lefty rows, has.
+         ($lift {if_else {&& {== {$panel name} audio_settings_panel} {! {$panel find gs_left_p1.btn FALSE}}} 26 0})
+         {{$panel find gs_band.sld} get_local_pos $x $y $top}
+         {{$panel find gs_guitar.sld} get_local_pos $x $y $z}
+         {set $gap {'-' $z $top}}
+         {set $step {'*' 0.75 $gap}}
+         {set $top {'+' $top $lift}}
+         {{$panel find gs_band.sld} get_local_pos $x $y $z}
+         {{$panel find gs_band.sld} set_local_pos $x $y $top}
+         {{$panel find gs_guitar.sld} set_local_pos $x $y {'+' $top $step}}
+         {{$panel find gs_sfx.sld} get_local_pos $x $y $z}
+         {{$panel find gs_sfx.sld} set_local_pos $x $y {'+' $top {'*' 2 $step}}}
+         {foreach $row ((miss.btn gs_stereo.btn) (miss.chk stereo.chk))
+            {do
+               ($from {$panel find {elem $row 1}})
+               ($parent {$from get trans_parent})
+               {new {$from class_name} {elem $row 0}}
+               {{$panel find {elem $row 0}} copy $from 0}
+               {{$panel find {elem $row 0}} set trans_parent $parent}
+               ; GH1's scene draws its row by its Group's list.
+               {if {&& $parent {== {$parent class_name} Group}}
+                  {$parent insert (objects {$parent size objects}) {$panel find {elem $row 0}}}
+               }
+               {$from get_local_pos $x $y $z}
+               {set $z {'+' {'+' $z {'*' 3 {'-' $step $gap}}} $lift}}
+               {{$panel find {elem $row 0}} set_local_pos $x $y {'+' $z $step}}
+               {$from set_local_pos $x $y $z}
+               ; Over GH1's poster, which would hide the new row.
+               {{$panel find {elem $row 0}} set draw_order 1}
+               {$from set draw_order 1}
+            }
+         }
+         {{$panel find miss.btn} set text_token {symbol "MUTE ON MISS"}}
+         {{$panel find gs_stereo.btn} set nav_down {$panel find miss.btn}}
+         {{$panel find miss.btn} set nav_down {$panel find gs_band.sld}}
+         {{$panel loaded_dir} sync_objects}
+      }
+   }
+   {{$panel find miss.chk} set_check {miss_mute}}
+   ; MAINTAIN PITCH under it, the same row once more.
+   {if {! {$panel find ghc_pitch.btn FALSE}}
+      {do
+         {foreach $row ((ghc_pitch.btn gs_stereo.btn) (ghc_pitch.chk stereo.chk))
+            {do
+               ($from {$panel find {elem $row 1}})
+               ($parent {$from get trans_parent})
+               {new {$from class_name} {elem $row 0}}
+               {{$panel find {elem $row 0}} copy $from 0}
+               {{$panel find {elem $row 0}} set trans_parent $parent}
+               {if {&& $parent {== {$parent class_name} Group}}
+                  {$parent insert (objects {$parent size objects}) {$panel find {elem $row 0}}}
+               }
+               {{$panel find {elem $row 0}} set draw_order 1}
+            }
+         }
+         {{$panel loaded_dir} sync_objects}
+      }
+   }
+   {{$panel find ghc_pitch.btn} set text_token {symbol "SPEED KEEPS PITCH"}}
+   ; The longest name, on one line within GH2's poster. GH1's scene draws its
+   ; own rows in to their width, centred.
+   {if {!= {{$panel find gs_stereo.btn} get alignment} 34}
+      {{$panel find ghc_pitch.btn} set wrap_width 4000}
+      {{$panel find ghc_pitch.btn} set fit_text 0}
+      {{$panel find ghc_pitch.btn} set text_size {'*' 0.84 {{$panel find miss.btn} get text_size}}}
+   }
+   {{$panel find ghc_pitch.chk} set_check {video maintain_pitch}}
+   {{$panel find miss.btn} set nav_down {$panel find ghc_pitch.btn}}
+   {{$panel find ghc_pitch.btn} set nav_down {$panel find gs_band.sld}}
+   ; The three boxes' rows a little closer than the scene has two, so the
+   ; third clears the pause frame and the help bar. Once for each time the
+   ; scene loads.
+   {if {! {{$panel loaded_dir} exists ghc_pitch_made.grp}}
+      {do
+         {new Group ghc_pitch_made.grp}
+         {foreach $row ((ghc_pitch.btn miss.btn gs_stereo.btn) (ghc_pitch.chk miss.chk stereo.chk))
+            {do
+               ($x 0) ($y 0) ($z 0) ($sx 0) ($sy 0) ($sz 0) ($dx 0) ($dz 0)
+               {{$panel find {elem $row 1}} get_local_pos $x $y $z}
+               {{$panel find {elem $row 2}} get_local_pos $sx $sy $sz}
+               {set $dx {'-' $x $sx}}
+               {set $dz {'*' 0.84 {'-' $z $sz}}}
+               {{$panel find {elem $row 1}} set_local_pos {'+' $sx $dx} $y {'+' $sz $dz}}
+               {{$panel find {elem $row 0}} set_local_pos {'+' $sx {'*' 2 $dx}} $y {'+' $sz {'*' 2 $dz}}}
+            }
+         }
+      }
+   }
+}
+; GH1's after its own select and help bar: the box toggled when it is the
+; row picked ($a_picked), and the help bar's for a box while it is lit.
+{func ghc_gh1_audio_miss ($a_panel $a_picked)
+   {if {&& {$a_panel find miss.btn FALSE} {== $a_picked {$a_panel find miss.btn}}}
+      {{$a_panel find miss.chk} toggle}
+      {miss_mute {{$a_panel find miss.chk} get_check}}
+   }
+   {if {&& {$a_panel find ghc_pitch.btn FALSE} {== $a_picked {$a_panel find ghc_pitch.btn}}}
+      {{$a_panel find ghc_pitch.chk} toggle}
+      {video maintain_pitch next}
+   }
+   {if {&& {! {$a_panel slider_selected}} {== {$a_panel focus_name} miss.btn}}
+      {helpbar set_display ((fret1 help_onoff) (fret2 help_back) (strum help_updown))}
+   }
+}
+; The game's own (options.dta's AUDIO_SETTINGS_PANEL_HANDLERS), restated
+; where they change.
+#define AUDIO_MISS_ROW (
+   (rows_top 0)
+   (enter
+      {gs_band.sld set_current {options get band_volume_idx}}
+      {gs_guitar.sld set_current {options get guitar_volume_idx}}
+      {gs_sfx.sld set_current {options get fx_volume_idx}}
+      {stereo.chk set_check {options get_stereo}}
+      {if {== {$this name} audio_settings_panel} {gs_title.lbl set_localized "AUDIO"}}
+      {ghc_audio_miss_row $this}
+      ; GH2's face at the boxes' own size runs into the pause frame and the
+      ; help bar: smaller, once for each time the scene loads.
+      {if {&& {!= {gs_stereo.btn get alignment} 34} {! {{$this loaded_dir} exists ghc_small.grp}}}
+         {do
+            {new Group ghc_small.grp}
+            {foreach $btn (gs_stereo.btn miss.btn ghc_pitch.btn)
+               {$btn set text_size {'*' 0.85 {$btn get text_size}}}
+            }
+         }
+      }
+      {if {&& {== {$this name} pause_audio_settings_panel} {== {gs_stereo.btn get alignment} 34}}
+         {ghc_gh1_lift $this {$this find gs_title.lbl}}
+      }
+   )
+   (update_help_display
+      {if_else {$this slider_selected}
+         {helpbar set_display ((fret1 help_confirm) (fret2 help_cancel) (strum help_adjvol))}
+         {if_else {|| {== [focus_component] "gs_stereo.btn"} {== [focus_component] "miss.btn"}
+               {== [focus_component] "ghc_pitch.btn"}}
+            {helpbar set_display ((fret1 help_onoff) (fret2 help_back) (strum help_updown))}
+            {helpbar set_display ((fret1 help_select) (fret2 help_back) (strum help_updown))}
+         }
+      }
+   )
+   (SELECT_START_MSG
+      {switch $component
+         (gs_band.sld {$this set orig_vol {gs_band.sld current}})
+         (gs_guitar.sld {$this set orig_vol {gs_guitar.sld current}})
+         (gs_sfx.sld {$this set orig_vol {gs_sfx.sld current}})
+         (gs_stereo.btn {stereo.chk toggle} {options set_stereo {stereo.chk get_check}})
+         (miss.btn {miss.chk toggle} {miss_mute {miss.chk get_check}})
+         (ghc_pitch.btn {ghc_pitch.chk toggle} {video maintain_pitch next})
+         kDataUnhandled
+      }
+      {$this update_help_display}
+   )
+)
+{amend audio_settings_panel AUDIO_MISS_ROW}
+{amend pause_audio_settings_panel AUDIO_MISS_ROW}

@@ -928,7 +928,7 @@
       {ui goto_screen practice_selpart_screen}
    }
 }
-; Practice's speed, set in its pause menu (game_settings.dta), for every
+; Practice's speed, set in its pause menu (practice_mode.dta), for every
 ; practice after.
 {set $ghc_practice_pct 100}
 {retype practice_selsong_screen

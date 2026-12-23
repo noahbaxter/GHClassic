@@ -35,7 +35,7 @@ namespace gh2
 
         int s_mostMsaa = 16;
 
-        // The Video Settings rows (ui/dta/game_settings.dta). {video <row>}
+        // The Video Settings rows (ui/dta/settings_pages.dta). {video <row>}
         // is the row's setting, {video <row> next} and {video <row> prev}
         // put it to the value after or before and round, and {video <row>
         // set <n>} to that one; each gives what it then is. The renderer

@@ -524,7 +524,7 @@
       )
       (poll
          ; Its section played once loaded, so its track is there as the screen
-         ; turns in, and from its end round again (game_settings.dta's
+         ; turns in, and from its end round again (practice_mode.dta's
          ; practice_end).
          {if {|| {< [section] 0} {&& $ghc_practice_end {! {ui in_transition}}}}
             {set $ghc_practice_end FALSE}

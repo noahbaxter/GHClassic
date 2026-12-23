@@ -38,7 +38,7 @@ namespace gh2::gh1
             // settings and GH1's data settings its memory card, and its
             // video settings and band screens have rows in their look, and
             // the port's own game settings a row after them (ui/dta/
-            // game_settings.dta), the name GH1 has for its audio, which
+            // options_menu.dta), the name GH1 has for its audio, which
             // goes by GH2's: seven rows in the room of GH1's four.
             {.gh1 = "options",
              .renamed = {{"op_game.btn", "op_audio.btn"}, {"op_data.btn", "memory_card.btn"}},
@@ -125,7 +125,7 @@ namespace gh2::gh1
             {"status_6", "sponsorship6"},
             {"status_7", "sponsorship7"},
             // GH1's pause has one row for its settings, as the port's has
-            // (ui/dta/game_settings.dta): its own four.
+            // (ui/dta/pause_menu.dta): its own four.
             {.gh1 = "pause",
              .renamed = {{"pause_resume.btn", "resume.btn"},
                          {"pause_restart.btn", "restart.btn"},
@@ -135,7 +135,7 @@ namespace gh2::gh1
             // GH1's settings in a song are GH2's audio settings there, its
             // tick box GH2's by its row. The same frame again is GH2's video
             // settings there, which GH1 has none of: its one row GH1's
-            // stereo row by that name, at the top (ui/dta/game_settings.dta
+            // stereo row by that name, at the top (ui/dta/settings_pages.dta
             // puts the sliders away).
             {.gh1 = "pause_settings", .gh2 = "pause_audio_settings", .placed = {{"stereo.chk", -72.0f, -15.0f, -116.0f}}},
             {.gh1 = "pause_settings",
@@ -151,7 +151,7 @@ namespace gh2::gh1
             // GH1 has one list of buttons where GH2 has one for a career
             // and one for the rest: its own is GH2's for the rest, with the
             // career's Practice in it, shown where GH2's is (ui/dta/
-            // game_settings.dta), and the career's goes. Its View is 2.2
+            // practice_mode.dta), and the career's goes. Its View is 2.2
             // times as tall: four rows 31 apart where GH1's three are 33,
             // from under the difficulty down to the frame.
             {.gh1 = "lose",

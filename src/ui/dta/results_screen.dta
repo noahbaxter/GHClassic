@@ -1,0 +1,197 @@
+; Player 0's song a full combo, as the song lists' crown has it
+; (save/results.cpp): none missed, and every gem hit in one streak.
+{func ghc_full_combo
+   {&& {! {gamecfg multiplayer}} {> {player0 gems_hit} 0} {== {player0 gems_passed} 0}
+      {== {player0 longest_streak} {player0 gems_hit}}}
+}
+; The results' Notes Hit says FC for a full combo, the crown after it on its
+; bar. The rest is the game's own (endgame.dta).
+{amend endgame_panel
+   (enter
+      {endgame_song_data.lbl set_localized_text {game get_song_text}}
+      {endgame_diff_data.lbl set_text {game get_difficulty_sym 0}}
+      {endgame_score_data.lbl set_localized_text {sprint {player0 score}}}
+      {endgame_percent_data.lbl set_localized_text
+         {if_else {ghc_full_combo} "FC" {sprintf {localize eg_percent_format} {player0 percent_hit}}}}
+      {endgame_streak_data.lbl set_localized_text {sprintf {localize eg_streak_format} {player0 longest_streak}}}
+      {endgame_review_data.lbl set_text {player0 star_rating}}
+      ; Full for a full combo, so the crown is on the bar's black.
+      {percentbar_p1.mesh set_local_scale {if_else {ghc_full_combo} 1 {/ {player0 percent_hit} 100.0}} 1 1}
+      {$this set_headline endgame_headline.lbl}
+      {if {! {{$this loaded_dir} exists ghc_fc.mesh}}
+         {ghc_crown_make $this ghc_fc endgame_percent_data.lbl 100}
+         ; GH1's, black on the paper, has its Notes Hit right after it: the
+         ; crown goes before it.
+         {if_else {== {campaigns look} gh1}
+            {do {ghc_fc.mesh set_local_pos -24 0 -20} {ghc_fc.mesh set_local_scale 1.6 1 1.6}}
+            {do {ghc_fc.mesh set_local_pos 46 0 0} {ghc_fc.mesh set_local_scale 2.4 1 2.4}}
+         }
+      }
+      {ghc_fc.mesh set_showing {ghc_full_combo}}
+   )
+}
+; The breakdown, while judgements show: Accuracy (notes hit of all) under
+; Notes Hit, the average offset after the multiplier and Full Combo, then
+; under a header of its own the judgement score and each tier's count and
+; share. Full Combo, with the crown, shows for one either way. The section
+; stats go down for whatever is there.
+;
+; A new row is a copy of Avg Multiplier's, $down below where that one was as
+; the scene has it: each moved row's height is kept once a scene load.
+{func ghc_hundredths ($n)
+   {sprintf "%d.%02d%%" {int {/ $n 100}} {int {mod $n 100}}}
+}
+; $object to the height $z, where it stands left to right.
+{func ghc_move_z ($object $z)
+   {do
+      ($x 0) ($y 0) ($was 0)
+      {$object get_local_pos $x $y $was}
+      {$object set_local_pos $x $y $z}
+   }
+}
+{amend endgame_stats_panel
+   (update_singleplayer_stats
+      {do
+         ($avg_multi {max 1 {player0 avg_multiplier}})
+         {player0_avg_multi.lbl set_localized_text
+            {sprintf {localize stat_avg_multi_format} {int $avg_multi} {mod {int {'*' 10 $avg_multi}} 10}}}
+      }
+      {do
+         ($fc {ghc_full_combo})
+         ($shown {ghc_judgements shown 0})
+         ($shift 0)
+         ($last 0)
+         {if {! {{$this loaded_dir} exists label_fc.lbl}}
+            {new BandLabel label_fc.lbl}
+            {label_fc.lbl copy label_avg_multi.lbl 0}
+            {label_fc.lbl set_localized_text "FULL COMBO"}
+            {ghc_crown_make $this ghc_fc label_fc.lbl 100}
+            {ghc_fc.mesh set_local_pos 412 0 4}
+            {ghc_fc.mesh set_local_scale 2.4 1 2.4}
+            {$this ghc_keep_heights}
+         }
+         ; SP Phrases and Avg Multiplier a row down, for Accuracy above them.
+         {if $shown {set $shift 30}}
+         {ghc_move_z label_sp_phrases.lbl {'-' [ghc_sp_z] $shift}}
+         {ghc_move_z player0_sp_phrases.lbl {'-' [ghc_sp_value_z] $shift}}
+         {ghc_move_z label_avg_multi.lbl {'-' [ghc_avg_z] $shift}}
+         {ghc_move_z player0_avg_multi.lbl {'-' [ghc_avg_value_z] $shift}}
+         {ghc_move_z label_fc.lbl {'-' [ghc_avg_z] {'+' $shift 30}}}
+         {label_fc.lbl set_showing $fc}
+         {ghc_fc.mesh set_showing $fc}
+         ; How far the last row is below where Avg Multiplier was.
+         {set $last {'+' $shift {if_else $fc 30 0}}}
+         {$this ghc_row accuracy "ACCURACY" -30
+            {ghc_hundredths
+               {int {/ {'*' 10000 {player0 gems_hit}} {max 1 {'+' {player0 gems_hit} {player0 gems_passed}}}}}}}
+         {$this ghc_row offset "AVG OFFSET" {'+' $last 30}
+            {do
+               ($tenths {ghc_judgements offset})
+               ($size {if_else {< $tenths 0} {'-' 0 $tenths} $tenths})
+               {sprintf "%s%d.%d MS" {if_else {< $tenths 0} "-" "+"} {int {/ $size 10}} {int {mod $size 10}}}
+            }}
+         {if $shown {set $last {'+' $last 30}}}
+         ; A header as the section stats', as far under the rows as that is.
+         {if {! {{$this loaded_dir} exists ghc_timing_head.lbl}}
+            {new BandLabel ghc_timing_head.lbl}
+            {ghc_timing_head.lbl copy section_stats.lbl 0}
+            {ghc_timing_head.lbl set_localized_text "JUDGEMENTS"}
+         }
+         {ghc_move_z ghc_timing_head.lbl {'-' [ghc_section_z] $last}}
+         {ghc_timing_head.lbl set_showing $shown}
+         {ghc_timing_head.lbl set draw_order 20}
+         {$this ghc_row score "JUDGEMENT SCORE" {'+' $last 90}
+            {ghc_hundredths {ghc_judgements accuracy}}}
+         {do
+            ($down {'+' $last 120})
+            ($i 0)
+            {foreach $key (judgement_1 judgement_2 judgement_3 judgement_4 judgement_5 judgement_miss)
+               {$this ghc_row $key {ghc_judgements name $key} {'+' $down {'*' 30 $i}}
+                  {sprintf "%d" {int {ghc_judgements count $key 0}}}}
+               {set $i {'+' $i 1}}
+            }
+            ; The sustains held right through of all that came to the end of
+            ; their gem, the rest let go early.
+            {$this ghc_row sustains "SUSTAINS HELD" {'+' $down 180}
+               {sprintf "%d/%d" {int {ghc_judgements count judgement_held 0}}
+                  {int {'+' {ghc_judgements count judgement_held 0} {ghc_judgements count judgement_dropped 0}}}}}
+         }
+         ; To the last row, with its header's gap under it.
+         {if $shown {set $last {'+' $last 300}}}
+         {ghc_move_z section_stats.lbl {'-' [ghc_section_z] $last}}
+         {ghc_move_z stats_sections.lst {'-' [ghc_list_z] $last}}
+         {set [ghc_extra] $last}
+         {{$this loaded_dir} sync_objects}
+      }
+   )
+   ; The game's own (endgame.dta), and as far again as the sections went down:
+   ; a frame of its scroll is 15 of height.
+   (BUTTON_DOWN_MSG
+      {if {is_updown_button $button}
+         {$this stop_scrolling}
+         {receipt_scroll.tnm animate
+            (dest {if_else {== $button kPad_DDown}
+                     {'+' {'*' 2 {stats_provider num_data}} {int {/ [ghc_extra] 15}}}
+                     0})
+            (units kTaskUISeconds)
+         }
+         {set [is_scrolling] TRUE}
+      }
+      kDataUnhandled
+   )
+   (ghc_extra 0)
+   (ghc_keep_heights
+      {do
+         ($x 0) ($y 0) ($z 0)
+         {label_sp_phrases.lbl get_local_pos $x $y $z}
+         {set [ghc_sp_z] $z}
+         {player0_sp_phrases.lbl get_local_pos $x $y $z}
+         {set [ghc_sp_value_z] $z}
+         {label_avg_multi.lbl get_local_pos $x $y $z}
+         {set [ghc_avg_z] $z}
+         {player0_avg_multi.lbl get_local_pos $x $y $z}
+         {set [ghc_avg_value_z] $z}
+         {section_stats.lbl get_local_pos $x $y $z}
+         {set [ghc_section_z] $z}
+         {stats_sections.lst get_local_pos $x $y $z}
+         {set [ghc_list_z] $z}
+      }
+   )
+   (ghc_sp_z 0)
+   (ghc_sp_value_z 0)
+   (ghc_avg_z 0)
+   (ghc_avg_value_z 0)
+   (ghc_section_z 0)
+   (ghc_list_z 0)
+   ; Row $key, its name $text and its $value, $down below Avg Multiplier's
+   ; own place; made the first time, shown while judgements are.
+   (ghc_row ($key $text $down $value)
+      {do
+         ($name {sprint "ghc_timing_" $key ".lbl"})
+         ($number_name {sprint "ghc_timing_" $key "_value.lbl"})
+         ($label 0) ($number 0)
+         {if {! {{$this loaded_dir} exists $name}}
+            {new BandLabel $name}
+            {set $label {$this find $name}}
+            {$label copy label_avg_multi.lbl 0}
+            {$label set_localized_text $text}
+            {new BandLabel $number_name}
+            {set $number {$this find $number_name}}
+            {$number copy player0_avg_multi.lbl 0}
+            ; Not shrunk into the multiplier's width.
+            {$number set fit_text 0}
+            {$number set wrap_width 4000}
+         }
+         {set $label {$this find $name}}
+         {set $number {$this find $number_name}}
+         {ghc_move_z $label {'-' [ghc_avg_z] $down}}
+         {ghc_move_z $number {'-' [ghc_avg_value_z] $down}}
+         {$label set_showing {ghc_judgements shown 0}}
+         {$number set_showing {ghc_judgements shown 0}}
+         ; Over the crumpled paper, whose ridges stand in front of them.
+         {$label set draw_order 20}
+         {$number set draw_order 20}
+         {$number set_localized_text $value}
+      }
+   )
+}

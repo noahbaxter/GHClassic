@@ -545,7 +545,7 @@
       (focus ghc_controllers_panel)
    )
 }
-; The same from a song's pause menu, its Settings (game_settings.dta), over
+; The same from a song's pause menu, its Settings (pause_settings.dta), over
 ; the paused song and back to that menu; in practice over its own panels.
 {foreach $s (ghc_pause_controllers_screen ghc_practice_controllers_screen)
    {if {! {exists $s}} {new GHScreen $s}}

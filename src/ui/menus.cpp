@@ -44,6 +44,15 @@ namespace gh2
         }
     }
 
+    void installSongMenus()
+    {
+        // The settings pages last: Gameplay, HUD and Highway take their rows'
+        // handlers (GHC_LIST_HANDLERS).
+        for (const char *dta : {kAudioSettingsDta, kOptionsMenuDta, kBonusVideosDta, kPauseMenuDta, kResultsScreenDta,
+                                kPracticeModeDta, kPauseSettingsDta, kSettingsPagesDta, kGameSettingsDta})
+            script::patchUi(dta, true);
+    }
+
     void installMenus(PS2Runtime &runtime, const Addresses &addresses)
     {
         EntryHook<SelectTag>::install(runtime, addresses.ghScreenOnButtonDown, onButtonDown);

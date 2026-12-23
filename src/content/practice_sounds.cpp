@@ -225,7 +225,7 @@ namespace gh2::practice_sounds
         }
 
         // Practice loads the whole song and picks its sections as it plays
-        // (game_settings.dta), but Player keeps the bounds it scores gems
+        // (practice_mode.dta), but Player keeps the bounds it scores gems
         // within from when it was made: they are read again for each gem.
         constexpr uint32_t kSectionProvider = 0x208u; // GameConfig's PracticeSectionProvider
         constexpr uint32_t kPlayerBounds = 0xfcu;     // Player's first tick and the one past its last
@@ -296,7 +296,7 @@ namespace gh2::practice_sounds
             ctx->pc = returnTo;
         }
         // PracticeSectionProvider::InitData, as Change Section's list takes it
-        // (game_settings.dta): it loads the song into a SongDB and
+        // (practice_mode.dta): it loads the song into a SongDB and
         // MidiParserMgr of its own, the global one left 0 after, which the
         // song in play holds. In practice its sections are read already.
         PS2Runtime::RecompiledFunction s_initData = nullptr;

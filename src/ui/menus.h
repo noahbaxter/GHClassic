@@ -10,4 +10,7 @@ namespace gh2
     // and Select on any screen opening that player's menu. Before
     // locale::install.
     void installMenus(PS2Runtime &runtime, const Addresses &addresses);
+    // Those a song has too: pause, practice, its results and every settings
+    // page, Options with them.
+    void installSongMenus();
 }

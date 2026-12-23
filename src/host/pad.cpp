@@ -272,7 +272,7 @@ namespace gh2
             // Practice draws no venue, which holds the seats in a song
             // (native_rnd.cpp), so its song's own screens do, from its
             // loading on: GH2's and ours, its pause settings' twins among
-            // them (ui/dta/game_settings.dta).
+            // them (ui/dta/pause_settings.dta).
             static const std::set<std::string> kPractice = {
                 "practice_loading_screen",     "practice_game_screen",      "pract_pause_screen",
                 "practice_pause_controller_screen", "ghc_practice_again_screen", "ghc_practice_settings_screen",

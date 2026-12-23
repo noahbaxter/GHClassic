@@ -1,0 +1,173 @@
+; The pause menu's Settings, and the screens its rows lead to.
+{if {! {exists pause_settings_screen}}
+   {new GHPanel pause_settings_panel}
+   {new GHScreen pause_settings_screen}
+}
+{retype pause_settings_panel
+   (
+      (file ui/pause.milo)
+      (focus resume.btn)
+      (reset_focus TRUE)
+      (enter
+         ; Audio, Video, Calibration and Controllers, and in practice its own
+         ; page (ghc_practice_options_screen). Highway and HUD are the
+         ; player's menu's, Gameplay out of a song alone.
+         {$this lay_rows}
+         {video_options.btn set text_token "PRACTICE"}
+         ; Up goes to the row whose down leads here: a row put away points
+         ; at itself, or up from Controllers would find it.
+         {if {&& {exists video_options.btn} {! {video_options.btn showing}}}
+            {video_options.btn set nav_down video_options.btn}
+         }
+         {pause_title.lbl set_localized "SETTINGS"}
+         {resume.btn set text_token "AUDIO"}
+         {restart.btn set text_token "VIDEO"}
+         {audio_options.btn set text_token "CALIBRATION"}
+         {quit.btn set text_token "CONTROLLERS"}
+         ; All one size, none drawn in to a row's width: GH1's scene has its
+         ; first rows and Quit's larger than the rest.
+         {do
+            ($size {audio_options.btn get text_size})
+            {foreach $btn (resume.btn restart.btn video_options.btn quit.btn)
+               {$btn set text_size $size}
+               {$btn set fit_text 0}
+            }
+         }
+      )
+      ; As the scene loads: practice's five rows are GH2's own, and GH1's
+      ; four made five; a song's are four, the scene's Video Settings' row
+      ; put away.
+      (lay_rows
+         {do
+            ($gh1 {! {video_options.btn showing}})
+            {cond
+               ({!= {gamecfg get mode} practice}
+                  {video_options.btn set_showing FALSE}
+                  {video_options.btn set_state kDisabled}
+                  {ghc_lay_rows $this (resume.btn restart.btn audio_options.btn quit.btn) $gh1}
+               )
+               ($gh1
+                  {ghc_fifth_row}
+                  {ghc_lay_rows $this (resume.btn restart.btn audio_options.btn video_options.btn quit.btn) $gh1}
+               )
+            }
+            ; GH1's face a size down, CONTROLLERS being wide for its frame:
+            ; enter gives the other rows Calibration's.
+            {if {&& $gh1 {!= {gamecfg get mode} practice} {! {exists ghc_sized.grp}}}
+               {do
+                  {new Group ghc_sized.grp}
+                  {audio_options.btn set fit_text 0}
+                  {audio_options.btn set text_size {'*' 0.82 {audio_options.btn get text_size}}}
+               }
+            }
+         }
+      )
+   )
+}
+; A song's settings screens from its pause menu, and in practice their twins:
+; the same, over practice's panels (PRACTICE_PANELS, no venue) rather than a
+; song's. Each goes to the others through this, which gives the twin in
+; practice.
+{set $ghc_practice_twins
+   (
+      (pause_screen pract_pause_screen)
+      (pause_settings_screen ghc_practice_settings_screen)
+      (pause_audio_settings_screen ghc_practice_audio_screen)
+      (pause_video_settings_screen ghc_practice_video_screen)
+      (pause_hud_screen ghc_practice_hud_screen)
+      (pause_highway_screen ghc_practice_highway_screen)
+      (ghc_pause_controllers_screen ghc_practice_controllers_screen)
+      (pause_lag_screen ghc_practice_lag_screen)
+   )
+}
+{func ghc_pause_screen ($screen)
+   {if_else {== {gamecfg get mode} practice} {elem {find $ghc_practice_twins $screen} 1} $screen}
+}
+{foreach $twin $ghc_practice_twins
+   {if {! {exists {elem $twin 1}}} {new GHScreen {elem $twin 1}}}
+}
+; Start resumes the song, practice's as its pause menu does.
+{func ghc_pause_resume ($screen)
+   {if_else {== {gamecfg get mode} practice} {ghc_practice_resume $screen} {$screen resume}}
+}
+#define PAUSE_SETTINGS_SCREEN (
+   (focus pause_settings_panel)
+   (in_game TRUE)
+   PAUSE_SCREEN_HANDLERS
+   (helpbar (default ((fret1 help_select) (fret2 help_back) (strum help_updown))))
+   (SELECT_START_MSG
+      {switch $component
+         (resume.btn {ui goto_screen {ghc_pause_screen pause_audio_settings_screen}})
+         (restart.btn {ui goto_screen {ghc_pause_screen pause_video_settings_screen}})
+         (audio_options.btn
+            {lag_panel set from_panel pause_settings_panel}
+            {ui goto_screen {ghc_pause_screen pause_lag_screen}}
+         )
+         (video_options.btn {ui goto_screen ghc_practice_options_screen})
+         (quit.btn {ui goto_screen {ghc_pause_screen ghc_pause_controllers_screen}})
+      }
+   )
+   (BUTTON_DOWN_MSG
+      {if {== $button kPad_Start} {ghc_pause_resume $this}}
+      {if {== $button kPad_Tri}
+         {ghc_back}
+         {ui goto_screen {ghc_pause_screen pause_screen}}
+      }
+      kDataUnhandled
+   )
+)
+{retype pause_settings_screen ((panels GAME_PANELS pause_settings_panel helpbar) PAUSE_SETTINGS_SCREEN)}
+{retype ghc_practice_settings_screen ((panels PRACTICE_PANELS pause_settings_panel helpbar) PAUSE_SETTINGS_SCREEN)}
+; The game's own two settings screens there (options.dta), each leading back
+; to that menu where it led to the pause menu.
+#define PAUSE_AUDIO_SCREEN (
+   (focus pause_audio_settings_panel)
+   (in_game TRUE)
+   (allow_back FALSE)
+   ; Under Settings each is named for what it holds.
+   (enter {{pause_audio_settings_panel find gs_title.lbl} set_localized "AUDIO"})
+   (BUTTON_DOWN_MSG
+      {if {&& {! {pause_audio_settings_panel slider_selected}} {== $button kPad_Tri}}
+         {$this set_volumes}
+         {ghc_back}
+         {ui goto_screen {ghc_pause_screen pause_settings_screen}}
+      }
+      kDataUnhandled
+   )
+)
+{retype pause_audio_settings_screen ((panels GAME_PANELS pause_audio_settings_panel helpbar) PAUSE_AUDIO_SCREEN)}
+{retype ghc_practice_audio_screen ((panels PRACTICE_PANELS pause_audio_settings_panel helpbar) PAUSE_AUDIO_SCREEN)}
+#define PAUSE_VIDEO_SCREEN (
+   (focus pause_video_settings_panel)
+   (in_game TRUE)
+   (allow_back FALSE)
+   (BUTTON_DOWN_MSG
+      {if {&& {== $button kPad_Tri} {== {pause_video_settings_panel get picking} none}}
+         {ghc_back}
+         {ui goto_screen {ghc_pause_screen pause_settings_screen}}
+      }
+      kDataUnhandled
+   )
+)
+{retype pause_video_settings_screen ((panels GAME_PANELS pause_video_settings_panel helpbar) PAUSE_VIDEO_SCREEN)}
+{retype ghc_practice_video_screen
+   (
+      (panels PRACTICE_PANELS pause_video_settings_panel helpbar)
+      PAUSE_VIDEO_SCREEN
+   )
+}
+{retype video_settings_screen
+   (
+      (panels meta video_settings_panel helpbar)
+      (focus video_settings_panel)
+      (allow_back FALSE)
+      ; Red on a picked row is the row's (GHC_LIST_HANDLERS).
+      (BUTTON_DOWN_MSG
+         {if {&& {== $button kPad_Tri} {== {video_settings_panel get picking} none}}
+            {ghc_back}
+            {autosave_goto options_screen}
+         }
+         kDataUnhandled
+      )
+   )
+}

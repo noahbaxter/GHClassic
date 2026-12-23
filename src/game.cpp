@@ -210,6 +210,7 @@ namespace
         gh2::installNoFail(runtime, gh2::kSlus21447);
         gh2::installTourOrHigher(runtime, gh2::kSlus21447);
         gh2::installNoteSpeed(runtime, gh2::kSlus21447);
+        gh2::installSongMenus();
         gh2::installFretColors(runtime, gh2::kSlus21447);
         gh2::installPreviewFrame(runtime, gh2::kSlus21447);
         gh2::installRetrack(runtime, gh2::kSlus21447);
