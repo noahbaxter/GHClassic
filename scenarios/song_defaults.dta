@@ -16,7 +16,7 @@
 (expect {setlist shown} gh2)
 ; Select opens the menu, on SPEED, and it stays open; green flips song
 ; defaults' row, under HIGH SCORES; select shuts it.
-(press star_power)
+(press start)
 (wait 0.5)
 (expect {ghc_pick_panel get open} 1)
 (press down)
@@ -34,7 +34,7 @@
 (press green)
 (wait 0.5)
 (expect {quickplay song_defaults} 1)
-(press star_power)
+(press start)
 (wait 0.5)
 (expect {ghc_pick_panel get open} 0)
 ; GH1's setlist, by yellow's list: GH1 is its first row.

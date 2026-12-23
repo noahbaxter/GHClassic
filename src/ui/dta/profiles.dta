@@ -476,7 +476,20 @@
       (row_focus 1.12)
       ; The picked row. HIGHWAY is a profile's alone.
       (pick 0)
-      (usable ($i) {|| {!= {elem [rows] $i} ghc_profile_frets} {>= {ghc_profile current [seat]} 0}})
+      ; The screen the menu is pushed over (ghc_user_screen), 0 on a screen
+      ; that hosts it; and whether that is a paused song's.
+      (over 0)
+      (in_song FALSE)
+      (under {if_else [over] [over] {ui current_screen}})
+      ; Change Profile and Drop Out are the menus' alone. Highway is a
+      ; profile's out of a song, and anyone's in one.
+      (usable ($i)
+         {cond
+            ({== {elem [rows] $i} ghc_profile_lefty} TRUE)
+            ({== {elem [rows] $i} ghc_profile_frets} {|| [in_song] {>= {ghc_profile current [seat]} 0}})
+            (TRUE {! [in_song]})
+         }
+      )
       (row_text ($i) {localize {elem [rows] $i}})
       ; LEFTY FLIP's box, on the help bar after its row's text: the gap to
       ; it, its width and height and its line's, in the help bar's units;
@@ -552,7 +565,7 @@
             {{dialog find dl_button2.btn} set_showing FALSE}
          }
          {$this build_rows}
-         {$this pick_row 0}
+         {$this pick_row {if_else [in_song] 1 0}}
          {$this header $seat}
          {{ui current_screen} ghc_help_set ((fret1 help_select) (fret2 help_back) (strum help_updown))}
       )
@@ -761,7 +774,7 @@
                      }
                   }
                )
-               ({== $button kPad_Tri}
+               ({|| {== $button kPad_Tri} {ghc_pressed $button profile}}
                   {ghc_back}
                   {$this shut}
                )
@@ -769,17 +782,25 @@
                   {ghc_select}
                   {options set_lefty [seat] {! {options get_lefty [seat]}}}
                   {$this lefty_box}
+                  ; The paused song's track turns round with it.
+                  {if [in_song] {track_panel intro_skip}}
                )
                ({== $button kPad_X}
                   {ghc_select}
                   {do
                      ($seat [seat])
+                     ($under {$this under})
+                     ($in_song [in_song])
                      {$this shut}
                      {cond
                         ({== $row ghc_profile_change}
-                           {ghc_profile_screen show $seat {ui current_screen} {ui current_screen}})
+                           {ghc_profile_screen show $seat $under $under})
+                        ; In a song, its pause menu's Highway, this seat's.
+                        ({&& $in_song {== $row ghc_profile_frets}}
+                           {set $ghc_pauser $seat}
+                           {ui goto_screen {ghc_pause_screen pause_highway_screen}})
                         ({== $row ghc_profile_frets}
-                           {ghc_fret_colors_screen show $seat {ui current_screen}})
+                           {ghc_fret_colors_screen show $seat $under})
                         (TRUE
                            ; The drop takes effect a poll on: the corner
                            ; stays blank till poll sees it, never showing
@@ -840,7 +861,8 @@
                TRUE
             )
             ; A seat not signed in picks its profile, as one joining.
-            ({ghc_pressed $button profile}
+            ({|| {ghc_pressed $button profile}
+                 {&& {ghc_pressed $button join} {== {ghc_profile holder $player} ""}}}
                {if {! {$this join}}
                   {if_else {== {ghc_profile holder $player} ""}
                      {ghc_profile_screen join $player {ui current_screen} {ui current_screen}}
@@ -913,6 +935,70 @@
             }
          }
       )
+   )
+}
+; The same menu on every other menu screen and the pause menus, on a screen
+; pushed over it. The main menu and Multiplayer's host it themselves; a song
+; in play has Select for star power, and the screens listed have it for
+; their own or are part way through something.
+{set $ghc_no_user_menu
+   (splash_screen main_screen multi_screen game_screen practice_game_screen ghc_practice_again_screen
+      ghc_user_screen ghc_profile_screen ghc_nameprofile_screen ghc_delete_screen ghc_profile_error_screen
+      ghc_fret_colors_screen ghc_controllers_screen ghc_pause_controllers_screen ghc_practice_controllers_screen
+      photo_screen play_bonus_video_screen credits_screen)
+}
+{set $ghc_song_menus
+   (pause_screen pract_pause_screen pause_settings_screen ghc_practice_settings_screen
+      pause_audio_settings_screen ghc_practice_audio_screen pause_video_settings_screen ghc_practice_video_screen
+      pause_game_settings_screen ghc_practice_game_screen pause_highway_screen ghc_practice_highway_screen)
+}
+{func ghc_user_press ($player)
+   {do
+      ($screen {ui current_screen})
+      {if {&& $screen {! {ui in_transition}} {! {find_elem $ghc_no_user_menu {$screen name}}}}
+         {if_else {!= {ghc_profile holder $player} ""}
+            {do
+               {ghc_user_screen set seat $player}
+               {ghc_profile_panel set over $screen}
+               {ghc_profile_panel set in_song {find_elem $ghc_song_menus {$screen name}}}
+               {ui push_screen ghc_user_screen}
+            }
+            ; Nobody there: a menu's takes one in, a paused song's does not.
+            {if {! {find_elem $ghc_song_menus {$screen name}}}
+               {ghc_profile_screen join $player $screen $screen}
+            }
+         }
+      }
+   }
+}
+; Whether the help bar names Select (ui/help_bar.cpp): where it opens the
+; menu over the screen, for P1 signed in. The main menu lists its own.
+{func ghc_user_prompt_check
+   {do
+      ($screen {ui current_screen})
+      {ghc_user_prompt
+         {&& $screen {! {find_elem $ghc_no_user_menu {$screen name}}} {!= {ghc_profile holder 0} ""}}}
+   }
+}
+{set $ghc_user_ready TRUE}
+{if {! {exists ghc_user_screen}} {new GHScreen ghc_user_screen}}
+{retype ghc_user_screen
+   (
+      (panels ghc_dim_panel dialog ghc_profile_panel helpbar)
+      (focus ghc_profile_panel)
+      (allow_back FALSE)
+      (animate_transition FALSE)
+      (seat 0)
+      (enter {ghc_profile_panel open [seat]})
+      (exit
+         {ghc_profile_panel leave}
+         {ghc_profile_panel set over 0}
+         {ghc_profile_panel set in_song FALSE}
+      )
+      (ghc_help_set ($array) {helpbar set_display $array})
+      ; The menu shut (its shut asks the screen for its help bar back).
+      (ghc_help {ui pop_screen})
+      (BUTTON_DOWN_MSG {ghc_profile_panel button $player_num $button} TRUE)
    )
 }
 ; A band screen's title as <token>, as its token, which GH1's scene puts

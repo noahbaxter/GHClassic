@@ -355,7 +355,7 @@
       ; Joining: backing out to here frees P1, for whichever controller
       ; presses Start next.
       (BUTTON_DOWN_MSG
-         {if {ghc_pressed $button profile}
+         {if {ghc_pressed $button join}
             {ghc_select}
             {ghc_profile_screen join 0 splash_screen main_screen}
          }

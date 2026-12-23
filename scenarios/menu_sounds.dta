@@ -151,7 +151,7 @@
 (expect $ghc_heard toggle)
 (expect $ghc_sounds 1)
 {ghc_quiet}
-(press star_power)
+(press start)
 (wait 0.5)
 (expect {ghc_pick_panel get open} 1)
 (expect $ghc_heard select)
@@ -162,7 +162,7 @@
 (expect $ghc_heard toggle)
 (expect $ghc_sounds 1)
 {ghc_quiet}
-(press star_power)
+(press start)
 (wait 0.5)
 (expect {ghc_pick_panel get open} 0)
 (expect $ghc_heard back)

@@ -125,7 +125,7 @@
 (wait_screen qp_selsong_screen)
 (wait 2)
 (shot quickplay_gh1)
-(press star_power)
+(press start)
 (wait 0.5)
 (expect {ghc_pick_panel get open} 1)
 ; Past speed, high scores and song defaults.
@@ -143,7 +143,7 @@
 (press green)
 (wait 1)
 (expect {note_engine} gh1)
-(press star_power)
+(press start)
 (wait 0.5)
 (expect {ghc_pick_panel get open} 0)
 

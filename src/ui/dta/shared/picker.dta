@@ -319,7 +319,7 @@
                   {ghc_select}
                   {ghc_pick_edit FALSE}
                )
-               ({|| {== $button kPad_Tri} {== $button kPad_Select}}
+               ({|| {== $button kPad_Tri} {ghc_pressed $button menu}}
                   {ghc_option_end $editing FALSE}
                   {ghc_back}
                   {ghc_pick_edit FALSE}

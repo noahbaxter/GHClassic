@@ -218,7 +218,7 @@
 ; the hub's things showing or character select's.
 {func ghc_qp_hub_enter ($panel)
    {do
-      ($hub {== {{ui current_screen} name} ghc_qp_setup_screen})
+      ($hub {ghc_on_screen ghc_qp_setup_screen})
       {$panel set hub $hub}
       {if {! {exists ghc_play.btn}} {ghc_qp_hub_build $panel}}
       ; Eased from the other's view going between them, else straight to it.

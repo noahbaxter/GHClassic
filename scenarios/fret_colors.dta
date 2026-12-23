@@ -12,7 +12,7 @@
 {ui goto_screen main_screen}
 (wait_screen main_screen 10)
 (wait 1.5)
-(press start guitar)
+(press star_power guitar)
 (wait 0.8)
 (shot poster)
 (press down guitar)

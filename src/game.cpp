@@ -233,7 +233,7 @@ namespace
         gh2::bin_reads::install(runtime, gh2::kSlus21447);
         gh2::text_fit::install(gh2::kSlus21447);
         gh2::installFrameStep(runtime, gh2::kSlus21447);
-        gh2::installMenus(runtime);
+        gh2::installMenus(runtime, gh2::kSlus21447);
         gh2::installPhotoMode(runtime, gh2::kSlus21447);
         gh2::background_save::install(runtime, gh2::kSlus21447);
         gh2::judgements::install(runtime, gh2::kSlus21447);

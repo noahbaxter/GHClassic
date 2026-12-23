@@ -269,6 +269,7 @@ namespace gh2
         uint32_t uiScreenUnloadPanels;    // UIScreen::UnloadPanels, CheckUnload on each
         uint32_t uiScreenArePanelsLoaded; // UIScreen::ArePanelsLoaded
         uint32_t uiManagerPoll;
+        uint32_t ghScreenOnButtonDown; // GHScreen::OnMsg(ButtonDownMsg)
         uint32_t debugModal; // DebugModal(bool &, char *)
         uint32_t abort;
         uint32_t delayThread;
@@ -720,6 +721,7 @@ namespace gh2
         .uiScreenUnloadPanels = 0x213508u,
         .uiScreenArePanelsLoaded = 0x213590u,
         .uiManagerPoll = 0x214510u,
+        .ghScreenOnButtonDown = 0x146340u,
         .debugModal = 0x105a88u,
         .abort = 0x307b80u,
         .delayThread = 0x2f7dd8u,

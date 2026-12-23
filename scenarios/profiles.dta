@@ -56,7 +56,7 @@
 
 ; Start puts up P1's menu on the poster, CHANGE PROFILE picked and DROP OUT
 ; usable alone too; CHANGE PROFILE goes to the list, on Alpha's row.
-(press start guitar)
+(press star_power guitar)
 (wait 0.5)
 (expect {ghc_profile_panel get seat} 0)
 (expect {ghc_profile_panel get poster} 1)
@@ -79,7 +79,7 @@
 (wait 0.5)
 (expect {ghc_profile name 0} Beta)
 (expect {ghc_profile named 1} 1)
-(press start guitar)
+(press star_power guitar)
 (wait 0.5)
 (press green guitar)
 (wait_screen ghc_profile_screen 10)
@@ -122,7 +122,7 @@
 (wait 0.3)
 (record off)
 (wait 0.5)
-(press start guitar)
+(press star_power guitar)
 (wait 0.5)
 (press green guitar)
 (wait_screen ghc_profile_screen 10)
@@ -167,7 +167,7 @@
 (wait_screen main_screen 10)
 (wait 0.5)
 (expect {ghc_profile name_of 1} Beta)
-(press start guitar)
+(press star_power guitar)
 (wait 0.5)
 (press green guitar)
 (wait_screen ghc_profile_screen 10)
@@ -205,7 +205,7 @@
 (expect {ghc_players row 1} "P2  Beta")
 (shot multiplayer)
 ; P2 drops out from the poster: the seat is free.
-(press start guitar2)
+(press star_power guitar2)
 (wait 0.5)
 (expect {ghc_profile_panel get seat} 1)
 (expect {ghc_profile_panel usable 3} 1)

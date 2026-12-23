@@ -106,7 +106,10 @@ namespace gh2
         constexpr Slot kSlots[] = {
             {"fret1", input::kGreen}, {"fret2", input::kRed},    {"fret3", input::kYellow},
             {"fret4", input::kBlue},  {"fret5", input::kOrange}, {"start", input::kStart},
+            {"select", input::kStarPower},
         };
+        // The bar's Texs: each slot's, then the strum bar's.
+        constexpr size_t kShownCount = std::size(kSlots) + 1u;
 
         // A control as the Controllers screen names it (host/devices.h), as
         // a label's index; -1 for one with none, which shows the plain gem.
@@ -214,7 +217,7 @@ namespace gh2
                     std::cerr << "[help_bar] cannot read " << own << std::endl;
                     continue;
                 }
-                const bool start = slot.action == input::kStart;
+                const bool start = slot.action == input::kStart || slot.action == input::kStarPower;
                 for (int label = 0; label < kLabelCount; ++label)
                     add(own, std::string("ghc_hb_") + slot.name + "_" + std::to_string(label) + ".tex", 32u, 32u,
                         [gem, label, start](TextureData &data)
@@ -228,17 +231,20 @@ namespace gh2
         // Each slot's Tex for what P1's menus are read from: a pad's or the
         // keyboard's controls on the gems, a guitar's own gems as GH2 drew
         // them, every fret its colour.
-        std::array<std::string, 7> glyphsFor(const input::MenuControls &menu)
+        std::array<std::string, kShownCount> glyphsFor(const input::MenuControls &menu)
         {
-            std::array<std::string, 7> tex;
+            std::array<std::string, kShownCount> tex;
             const bool labelled = menu.kind == input::DeviceKind::kGamepad || menu.kind == input::DeviceKind::kKeyboard;
             for (size_t i = 0; i < std::size(kSlots); ++i)
             {
-                const int label = labelled ? labelOf(menu.shown[kSlots[i].action]) : -1;
+                int label = labelled ? labelOf(menu.shown[kSlots[i].action]) : -1;
+                // A guitar's Select has Start's button, so it says which.
+                if (label < 0 && kSlots[i].action == input::kStarPower)
+                    label = labelOf("Select");
                 tex[i] = label < 0 ? std::string("hb_") + kSlots[i].name + ".tex"
                                    : std::string("ghc_hb_") + kSlots[i].name + "_" + std::to_string(label) + ".tex";
             }
-            tex[6] = menu.kind == input::DeviceKind::kGamepad    ? "ghc_hb_strum_pad.tex"
+            tex[std::size(kSlots)] =menu.kind == input::DeviceKind::kGamepad    ? "ghc_hb_strum_pad.tex"
                      : menu.kind == input::DeviceKind::kKeyboard ? "ghc_hb_strum_keys.tex"
                                                                   : "hb_strum.tex";
             return tex;
@@ -246,10 +252,10 @@ namespace gh2
 
         // The slots' Mats set to them, when they change or `again` (the bar
         // laid out anew, which a scene loaded again would put back).
-        std::array<std::string, 7> s_shown;
+        std::array<std::string, kShownCount> s_shown;
         void showGlyphs(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, bool again)
         {
-            const std::array<std::string, 7> tex = glyphsFor(input::menuControls());
+            const std::array<std::string, kShownCount> tex = glyphsFor(input::menuControls());
             if (tex == s_shown && !again)
                 return;
             s_shown = tex;
@@ -261,6 +267,16 @@ namespace gh2
             const R5900Context saved = *ctx;
             script::run(rdram, ctx, runtime, set);
             *ctx = saved;
+        }
+
+        // {ghc_user_prompt <bool>}: whether the bar being laid out names
+        // Select, and its (select <text>) entry, parsed once.
+        bool s_prompt = false;
+        uint32_t s_promptEntry = 0u;
+        script::Node userPrompt(const script::Call &call)
+        {
+            s_prompt = call.size() > 1 && call.arg(1).value != 0u;
+            return {};
         }
 
         struct PollTag;
@@ -356,6 +372,15 @@ namespace gh2
                     milo::add(*dir, "Mat", to + ".mat", std::move(mat));
                 }
             }
+            // Select's button is Start's again under its own name.
+            if (const milo::Bytes *texFrom = body("Tex", "hb_start.tex"), *matFrom = body("Mat", "hb_start.mat");
+                texFrom && matFrom && !body("Tex", "hb_select.tex"))
+            {
+                milo::Bytes tex = *texFrom, mat = *matFrom;
+                milo::replaceStr(mat, "hb_start.tex", "hb_select.tex");
+                milo::add(*dir, "Tex", "hb_select.tex", std::move(tex));
+                milo::add(*dir, "Mat", "hb_select.mat", std::move(mat));
+            }
             addGlyphs(*dir);
             // A seat's mark in the note engine's style (profiles.dta): the
             // engine's ring, ghc_ring_<game>_<seat>.mesh, in that seat's
@@ -396,8 +421,8 @@ namespace gh2
         void onFinishLoad(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
             const uint32_t panel = GPR_U32(ctx, 4);
-            store<int32_t>(rdram, panel + 0x48u, std::max(load<int32_t>(rdram, panel + 0x48u), 7));
-            store<int32_t>(rdram, panel + 0x4cu, std::max(load<int32_t>(rdram, panel + 0x4cu), 6));
+            store<int32_t>(rdram, panel + 0x48u, std::max(load<int32_t>(rdram, panel + 0x48u), 8));
+            store<int32_t>(rdram, panel + 0x4cu, std::max(load<int32_t>(rdram, panel + 0x4cu), 7));
         }
 
         // HelpBarPanel::SetDisplay(DataArray *) (0x14a2f0) lays an element
@@ -441,13 +466,32 @@ namespace gh2
                     continue;
                 const std::string key = reinterpret_cast<const char *>(getMemPtr(rdram, load<uint32_t>(rdram, first)));
                 if (key == "fret1" || key == "fret2" || key == "fret3" || key == "fret4" || key == "fret5" ||
-                    key == "start")
+                    key == "start" || key == "select")
                     addElement(element(panel + 0x60u, buttons++), 0x3cu, 0u, entry);
                 else if (key == "strum")
                     addElement(load<uint32_t>(rdram, panel + 0xa0u), 0x44u, 0u, entry);
                 else if (key != "text")
                     continue;
                 addElement(element(panel + 0x50u, labels++), 0x40u, 1u, entry);
+            }
+            // Select's prompt, on any screen with a player's menu behind it
+            // (profiles.dta says which), after what the screen listed.
+            if (size > 0)
+            {
+                const R5900Context saved = *ctx;
+                s_prompt = false;
+                script::run(rdram, ctx, runtime, "{if $ghc_user_ready {ghc_user_prompt_check}}");
+                if (s_prompt && s_promptEntry == 0u)
+                {
+                    const uint32_t list = script::parse(rdram, ctx, runtime, "(select ghc_profile_help)");
+                    s_promptEntry = list ? load<uint32_t>(rdram, load<uint32_t>(rdram, list)) : 0u;
+                }
+                *ctx = saved;
+                if (s_prompt && s_promptEntry != 0u)
+                {
+                    addElement(element(panel + 0x60u, buttons++), 0x3cu, 0u, s_promptEntry);
+                    addElement(element(panel + 0x50u, labels++), 0x40u, 1u, s_promptEntry);
+                }
             }
             SET_GPR_U32(ctx, 29, sp);
             showGlyphs(rdram, ctx, runtime, true);
@@ -459,6 +503,7 @@ namespace gh2
     {
         s_addresses = &addresses;
         buildIcons();
+        script::addCommand("ghc_user_prompt", userPrompt);
         script::patchUi(kBoxDta);
         EntryHook<FinishLoadTag>::install(runtime, addresses.helpBarFinishLoad, onFinishLoad);
         EntryHook<PollTag>::install(runtime, addresses.uiManagerPoll, onUiPoll);

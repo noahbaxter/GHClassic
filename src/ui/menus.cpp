@@ -1,8 +1,11 @@
 #include "ui/menus.h"
 
+#include "addresses.h"
 #include "build_info.h"
 #include "content/locale.h"
 #include "dta.h"
+#include "guest.h"
+#include "hook.h"
 #include "script.h"
 
 #include <SDL3/SDL.h>
@@ -21,10 +24,29 @@ namespace gh2
             SDL_PushEvent(&event);
             return {};
         }
+
+        // GHScreen::OnMsg(ButtonDownMsg): a1 the screen, a2 the message,
+        // whose array has the button third and the player fourth. Select is
+        // the player's menu (profiles.dta), which decides where it opens.
+        constexpr int32_t kPadSelect = 8;
+
+        struct SelectTag;
+
+        void onButtonDown(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const EntryArgs args(ctx);
+            const uint32_t nodes = load<uint32_t>(rdram, load<uint32_t>(rdram, args.a[2]));
+            if (load<int32_t>(rdram, nodes + 0x10u) != kPadSelect)
+                return;
+            const int32_t player = load<int32_t>(rdram, nodes + 0x18u);
+            script::run(rdram, ctx, runtime, "{ghc_user_press " + std::to_string(player) + "}");
+            args.restore(ctx);
+        }
     }
 
-    void installMenus(PS2Runtime &)
+    void installMenus(PS2Runtime &runtime, const Addresses &addresses)
     {
+        EntryHook<SelectTag>::install(runtime, addresses.ghScreenOnButtonDown, onButtonDown);
         script::addCommand("quit_app", quitApp);
         // The main menu's version line (main_menu.dta).
         script::patchUi("{set $ghc_version \"" + build::shownVersion() + "\"}");

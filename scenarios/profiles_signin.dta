@@ -42,7 +42,7 @@
 ; the main menu.
 (record on two_players_p1_drops)
 (wait 1)
-(press start guitar)
+(press star_power guitar)
 (wait 0.6)
 (expect {ghc_profile_panel get seat} 0)
 (expect {ghc_profile_panel usable 3} 1)
@@ -64,7 +64,7 @@
 ; Beta, now alone, drops out too: back to the splash, nobody signed in.
 (record on last_drops_to_splash)
 (wait 1)
-(press start guitar2)
+(press star_power guitar2)
 (wait 0.6)
 (expect {ghc_profile_panel get seat} 0)
 (expect {ghc_profile_panel usable 3} 1)

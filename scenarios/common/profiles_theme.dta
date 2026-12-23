@@ -10,7 +10,7 @@
 (wait 1.5)
 {set $shot {symbol {sprint corner_ $look}}}
 (shot $shot)
-(press start guitar)
+(press star_power guitar)
 (wait 0.5)
 {set $shot {symbol {sprint menu_ $look}}}
 (shot $shot)

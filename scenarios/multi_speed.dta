@@ -14,7 +14,7 @@
 {ui goto_screen multi_vs_selsong_screen}
 (wait_screen multi_vs_selsong_screen)
 (wait 2)
-(press star_power p1)
+(press start p1)
 (wait 0.5)
 (expect {ghc_pick_panel get open} TRUE)
 (press green p1)
@@ -22,7 +22,7 @@
 (press green p1)
 (expect {song_speed} 105)
 (shot speed_menu)
-(press star_power p1)
+(press start p1)
 (wait 0.5)
 {song_speed set 150}
 {game set_song shoutatthedevil}
