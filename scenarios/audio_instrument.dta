@@ -1,0 +1,23 @@
+; Audio Settings' slider for the played part says INSTRUMENT, whichever it
+; is, in the menus and in a song's pause menu.
+#include common/first_boot.dta
+{ui goto_screen audio_settings_screen}
+(wait_screen audio_settings_screen)
+(wait 1)
+(expect {{audio_settings_panel find gs_guitar.sld} get text_token} INSTRUMENT)
+(shot menu)
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+{custom instrument bass}
+{set $qp_song shoutatthedevil}
+#include common/qp_expert_song.dta
+(wait 3)
+(press start)
+(wait_screen pause_screen 20)
+(wait 1)
+{ui goto_screen pause_audio_settings_screen}
+(wait_screen pause_audio_settings_screen 20)
+(wait 1)
+(expect {{pause_audio_settings_panel find gs_guitar.sld} get text_token} INSTRUMENT)
+(shot paused)
+(quit)

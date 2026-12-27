@@ -34,11 +34,13 @@ namespace gh2::save
             return static_cast<uint32_t>(std::max(0.0f, call.number(i)));
         }
 
-        // A named song's high score table, as GH2 keeps a disc song's
-        // (HighScoreList, 0x13c650: five, best first) but in the save:
+        // A named song's high score table, or a disc song's bass or
+        // rhythm's, as GH2 keeps a disc song's guitar one (HighScoreList,
+        // 0x13c650: five, best first) but in the save:
         //
         //   [scores custom.3f9a12c4d5e6f708.guitar]
         //   expert = 37000 0 highscore_dummy_0|29000 0 highscore_dummy_1|...
+        //   [scores gh2.mother.rhythm]
         //
         // each entry its score, 1 for a player's or 0 for a seed, and name,
         // a seed's the token of GH2's (SongHighScores, 0x13cc20).
@@ -50,9 +52,15 @@ namespace gh2::save
         };
         constexpr size_t kEntries = 5u;
 
-        std::string tableSection(const NamedSong &song)
+        // `part` is a disc song's; a named song says its own. A disc song has
+        // a table for each note engine, as its guitar's (save/gh2_text.h):
+        // [scores gh2@gh1.mother.rhythm].
+        std::string tableSection(const std::string &song, const std::string &part)
         {
-            return "scores " + song.song + '.' + song.part;
+            if (const auto name = s_namer ? s_namer(song) : std::nullopt)
+                return "scores " + name->song + '.' + name->part;
+            const std::string engine = noteEngine() == NoteEngine::kGh2 ? "" : std::string("@") + noteEngineName(noteEngine());
+            return "scores " + gameOfSong(song) + engine + '.' + song + '.' + part;
         }
 
         std::vector<Entry> table(const std::string &section, const std::string &difficulty)
@@ -85,14 +93,15 @@ namespace gh2::save
         // named song's sit between its chart's 3 and 4 stars, so any 4 stars
         // beats them all: from 1.9 its base score down to 1.1, to the hundred
         // below. Four stars is twice the base (scoring.dta's star_ratings,
-        // 2.0 on every difficulty; Scoring::GetScoreForStars, 0x11c670).
-        std::vector<Entry> seeded(uint32_t base)
+        // 2.0 on every difficulty; Scoring::GetScoreForStars, 0x11c670). With
+        // no base, GH2's own: a disc song's bass or rhythm.
+        std::vector<Entry> seeded(std::optional<uint32_t> base = std::nullopt)
         {
             std::vector<Entry> out;
-            for (size_t i = 0u; i < kEntries; ++i)
+            for (uint32_t i = 0u; i < kEntries; ++i)
             {
-                const uint32_t score = base * static_cast<uint32_t>(19u - 2u * i) / 10u / 100u * 100u;
-                out.push_back({std::max(score, 100u), false, "highscore_dummy_" + std::to_string(i)});
+                const uint32_t score = base ? std::max(*base * (19u - 2u * i) / 10u / 100u * 100u, 100u) : 50000u - 10000u * i;
+                out.push_back({score, false, "highscore_dummy_" + std::to_string(i)});
             }
             return out;
         }
@@ -108,22 +117,28 @@ namespace gh2::save
                                                                          {songDb, static_cast<uint32_t>(player)}));
         }
 
-        // {ghc_scores place <song> <difficulty> <score> <seat>}   where the
-        //   score goes on its table, from 1, 0 for nowhere; a table seeded
-        //   for the chart that seat played where there is none
-        // {ghc_scores name|score|seed <song> <difficulty> <n>}   its nth
-        //   entry's from 0: name (a seed's a locale token), score, whether
-        //   it is a seed
-        // {ghc_scores add <song> <difficulty> <name> <score>}   a player's
-        //   score on it, in its place
+        // {ghc_scores place <song> <part> <difficulty> <score> <seat>}
+        //   where the score goes on its table, from 1, 0 for nowhere; a named
+        //   song's seeded for the chart that seat played where there is none
+        // {ghc_scores name|score|seed <song> <part> <difficulty> <n>}   its
+        //   nth entry's from 0: name (a seed's a locale token), score,
+        //   whether it is a seed
+        // {ghc_scores add <song> <part> <difficulty> <name> <score>}   a
+        //   player's score on it, in its place
+        // {ghc_scores part <song> <part>}   the part its table is of: a named
+        //   song's own, else the one given
         script::Node scoresCommand(const script::Call &call)
         {
             const std::string op = call.symbol(1);
-            const auto song = s_namer ? s_namer(call.text(2)) : std::nullopt;
-            if (!song)
-                return {};
-            const std::string section = tableSection(*song), difficulty = call.symbol(3);
+            if (op == "part")
+            {
+                const auto name = s_namer ? s_namer(call.text(2)) : std::nullopt;
+                return call.word(name ? name->part : call.symbol(3));
+            }
+            const std::string section = tableSection(call.text(2), call.symbol(3)), difficulty = call.symbol(4);
             std::vector<Entry> entries = table(section, difficulty);
+            if (entries.empty() && !(s_namer && s_namer(call.text(2))))
+                entries = seeded();
             const auto place = [&](uint32_t score)
             {
                 const auto at = std::find_if(entries.begin(), entries.end(), [&](const Entry &e) { return score > e.score; });
@@ -133,21 +148,21 @@ namespace gh2::save
             {
                 if (entries.empty())
                 {
-                    entries = seeded(baseScore(call, static_cast<int>(call.number(5))));
+                    entries = seeded(baseScore(call, static_cast<int>(call.number(6))));
                     keepTable(section, difficulty, entries);
                 }
-                const size_t at = place(count(call, 4));
+                const size_t at = place(count(call, 5));
                 return {at < kEntries ? static_cast<uint32_t>(at + 1u) : 0u, script::kInt};
             }
             if (op == "add")
             {
-                const uint32_t score = count(call, 5);
-                entries.insert(entries.begin() + static_cast<std::ptrdiff_t>(place(score)), {score, true, call.text(4)});
+                const uint32_t score = count(call, 6);
+                entries.insert(entries.begin() + static_cast<std::ptrdiff_t>(place(score)), {score, true, call.text(5)});
                 entries.resize(std::min(entries.size(), kEntries));
                 keepTable(section, difficulty, entries);
                 return {};
             }
-            const size_t n = static_cast<size_t>(std::max(0.0f, call.number(4)));
+            const size_t n = static_cast<size_t>(std::max(0.0f, call.number(5)));
             const Entry e = n < entries.size() ? entries[n] : Entry{};
             if (op == "name")
                 return call.word(e.name);
@@ -155,7 +170,7 @@ namespace gh2::save
                 return {e.score, script::kInt};
             if (op == "seed")
                 return {e.real || e.name.empty() ? 0u : 1u, script::kInt};
-            std::cerr << "[ghc_scores] usage: {ghc_scores place|name|score|seed|add <song> <difficulty> ...}" << std::endl;
+            std::cerr << "[ghc_scores] usage: {ghc_scores place|name|score|seed|add <song> <part> <difficulty> ...}" << std::endl;
             return {};
         }
 
@@ -179,9 +194,10 @@ namespace gh2::save
         //   song won, from onGameOver; kept by mode, each player's own
         //   score in multiplayer as GH2's endgame shows it, as the profile
         //   the seat plays as
-        // {best score <song> <difficulty> [<seat> <mode>]}   its best score
-        //   as the seat (P1's by default) plays it now, in that mode (as
-        //   gamecfg's, solo's by default), 0 for none
+        // {best score <song> <difficulty> [<seat> <mode> <part>]}   its best
+        //   score as the seat (P1's by default) plays it now, in that mode
+        //   (as gamecfg's, solo's by default), on that part (guitar by
+        //   default), 0 for none
         // {best accuracy ...}, {best clear ...}   the same of its timing
         //   (save/best.h)
         script::Node bestCommand(const script::Call &call)
@@ -213,12 +229,13 @@ namespace gh2::save
                 const auto mode = call.size() > 5 ? modeBests(call.symbol(5)) : std::optional<std::string>("");
                 if (!mode)
                     return {0u, script::kInt};
-                const auto best = keptBest(playedKey(call.symbol(2), call.symbol(3), "guitar", seatController(seat)),
+                const std::string part = call.size() > 6 ? call.symbol(6) : "guitar";
+                const auto best = keptBest(playedKey(call.symbol(2), call.symbol(3), part, seatController(seat)),
                                            seatProfile(seat), *mode);
                 return {!best ? 0u : op == "score" ? best->score : op == "clear" ? best->clear : best->accuracy,
                         script::kInt};
             }
-            std::cerr << "[best] usage: {best score <song> <difficulty> [<seat> <mode>]}" << std::endl;
+            std::cerr << "[best] usage: {best score <song> <difficulty> [<seat> <mode> <part>]}" << std::endl;
             return {};
         }
 

@@ -69,6 +69,9 @@ namespace gh2::synth
         // tape: a song list's preview at the song speed picked, its pitch
         // kept by keepPitch(kSpeedOne). Taken up at once.
         void playStreamsAt(int32_t speed);
+        // The volume a channel of the song's stream (the timeline's clock)
+        // plays at, -1 with no such channel playing.
+        int32_t songVolume(uint32_t channel);
 
     private:
         struct Channel;

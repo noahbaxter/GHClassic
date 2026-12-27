@@ -73,6 +73,12 @@
       }
    }
    {{$panel find miss.chk} set_check {miss_mute}}
+   ; The played part's volume, whichever it is, where the game has GUITAR: a
+   ; longer name, the sliders smaller in a pause frame for it to clear the art.
+   {{$panel find gs_guitar.sld} set text_token {symbol "INSTRUMENT"}}
+   {if {== {$panel name} pause_audio_settings_panel}
+      {foreach $s (gs_band.sld gs_guitar.sld gs_sfx.sld) {{$panel find $s} set_local_scale 0.88 1 0.88}}
+   }
    ; MAINTAIN PITCH under it, the same row once more.
    {if {! {$panel find ghc_pitch.btn FALSE}}
       {do

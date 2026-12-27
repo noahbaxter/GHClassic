@@ -991,22 +991,29 @@ namespace gh2::campaigns
                 return {};
             }
             // From onGameOver, a quickplay song alone: difficulty, song, then
-            // as finished's. A song lost has gems passed. One at another
-            // speed is only its [best] (save/results.h).
+            // as finished's, and the part. A song lost has gems passed. One at
+            // another speed is only its [best] (save/results.h).
             if (op == "finished_quickplay")
             {
-                if (fullCombo(call, 4) && song_speed::percent() == 100 && !save::hasFullCombo(call.symbol(3), static_cast<int>(call.number(2))))
+                const int difficulty = static_cast<int>(call.number(2));
+                const std::string song = call.symbol(3), part = call.size() > 8 ? call.symbol(8) : "guitar";
+                if (fullCombo(call, 4) && song_speed::percent() == 100 && !save::hasFullCombo(song, difficulty, part))
                 {
-                    save::keepQuickplayFullCombo(static_cast<int>(call.number(2)), call.symbol(3));
+                    save::keepQuickplayFullCombo(difficulty, song, part);
                     // Quickplay saves only when something asks it to.
                     script::run(call.rdram, call.ctx, call.runtime, "{campaign mark_needs_save}");
                 }
                 return {};
             }
-            // Whether a song has been full combo'd on a difficulty, by any
-            // band or in quickplay (save::hasFullCombo).
+            // Whether a song's part, guitar if none is given, has been full
+            // combo'd on a difficulty, by any band or in quickplay
+            // (save::hasFullCombo).
             if (op == "full_combo")
-                return {save::hasFullCombo(call.symbol(2), static_cast<int>(call.number(3))) ? 1u : 0u, script::kInt};
+                return {save::hasFullCombo(call.symbol(2), static_cast<int>(call.number(3)),
+                                           call.size() > 4 ? call.symbol(4) : "guitar")
+                            ? 1u
+                            : 0u,
+                        script::kInt};
             if (op == "count")
                 return {static_cast<uint32_t>(s_campaigns.size()), script::kInt};
             if (op == "venues")
@@ -1125,7 +1132,7 @@ namespace gh2::campaigns
             std::cerr << "[campaign] usage: {campaigns active|live|count}, {campaigns has <game>}, "
                          "{campaigns switch <game> [<screen> [career|menus]]}, "
                          "{campaigns progress <game> <band> [<engine>]}, {campaigns full_combos <game> <band> [<engine>]}, "
-                         "{campaigns unlock_all [<on>]}, {campaigns full_combo <song> <difficulty>}"
+                         "{campaigns unlock_all [<on>]}, {campaigns full_combo <song> <difficulty> [<part>]}"
                       << std::endl;
             return {};
         }
@@ -1273,8 +1280,8 @@ namespace gh2::campaigns
             *ctx = saved;
         }
 
-        // A song won or lost: in quickplay, alone, kept as a full combo as a
-        // career's is (onFinishSong), its band none.
+        // A song won or lost: in quickplay, alone, kept as a full combo of
+        // the part played as a career's is (onFinishSong), its band none.
         struct GameOverTag;
         void onGameOver(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
@@ -1282,7 +1289,7 @@ namespace gh2::campaigns
             script::run(rdram, ctx, runtime,
                         "{if {&& {== {gamecfg get mode} quickplay} {== {game num_players} 1}} "
                         "{campaigns finished_quickplay {game get_difficulty 0} {game get_song} {player0 longest_streak} "
-                        "{player0 gems_hit} {player0 gems_passed} {player0 percent_hit}}}");
+                        "{player0 gems_hit} {player0 gems_passed} {player0 percent_hit} {gamecfg get_track_sym 0}}}");
             *ctx = saved;
         }
 

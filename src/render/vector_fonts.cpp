@@ -197,7 +197,7 @@ namespace gh2::vector_fonts
         // and its glyph layer per layer (two words, kNone past the font's
         // layers).
         constexpr size_t kFitChars = 5u; // letters and digits with ink a sheet's fit needs
-        constexpr float kNudge = 1.5f;   // sheet pixels a character may move onto its own ink past the fit
+        constexpr float kNudge = 6.0f;   // sheet pixels a character may move onto its own ink past the fit
 
         // A character's quad in a sheet and its cell's corner, both in uv,
         // and the pack's glyph layers it draws.
@@ -234,8 +234,9 @@ namespace gh2::vector_fonts
         // is drawn larger) has them over its own art. Then each measured
         // character nudged onto its own ink, by what the fit leaves its box
         // off by, up to kNudge of the sheet's pixels: a sheet drawn by hand
-        // apart from the one traced (the PS2's dyingmarker) has a one-pixel
-        // I that the font's fit alone misses. None when too few have ink.
+        // apart from the one traced (the PS2's dyingmarker) centres its
+        // narrow characters in their cells, a 1 more than five pixels off
+        // where the font's fit has it. None when too few have ink.
         struct Fit
         {
             float s[2] = {}, d[2] = {};

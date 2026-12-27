@@ -1,0 +1,26 @@
+; Audio settings' GUITAR and BAND on $qp_song's $qp_part: GUITAR turns down
+; the part played, $qp_own of the song's channels, and leaves the rest,
+; $qp_rest, guitar among them; BAND the other way about.
+#include first_boot.dta
+{func rest_volume {do ($sum 0) {foreach $c $qp_rest {set $sum {'+' $sum {song_volume $c}}}} $sum}}
+{custom instrument $qp_instrument}
+#include qp_expert_song.dta
+(wait_until {> {player0 score} 200} 90)
+(expect {gamecfg get_track_sym 0} $qp_part)
+{set $own {song_volume $qp_own}}
+{set $rest {rest_volume}}
+(print full $own $rest)
+(expect {> $own 0} 1)
+(expect {> $rest 0} 1)
+{options set guitar_volume_idx 5}
+(wait 0.3)
+(print guitar_down {song_volume $qp_own} {rest_volume})
+(expect {< {song_volume $qp_own} $own} 1)
+(expect {rest_volume} $rest)
+{options set guitar_volume_idx 11}
+{options set band_volume_idx 5}
+(wait 0.3)
+(print band_down {song_volume $qp_own} {rest_volume})
+(expect {song_volume $qp_own} $own)
+(expect {< {rest_volume} $rest} 1)
+(quit)

@@ -1,0 +1,63 @@
+; $qp_song's $qp_part, played on quickplay's INSTRUMENT row at BASS: missing
+; its notes silences its own channel of the song's audio, $qp_own, and none
+; of $qp_rest; hitting brings it back. Practice from its pause menu is on the
+; same part, alone. Its high score table never played is GH2's seeds.
+#include first_boot.dta
+{func qp_rest_volume {do ($sum 0) {foreach $c $qp_rest {set $sum {'+' $sum {song_volume $c}}}} $sum}}
+{custom instrument bass}
+{gamecfg set mode quickplay}
+{{game get_player_config 0} set_difficulty expert}
+{game set_song $qp_song}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 2)
+{ghc_scores_panel open}
+(wait 1)
+(shot unplayed_board)
+(expect {ghc_scores score $qp_song $qp_part expert 0} 50000)
+(expect {ghc_scores score $qp_song $qp_part expert 4} 10000)
+(expect {ghc_scores seed $qp_song $qp_part expert 4} 1)
+{ghc_scores_panel shut}
+(wait 0.5)
+
+{ui goto_screen qp_diff_screen}
+(wait_screen qp_diff_screen)
+(wait 1)
+{{game get_player_config 0} set autoplay FALSE}
+(press green)
+(wait_screen game_screen 60)
+(expect {gamecfg get_track_sym 0} $qp_part)
+(wait_until {> {ghc_play gems} 0})
+; Four hit, two missed, four hit.
+{ghc_play play 0 4}
+{ghc_play play 6 4}
+(wait_until {>= {ghc_play count hit} 3} 90)
+(wait 0.05)
+{set $qp_own_hit {song_volume $qp_own}}
+{set $qp_rest_hit {qp_rest_volume}}
+(expect {> $qp_own_hit 0} 1)
+(expect {> $qp_rest_hit 0} 1)
+(wait_until {>= {ghc_play count pass} 2} 30)
+(wait 0.05)
+(expect {song_volume $qp_own} 0)
+(expect {qp_rest_volume} $qp_rest_hit)
+(wait_until {>= {ghc_play count hit} 7} 30)
+(wait 0.05)
+(expect {song_volume $qp_own} $qp_own_hit)
+(expect {qp_rest_volume} $qp_rest_hit)
+
+(press start)
+(wait_screen pause_screen 20)
+(wait 1)
+(press down)
+(press down)
+(expect {pause_panel focus_name} ghc_practice.btn)
+(press green)
+(wait_screen practice_game_screen 60)
+(wait 3)
+(expect {gamecfg get_track_sym 0} $qp_part)
+(expect $ghc_practice_solo 1)
+(expect {> {song_volume $qp_own} 0} 1)
+(expect {qp_rest_volume} 0)
+(shot practice)
+(quit)

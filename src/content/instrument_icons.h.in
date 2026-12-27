@@ -22,3 +22,18 @@ inline constexpr InstrumentIcon kInstrumentIcons[] = {
     {"drums", kIconDrums, sizeof kIconDrums},
     {"vocals", kIconVocals, sizeof kIconVocals},
 };
+
+// assets/instruments/sticker_<part>.bin, tools/procedural/instrument_stickers.py's:
+// each part's paper on the high score wall (ui/dta/highscore_panel.dta).
+inline constexpr unsigned char kStickerGuitar[] = {@GHC_STICKER_GUITAR@};
+inline constexpr unsigned char kStickerRhythm[] = {@GHC_STICKER_RHYTHM@};
+inline constexpr unsigned char kStickerBass[] = {@GHC_STICKER_BASS@};
+inline constexpr unsigned char kStickerDrums[] = {@GHC_STICKER_DRUMS@};
+inline constexpr unsigned char kStickerVocals[] = {@GHC_STICKER_VOCALS@};
+inline constexpr InstrumentIcon kInstrumentStickers[] = {
+    {"guitar", kStickerGuitar, sizeof kStickerGuitar},
+    {"rhythm", kStickerRhythm, sizeof kStickerRhythm},
+    {"bass", kStickerBass, sizeof kStickerBass},
+    {"drums", kStickerDrums, sizeof kStickerDrums},
+    {"vocals", kStickerVocals, sizeof kStickerVocals},
+};

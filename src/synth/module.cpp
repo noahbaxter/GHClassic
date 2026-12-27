@@ -755,6 +755,16 @@ namespace gh2::synth
                 setChannelSpeed(ch, ch.speed);
     }
 
+    int32_t Module::songVolume(uint32_t channel)
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        const auto clock = m_timeline.clock();
+        const Stream *s = clock ? stream(clock->stream) : nullptr;
+        if (!s || channel >= s->channels.size() || s->channels[channel].main < 0)
+            return -1;
+        return m_voiceState[static_cast<size_t>(s->channels[channel].main)].volume;
+    }
+
     // 0x2f68: a voice for the channel at `address`, set up and keyed on,
     // pitched without the slip speed.
     int32_t Module::keyChannel(Channel &ch, uint32_t address)

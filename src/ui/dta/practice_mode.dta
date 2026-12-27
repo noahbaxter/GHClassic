@@ -8,7 +8,8 @@
    {set $ghc_practice_from {gamecfg get mode}}
    {set $ghc_practice_row {if_else {== $ghc_practice_from career} {game get_song_index} -1}}
    {gamecfg set mode practice}
-   {gamecfg set_track 0 0}
+   ; The part it was playing: only quickplay has another than guitar.
+   {if_else {== $ghc_practice_from quickplay} {ghc_route_part} {gamecfg set_track 0 0}}
    {practice_sel_section_screen set career_mode {== $ghc_practice_from career}}
    {set $ghc_qp_speed {song_speed}}
    ; At the speed it was playing, within practice's.
@@ -43,6 +44,15 @@
 {func ghc_practice_whole
    {gamecfg set (practice_sections 0) -1}
    {gamecfg set (practice_sections 1) -1}
+}
+; As the game's own (practice.dta), but on the part quickplay's INSTRUMENT
+; row plays.
+{amend practice_selpart_panel
+   (enter
+      {gamecfg set_track_type rhythm}
+      {$this set_button_text}
+      {$this set_focus {if_else {== {ghc_qp_part {game get_song}} guitar} part0.btn part1.btn}}
+   )
 }
 {amend practice_diff_screen
    (SELECT_START_MSG {ghc_practice_whole} {ui goto_screen practice_loading_screen} kDataUnhandled)
@@ -101,11 +111,16 @@
 }
 ; TRUE if the part has a stem of its own: soloable asks, solo mutes the
 ; rest. A custom song's played part is its block's guitar track whatever
-; it is.
+; it is. A bass is asked for from song_coop, which most disc songs lack:
+; theirs is in song (GameConfig::GetSongAudioData, 0x126220).
 {func ghc_practice_stems ($op)
    {if_else {|| {! {custom ours {game get_song}}} {custom stem {game get_song}}}
-      {song_speed $op {find $syscfg songs {game get_song} {gamecfg full_speed_block}}
-         {|| {custom ours {game get_song}} {== {gamecfg get_track_type 0} kTrackGuitar}}}
+      {do
+         ($song {find $syscfg songs {game get_song}})
+         ($block {gamecfg full_speed_block})
+         {song_speed $op {find $song {if_else {find_exists $song $block} $block song}}
+            {|| {custom ours {game get_song}} {== {gamecfg get_track_type 0} kTrackGuitar}}}
+      }
       FALSE
    }
 }

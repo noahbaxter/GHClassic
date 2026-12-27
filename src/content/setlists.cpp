@@ -108,14 +108,6 @@ namespace gh2::setlists
             return s_symbols[text] = script::symbol(rdram, ctx, runtime, text);
         }
 
-        // GameConfig's mode Symbol, +0x3c (SongProvider::GetHighScore, 0x117b38).
-        bool modeIs(uint8_t *rdram, const char *name)
-        {
-            const uint32_t config = load<uint32_t>(rdram, s_addresses->theGameConfig);
-            const uint32_t mode = config ? load<uint32_t>(rdram, config + 0x3cu) : 0u;
-            return mode != 0u && std::strcmp(reinterpret_cast<const char *>(getMemPtr(rdram, mode)), name) == 0;
-        }
-
         // The selected setlist when the provider fills quickplay's list
         // (its +0x30, set_quickplay, is also set for practice and
         // multiplayer), in quickplay, Face-Off and Pro Face-Off
@@ -606,6 +598,14 @@ namespace gh2::setlists
                 if (counts->nodes[d].nodes.size() > 1u)
                     out.push_back({counts->nodes[d].nodes[1].integer, counts->nodes[d].nodes.back().integer});
         return out;
+    }
+
+    // GameConfig's mode Symbol, +0x3c (SongProvider::GetHighScore, 0x117b38).
+    bool modeIs(uint8_t *rdram, const char *name)
+    {
+        const uint32_t config = load<uint32_t>(rdram, s_addresses->theGameConfig);
+        const uint32_t mode = config ? load<uint32_t>(rdram, config + 0x3cu) : 0u;
+        return mode != 0u && std::strcmp(reinterpret_cast<const char *>(getMemPtr(rdram, mode)), name) == 0;
     }
 
     void zeroScores(const std::string &game)

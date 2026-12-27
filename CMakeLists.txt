@@ -741,6 +741,13 @@ foreach(GHC_PART guitar bass drums vocals)
     string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," GHC_ICON_${GHC_PART_UPPER} "${GHC_ICON_${GHC_PART_UPPER}}")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/instruments/${GHC_PART}.bin)
 endforeach()
+# The high score wall's instrument stickers, tools/procedural/instrument_stickers.py's bitmaps.
+foreach(GHC_PART guitar rhythm bass drums vocals)
+    string(TOUPPER "${GHC_PART}" GHC_PART_UPPER)
+    file(READ assets/instruments/sticker_${GHC_PART}.bin GHC_STICKER_${GHC_PART_UPPER} HEX)
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," GHC_STICKER_${GHC_PART_UPPER} "${GHC_STICKER_${GHC_PART_UPPER}}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/instruments/sticker_${GHC_PART}.bin)
+endforeach()
 configure_file(src/content/instrument_icons.h.in "${GHC_DTA_DIR}/instrument_icons.h" @ONLY)
 # Practice's metronome and note click (content/practice_sounds.cpp), tools/procedural/practice_sounds.py's.
 file(READ assets/practice_sounds/practice_sounds.bin GHC_PRACTICE_SOUNDS HEX)

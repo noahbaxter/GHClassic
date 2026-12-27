@@ -1,0 +1,51 @@
+; A disc song's bass full combo'd in quickplay, played whole by autoplay: a
+; full combo of the bass, not of its guitar (quickplay_fc.dta) or in the
+; career's number, crowned on the list with INSTRUMENT on bass alone, and
+; there again through a load.
+#include common/first_boot.dta
+{ghc_profile make 0 "Tester"}
+{custom instrument bass}
+{set $qp_song shoutatthedevil}
+#include common/qp_expert_song.dta
+(expect {gamecfg get_track_sym 0} bass)
+(wait_screen endgame_screen 900)
+(wait 1)
+(expect {player0 percent_hit} 100)
+(expect {player0 gems_passed} 0)
+(expect {player0 longest_streak} {player0 gems_hit})
+(expect {best score shoutatthedevil expert 0 quickplay bass} {player0 score})
+(expect {> {best clear shoutatthedevil expert 0 quickplay bass} 0} 1)
+(expect {best score shoutatthedevil expert} 0)
+(expect {campaigns full_combo shoutatthedevil 3 bass} 1)
+(expect {campaigns full_combo shoutatthedevil 2 bass} 0)
+(expect {campaigns full_combo shoutatthedevil 3 rhythm} 0)
+(expect {campaigns full_combo shoutatthedevil 3} 0)
+(expect {campaigns full_combos gh2 0} 0)
+
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 2)
+(shot crowned_on_bass)
+(press start)
+(wait 0.5)
+(press up)
+(wait 0.3)
+(expect {elem {ghc_pick_panel get options} {ghc_pick_panel get picked}} instrument)
+(press green)
+(wait 0.5)
+(expect {custom instrument} guitar)
+(press red)
+(wait 0.5)
+(shot none_on_guitar)
+
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+{campaign mark_needs_save}
+{autosave_goto main_screen}
+(wait_screen main_screen)
+(wait_until {! {campaign needs_save}})
+{ui goto_screen bootup_load}
+(wait_screen guitar_help_screen)
+(expect {campaigns full_combo shoutatthedevil 3 bass} 1)
+(expect {campaigns full_combo shoutatthedevil 3} 0)
+(quit)

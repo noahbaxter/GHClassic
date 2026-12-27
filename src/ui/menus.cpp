@@ -3,9 +3,11 @@
 #include "addresses.h"
 #include "build_info.h"
 #include "content/locale.h"
+#include "disc/ark.h"
 #include "dta.h"
 #include "guest.h"
 #include "hook.h"
+#include "instrument_icons.h"
 #include "script.h"
 
 #include <SDL3/SDL.h>
@@ -69,6 +71,9 @@ namespace gh2
         script::patchUi(kProfilesDta);
         script::patchUi(kFretColorsDta);
         script::patchUi(kMainMenuDta);
+        for (const InstrumentIcon &sticker : kInstrumentStickers)
+            ark::addFile(std::string("ui/image/gen/ghc_sticker_") + sticker.part + ".png_ps2",
+                         std::vector<uint8_t>(sticker.bitmap, sticker.bitmap + sticker.size));
         script::patchUi(kHighscorePanelDta);
         script::patchUi(kSelCharacterDta);
         script::patchUi(kQuickplayDta);
