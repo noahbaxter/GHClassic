@@ -1,0 +1,7 @@
+; A disc song's bass as heard (common/disc_part_sound.dta), from the song's
+; own audio, which has its bass.
+{set $qp_song shoutatthedevil}
+{set $qp_part bass}
+{set $qp_own 4}
+{set $qp_rest (0 1 2 3)}
+#include common/disc_part_sound.dta

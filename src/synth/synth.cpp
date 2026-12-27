@@ -22,6 +22,7 @@
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
 #include "ps2x/iop/iop_subsystem.h"
+#include "script.h"
 #include "synth/adpcm.h"
 #include "synth/module.h"
 #include "synth/sound_banks.h"
@@ -276,6 +277,10 @@ namespace gh2
         runtime.replaceFunction(addresses.spuStartSend, spuStartSend);
         synth::installSoundBanks(runtime, addresses);
         setAudioSource(&synth::render);
+        // {song_volume <channel>}: what a channel of the song's audio (its
+        // block's tracks, songs.dta) is playing at, to 32767; -1 for none.
+        script::addCommand("song_volume", [](const script::Call &call) -> script::Node
+                           { return {static_cast<uint32_t>(s_module.songVolume(static_cast<uint32_t>(call.number(1)))), script::kInt}; });
     }
 
     void synth::render(float *out, size_t frames)

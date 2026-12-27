@@ -1,0 +1,7 @@
+; A disc song's rhythm as heard (common/disc_part_sound.dta), from its co-op
+; audio, the one with a rhythm channel.
+{set $qp_song mother}
+{set $qp_part rhythm}
+{set $qp_own 3}
+{set $qp_rest (0 1 2)}
+#include common/disc_part_sound.dta

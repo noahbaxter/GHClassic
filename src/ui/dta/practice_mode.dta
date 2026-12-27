@@ -102,11 +102,16 @@
 }
 ; TRUE if the part has a stem of its own: soloable asks, solo mutes the
 ; rest. A custom song's played part is its block's guitar track whatever
-; it is.
+; it is. A bass is asked for from song_coop, which most disc songs lack:
+; theirs is in song (GameConfig::GetSongAudioData, 0x126220).
 {func ghc_practice_stems ($op)
    {if_else {|| {! {custom ours {game get_song}}} {custom stem {game get_song}}}
-      {song_speed $op {find $syscfg songs {game get_song} {gamecfg full_speed_block}}
-         {|| {custom ours {game get_song}} {== {gamecfg get_track_type 0} kTrackGuitar}}}
+      {do
+         ($song {find $syscfg songs {game get_song}})
+         ($block {gamecfg full_speed_block})
+         {song_speed $op {find $song {if_else {find_exists $song $block} $block song}}
+            {|| {custom ours {game get_song}} {== {gamecfg get_track_type 0} kTrackGuitar}}}
+      }
       FALSE
    }
 }
