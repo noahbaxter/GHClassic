@@ -45,6 +45,15 @@
    {gamecfg set (practice_sections 0) -1}
    {gamecfg set (practice_sections 1) -1}
 }
+; As the game's own (practice.dta), but on the part quickplay's INSTRUMENT
+; row plays.
+{amend practice_selpart_panel
+   (enter
+      {gamecfg set_track_type rhythm}
+      {$this set_button_text}
+      {$this set_focus {if_else {== {ghc_qp_part {game get_song}} guitar} part0.btn part1.btn}}
+   )
+}
 {amend practice_diff_screen
    (SELECT_START_MSG {ghc_practice_whole} {ui goto_screen practice_loading_screen} kDataUnhandled)
    ; With no loading screen, what any difficulty's song has loading
