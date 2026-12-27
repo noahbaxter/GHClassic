@@ -140,5 +140,8 @@ namespace gh2::setlists
     // switch the game now played's own.
     const std::string &shown();
 
+    // Whether the game's mode ({gamecfg get mode}) is that.
+    bool modeIs(uint8_t *rdram, const char *name);
+
     void install(PS2Runtime &runtime, const Addresses &addresses);
 }

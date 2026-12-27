@@ -1,0 +1,8 @@
+; Playing a disc song's rhythm, GUITAR's volume is the rhythm's
+; (common/disc_part_volume.dta).
+{set $qp_song mother}
+{set $qp_instrument bass}
+{set $qp_part rhythm}
+{set $qp_own 3}
+{set $qp_rest (0 1 2)}
+#include common/disc_part_volume.dta

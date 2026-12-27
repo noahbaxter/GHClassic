@@ -7,8 +7,17 @@
 ; band's.
 ;
 ; A board (ui/highscore.milo, in whichever panel loads it) shows the song's
-; table on player 0's difficulty: GH2's, or a custom song's of ours
+; table on player 0's difficulty: GH2's, which knows no parts, or one of ours
 ; (save/results.cpp), whose seeds are named by locale token.
+;
+; The part whose board it is: quickplay's, else guitar.
+{func ghc_board_part
+   {if_else {== {gamecfg get mode} quickplay} {ghc_qp_part {game get_song}} guitar}
+}
+; Whether the board is ours: a custom song's, or a disc song's bass or rhythm.
+{func ghc_board_ours
+   {|| {custom ours {game get_song}} {!= {ghc_board_part} guitar}}
+}
 {func ghc_score_stats ($panel)
    {{$panel find hs_stats.lbl} set_localized_text
       {sprintf {localize highscore_score_fmt} {game get_song_text} {localize {game get_difficulty_sym 0}}}}
@@ -24,12 +33,13 @@
       ($name "")
       ($score 0)
       ($song {game get_song})
+      ($part {ghc_board_part})
       ($diff {game get_difficulty_sym 0})
-      {if_else {custom ours $song}
+      {if_else {ghc_board_ours}
          {do
-            {set $score {ghc_scores score $song $diff $slot}}
-            {set $name {ghc_scores name $song $diff $slot}}
-            {if {ghc_scores seed $song $diff $slot} {set $name {localize $name}}}
+            {set $score {ghc_scores score $song $part $diff $slot}}
+            {set $name {ghc_scores name $song $part $diff $slot}}
+            {if {ghc_scores seed $song $part $diff $slot} {set $name {localize $name}}}
          }
          {highscores get_highscore $slot $name $score}
       }
@@ -47,13 +57,13 @@
       (flushed FALSE)
       ; Its place on the board, from 1, 0 for none.
       (index 0)
-      ; Whether the song's table is ours (a custom song's) rather than GH2's.
+      ; Whether the song's table is ours (ghc_board_ours) rather than GH2's.
       (ours FALSE)
       (enter
          {set [auto_add] {&& {== {game num_players} 1} {!= {ghc_profile name 0} ""}}}
          {set [placed] FALSE}
          {set [flushed] FALSE}
-         {set [ours] {custom ours {game get_song}}}
+         {set [ours] {ghc_board_ours}}
          {ghc_score_stats $this}
          ; A run at another speed is in no table (content/song_speed.h), nor
          ; is one that failed and played on (no_fail.dta), so on.
@@ -63,7 +73,7 @@
                ($score {player0 score})
                ($index
                   {if_else [ours]
-                     {ghc_scores place {game get_song} {game get_difficulty_sym 0} $score 0}
+                     {ghc_scores place {game get_song} {ghc_board_part} {game get_difficulty_sym 0} $score 0}
                      {get_highscore_index $score}
                   }
                )
@@ -84,7 +94,7 @@
       (add_score
          ($name $score)
          {if_else [ours]
-            {ghc_scores add {game get_song} {game get_difficulty_sym 0} $name $score}
+            {ghc_scores add {game get_song} {ghc_board_part} {game get_difficulty_sym 0} $name $score}
             {highscores add $name $score}
          }
       )

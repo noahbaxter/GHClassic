@@ -8,7 +8,8 @@
    {set $ghc_practice_from {gamecfg get mode}}
    {set $ghc_practice_row {if_else {== $ghc_practice_from career} {game get_song_index} -1}}
    {gamecfg set mode practice}
-   {gamecfg set_track 0 0}
+   ; The part it was playing: only quickplay has another than guitar.
+   {if_else {== $ghc_practice_from quickplay} {ghc_route_part} {gamecfg set_track 0 0}}
    {practice_sel_section_screen set career_mode {== $ghc_practice_from career}}
    {set $ghc_qp_speed {song_speed}}
    ; At the speed it was playing, within practice's.

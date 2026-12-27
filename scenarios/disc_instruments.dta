@@ -1,0 +1,131 @@
+; Quickplay's INSTRUMENT row on disc songs (quickplay_setup.dta,
+; ghc_route_part): on BASS a bass song plays its bass, a rhythm song its
+; rhythm and a guitar-only song (GH1's) its guitar. Each part keeps its own
+; best and high score table (its full combo, disc_instruments_fc.dta), and a
+; career after is on guitar.
+(needs gh1)
+#include common/first_boot.dta
+{ghc_profile make 0 "Tester"}
+{gamecfg set mode quickplay}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 2)
+(expect {custom instrument} guitar)
+; The menu's last row.
+(press start)
+(wait 0.5)
+(press up)
+(wait 0.3)
+(expect {elem {ghc_pick_panel get options} {ghc_pick_panel get picked}} instrument)
+(press green)
+(wait 0.5)
+(shot row_on_bass)
+(expect {custom instrument} bass)
+
+; A bass song: its score on the bass table alone.
+{set $qp_song shoutatthedevil}
+#include common/qp_expert_song.dta
+(expect {gamecfg get_track_sym 0} bass)
+(wait 20)
+(shot bass_song)
+(expect {> {player0 gems_hit} 0} 1)
+{player0 win 5}
+(wait_screen endgame_screen 400)
+(wait 1)
+{set $bass_score {player0 score}}
+(expect {best score shoutatthedevil expert 0 quickplay bass} $bass_score)
+(expect {best score shoutatthedevil expert} 0)
+(press green)
+(wait_screen highscore_screen 30)
+(wait 1)
+(shot bass_table)
+(expect {highscore_panel get ours} 1)
+(expect {highscore_panel get index} 1)
+(expect {ghc_scores name shoutatthedevil bass expert 0} Tester)
+(expect {ghc_scores score shoutatthedevil bass expert 0} $bass_score)
+{highscores get_highscore 0 $name $score}
+(expect $name Reiko)
+(expect $score 50000)
+
+; A rhythm song: its rhythm, which starts after 30 s.
+{set $qp_song mother}
+#include common/qp_expert_song.dta
+(expect {gamecfg get_track_sym 0} rhythm)
+(expect {gamecfg get song_block} song_coop)
+(wait 45)
+(shot rhythm_song)
+(expect {> {player0 gems_hit} 0} 1)
+{player0 win 5}
+(wait_screen endgame_screen 400)
+(wait 1)
+(expect {best score mother expert 0 quickplay rhythm} {player0 score})
+(expect {best score mother expert} 0)
+
+; No second part: guitar.
+{set $qp_song ironman}
+#include common/qp_expert_song.dta
+(expect {gamecfg get_track_sym 0} guitar)
+(expect {gamecfg get song_block} song)
+(wait 20)
+(expect {> {player0 gems_hit} 0} 1)
+{player0 win 5}
+(wait_screen endgame_screen 400)
+(wait 1)
+(expect {best score ironman expert} {player0 score})
+(expect {best score ironman expert 0 quickplay bass} 0)
+
+; The bass song on guitar: GH2's own table, the bass scores as they were.
+{custom instrument guitar}
+{set $qp_song shoutatthedevil}
+#include common/qp_expert_song.dta
+(expect {gamecfg get_track_sym 0} guitar)
+(expect {gamecfg get song_block} song)
+(wait 20)
+{player0 win 5}
+(wait_screen endgame_screen 400)
+(wait 1)
+(expect {best score shoutatthedevil expert} {player0 score})
+(expect {!= {player0 score} $bass_score} 1)
+(expect {best score shoutatthedevil expert 0 quickplay bass} $bass_score)
+(press green)
+(wait_screen highscore_screen 30)
+(wait 1)
+(shot guitar_table)
+(expect {highscore_panel get ours} 0)
+{highscores get_highscore 0 $name $score}
+(expect $name Tester)
+(expect $score {player0 score})
+(expect {ghc_scores score shoutatthedevil bass expert 0} $bass_score)
+(expect {ghc_scores seed shoutatthedevil bass expert 1} 1)
+
+; Left on bass: the menus after, and a career, are on guitar.
+{custom instrument bass}
+#include common/qp_expert_song.dta
+(expect {gamecfg get_track_sym 0} bass)
+{meta_loading_nosave_goto main_screen}
+(wait_screen main_screen 60)
+{gamecfg set mode career}
+(expect {gamecfg get song_block} song)
+(expect {gamecfg get_track_sym 0} guitar)
+
+; Saved and loaded back, each part's as it was.
+{campaign mark_needs_save}
+{autosave_goto main_screen}
+(wait_screen main_screen)
+(wait_until {! {campaign needs_save}} 20)
+{ui goto_screen bootup_load}
+(wait_screen guitar_help_screen)
+(expect {ghc_scores score shoutatthedevil bass expert 0} $bass_score)
+(expect {ghc_scores name shoutatthedevil bass expert 0} Tester)
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{highscores get_highscore 0 $name $score}
+(expect $name Tester)
+(expect {!= $score $bass_score} 1)
+
+; The other note engine's bass table is its own, as its guitar one is.
+{note_engine set gh1}
+(expect {ghc_scores score shoutatthedevil bass expert 0} 50000)
+{note_engine set gh2}
+(expect {ghc_scores score shoutatthedevil bass expert 0} $bass_score)
+(quit)

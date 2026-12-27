@@ -746,8 +746,9 @@
       (speed {sprint "SPEED: " {song_speed} "%"})
       (song_defaults
          {sprint "SONG DEFAULTS: " {if_else {quickplay song_defaults} "ON" "OFF"}})
-      ; The part a custom song plays (custom/songs.h); one without it
-      ; plays the part it has.
+      ; The part a song plays (custom/songs.h, and a disc song's
+      ; ghc_qp_part, where bass is its rhythm if it has that instead); one
+      ; without it plays the part it has.
       (instrument
          {sprint "INSTRUMENT: " {if_else {== {custom instrument} bass} "BASS" "GUITAR"}})
       (engine {localize {sprint "ghc_engine_" {note_engine}}})
@@ -780,6 +781,8 @@
          }
          {ghc_select}
          {ghc_pick_panel relabel}
+         ; The rows' crowns are the part's.
+         {if {== $option instrument} {$c_panel refresh}}
       )
    }
 }
