@@ -125,9 +125,16 @@ namespace gh2::save
         //   whether it is a seed
         // {ghc_scores add <song> <part> <difficulty> <name> <score>}   a
         //   player's score on it, in its place
+        // {ghc_scores part <song> <part>}   the part its table is of: a named
+        //   song's own, else the one given
         script::Node scoresCommand(const script::Call &call)
         {
             const std::string op = call.symbol(1);
+            if (op == "part")
+            {
+                const auto name = s_namer ? s_namer(call.text(2)) : std::nullopt;
+                return call.word(name ? name->part : call.symbol(3));
+            }
             const std::string section = tableSection(call.text(2), call.symbol(3)), difficulty = call.symbol(4);
             std::vector<Entry> entries = table(section, difficulty);
             if (entries.empty() && !(s_namer && s_namer(call.text(2))))
