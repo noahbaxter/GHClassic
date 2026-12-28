@@ -56,6 +56,9 @@
 {gamecfg set mode multi_vs}
 {game set_num_players 2}
 {setlist select custom}
+; Each picker opens on the player's last difficulty: start both on Easy.
+{{game get_player_config 0} set_difficulty easy}
+{{game get_player_config 1} set_difficulty easy}
 {ui goto_screen multi_vs_selsong_screen}
 (wait_screen multi_vs_selsong_screen)
 (wait 3)
@@ -142,21 +145,19 @@
 (expect {player1 gems_hit} 28)
 (expect {player1 gems_passed} 0)
 
-; Pro Face-Off: one pick for both, the same two, and the lead part.
+; Pro Face-Off: each player's own pick, as Face-Off's, and the lead part.
 {gamecfg set mode multi_fo}
 {ui goto_screen multi_fo_selsong_screen}
 (wait_screen multi_fo_selsong_screen)
 (wait 2)
 (expect {custom tag {game get_song} name} "Face Off")
 (press green p1)
-(wait_screen multi_fo_seldiff_screen)
-(wait 1)
-(expect {{sel_difficulty_panel find sd_diff1.btn} showing} 1)
-(expect {{sel_difficulty_panel find sd_diff2.btn} showing} 0)
-(expect {{sel_difficulty_panel find sd_diff3.btn} showing} 0)
-(expect {{sel_difficulty_panel find sd_diff4.btn} showing} 1)
-(expect {sel_difficulty_panel focus_name} sd_diff4.btn)
+(wait_screen multi_vs_seldiff_screen)
+(wait 1.5)
+(expect {seldiff0 focus_name} expert.btn)
 (press green p1)
+(wait 0.7)
+(press green p2)
 (wait_screen game_screen 60)
 (wait_until {> {ghc_play gems} 0} 30)
 (expect {ghc_play gems} 28)

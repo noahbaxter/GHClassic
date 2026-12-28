@@ -120,6 +120,7 @@
       )
       (SELECT_START_MSG
          {$this set_difficulty $component 0}
+         {ghc_profile set_difficulty 0 {game get_difficulty 0}}
          {if {> {game get_num_players} 1} {$this set_difficulty $component 1}}
          kDataUnhandled
       )

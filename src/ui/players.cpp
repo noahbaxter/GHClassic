@@ -24,6 +24,7 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -326,6 +327,27 @@ namespace gh2
                 if (key == "judgement_ms")
                     return number(save::seatPref(n, key).value_or(settings::get(settings::kJudgementMs)));
                 return number(key == "speed" ? seatSpeed(n) : key == "rope" ? guitar::seatTapRope(n) : seatLength(n));
+            }
+            // The difficulty a seat last played on, 0 easy to 3 expert, from
+            // its profile or, for a guest, the one before it (medium where
+            // none): where quickplay's picker starts and what the song list
+            // marks.
+            if (op == "difficulty")
+            {
+                const auto profile = save::seatProfile(n);
+                const auto own = profile ? save::profilePref(*profile, "difficulty") : std::nullopt;
+                const std::string guest = save::state("guest", "difficulty");
+                const int kept = own ? *own : guest.empty() ? 1 : std::atoi(guest.c_str());
+                return number(std::clamp(kept, 0, 3));
+            }
+            if (op == "set_difficulty")
+            {
+                const int difficulty = std::clamp(static_cast<int>(call.number(3)), 0, 3);
+                if (const auto profile = save::seatProfile(n))
+                    save::keepProfilePref(*profile, "difficulty", difficulty);
+                else
+                    save::keepState("guest", "difficulty", std::to_string(difficulty));
+                return {};
             }
             if (op == "set_pref")
             {

@@ -185,7 +185,8 @@
          }
       )
       (reset_player_settings
-         {{game get_player_config 0} set_difficulty kDifficultyMedium}
+         ; The last played, the profile's (players.cpp).
+         {{game get_player_config 0} set_difficulty {ghc_profile difficulty 0}}
          {game set_venue small2}
          {game set_song_index 0}
          {game set_character {campaigns first_character} TRUE}

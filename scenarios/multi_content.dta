@@ -193,7 +193,7 @@
 (wait 2)
 (expect {setlist shown} gh1)
 (press green p1)
-(wait_screen multi_fo_seldiff_screen)
+(wait_screen multi_vs_seldiff_screen)
 {{game get_player_config 0} set autoplay TRUE}
 {{game get_player_config 1} set autoplay TRUE}
 {ui goto_screen loading_screen}
