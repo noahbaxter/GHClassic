@@ -49,8 +49,10 @@ set(PS2X_ENABLE_IOP_RPC_TRACE OFF CACHE BOOL "")
 
 # A dev unit's 128MB rather than retail's 32MB. GH2 sizes its own heaps and
 # leaves the rest to libc, so the extra room keeps later additions out of
-# the out-of-memory paths retail runs close to.
-set(PS2X_EE_RAM_MB 128 CACHE STRING "" FORCE)
+# the out-of-memory paths retail runs close to. 64 is the online judge's,
+# whose snapshots must fit a Cloudflare Durable Object (src/content/heaps.cpp).
+set(GHC_EE_RAM_MB 128 CACHE STRING "Guest RAM in MB: 128, or 64 for judge snapshots")
+set(PS2X_EE_RAM_MB ${GHC_EE_RAM_MB} CACHE STRING "" FORCE)
 
 # The runtime reads .chd images when chdr-static exists, so libchdr comes
 # first. EXCLUDE_FROM_ALL builds only the static library it links.
@@ -402,10 +404,10 @@ set(GHC_GAME_SOURCES
     src/custom/text.cpp
     src/dev/cheats.cpp
     src/dev/draw_dump.cpp
+    src/dev/judge.cpp
     src/dev/mesh_packet.cpp
     src/dev/null_rnd.cpp
     src/dev/run_log.cpp
-    src/online/run_pack.cpp
     src/dev/scenario.cpp
     src/dev/bot_frame.cpp
     src/dev/seed.cpp
@@ -837,7 +839,7 @@ string(TIMESTAMP GHC_BUILT "%Y-%m-%d %H:%M")
 # play, and GH2's own autoplay held off (gameplay/engine/no_autoplay.h).
 option(GHC_DEV_TOOLS "Scenarios, scripted play and autoplay, for local testing" ON)
 if(NOT GHC_DEV_TOOLS)
-    set_source_files_properties(src/dev/scenario.cpp src/dev/bot_frame.cpp src/dev/bot_live.cpp
+    set_source_files_properties(src/dev/scenario.cpp src/dev/bot_frame.cpp src/dev/bot_live.cpp src/dev/judge.cpp
                                 PROPERTIES HEADER_FILE_ONLY ON)
     set_source_files_properties(src/main.cpp src/game.cpp src/dev/run_log.cpp
                                 PROPERTIES COMPILE_DEFINITIONS GHC_PLAYER_BUILD)

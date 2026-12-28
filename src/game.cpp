@@ -106,6 +106,7 @@
 #include "dev/scenario.h"
 #include "dev/bot_frame.h"
 #include "dev/bot_live.h"
+#include "dev/judge.h"
 #include "dev/run_log.h"
 #include "script.h"
 #include "dev/seed.h"
@@ -269,6 +270,9 @@ namespace
 #endif
         gh2::song_log::installClock(runtime, gh2::kSlus21447);
         gh2::run_log::install(runtime, gh2::kSlus21447);
+#ifndef GHC_PLAYER_BUILD
+        gh2::judge::install(runtime, gh2::kSlus21447);
+#endif
         gh2::hit_offset::install(runtime, gh2::kSlus21447);
         gh2::transplant::install(runtime, gh2::kSlus21447);
         gh2::cheats::install(runtime, gh2::kSlus21447);

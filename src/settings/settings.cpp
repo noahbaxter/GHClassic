@@ -471,13 +471,15 @@ namespace gh2::settings
         save();
     }
 
-    std::string describe()
+    std::string describe(bool withText)
     {
         std::string out;
         for (int k = 0; k < kKeyCount; ++k)
         {
             const Entry &entry = kEntries[k];
-            out += (k ? " " : "") + std::string(entry.name) + "=" +
+            if (!withText && entry.type == Type::kText)
+                continue;
+            out += (out.empty() ? "" : " ") + std::string(entry.name) + "=" +
                    (entry.type == Type::kText ? "\"" + state().text[k] + "\"" : text(entry, state().value[k]));
         }
         return out;

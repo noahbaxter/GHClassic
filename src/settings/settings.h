@@ -206,8 +206,10 @@ namespace gh2::settings
     bool isSet(Key key);
     // Snapped to the entry's step and range; written to settings.ini at once.
     void set(Key key, int value);
-    // Every setting as `name=value`, space separated, for the log.
-    std::string describe();
+    // Every setting as `name=value`, space separated, for the log. With
+    // `withText` false the words settings (folders, which hold paths) are left
+    // out, as in a run sent to the service.
+    std::string describe(bool withText = true);
     // The pickers' three, kHighway and kBand taken again from settings.ini
     // when it has been written since last asked: one edited while the game
     // runs counts from the next thing loaded.

@@ -135,6 +135,14 @@ namespace gh2
                 // The stub wants buttons active low.
                 uint8_t ly = std::min(pad.ly, s_scriptedLy.load(std::memory_order_relaxed));
                 uint8_t lx = pad.lx, rx = pad.rx, ry = pad.ry;
+                run_log::pad(port, pressed, lx, ly, rx, ry);
+                // What this read saw change, at the times it was judged by.
+                for (uint16_t bit = 0; bit < 16u; ++bit)
+                {
+                    const float ms = changedMs(port, static_cast<uint16_t>(1u << bit));
+                    if (!std::isnan(ms))
+                        run_log::press(port, bit, ms + clockShiftMs());
+                }
                 if (port == 0)
                 {
                     run_log::pad(pressed, lx, ly, rx, ry);
@@ -198,8 +206,7 @@ namespace gh2
         }
         if (!std::isnan(first))
             first += clockShiftMs();
-        if (port == 0)
-            run_log::unread(first);
+        run_log::unread(port, first);
         return first;
     }
 

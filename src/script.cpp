@@ -40,7 +40,7 @@ namespace gh2::script
             Command command;
         };
         std::vector<Pending> s_pending;
-        std::map<uint32_t, Command> s_bySlot;
+        std::map<uint32_t, Pending> s_bySlot;
         struct UiScript
         {
             std::string text;
@@ -68,7 +68,7 @@ namespace gh2::script
             const auto it = s_bySlot.find(ctx->pc);
             Node node;
             if (it != s_bySlot.end())
-                node = it->second(Call{rdram, ctx, runtime, GPR_U32(ctx, 5)});
+                node = it->second.command(Call{rdram, ctx, runtime, GPR_U32(ctx, 5)});
             else
                 std::cerr << "[script] no command at 0x" << std::hex << ctx->pc << std::dec << std::endl;
             store<uint32_t>(rdram, result, node.value);
@@ -100,7 +100,7 @@ namespace gh2::script
                                            {load<uint32_t>(rdram, block), slot});
                 runtime->callGuestFunction(rdram, ctx, s_addresses->builtinDelete, {block});
                 runtime->registerFunction(slot, &dispatch);
-                s_bySlot[slot] = p.command;
+                s_bySlot[slot] = p;
                 slot += 4u;
             }
             s_pending.clear();
@@ -489,6 +489,14 @@ namespace gh2::script
         s_pending.push_back({name, command});
     }
 
+    std::map<uint32_t, std::string> commandSlots()
+    {
+        std::map<uint32_t, std::string> names;
+        for (const auto &[slot, pending] : s_bySlot)
+            names[slot] = pending.name;
+        return names;
+    }
+
     uint32_t parse(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, const std::string &text)
     {
         const Call call{rdram, ctx, runtime, 0u};
@@ -497,7 +505,7 @@ namespace gh2::script
             static_cast<uint32_t>(runtime->callGuestFunction(rdram, ctx, s_addresses->dataReadString, {source}));
         runtime->callGuestFunction(rdram, ctx, s_addresses->builtinDelete, {source});
         if (root == 0u)
-            std::cerr << "[script] parse failed" << std::endl;
+            std::cerr << "[script] parse failed: " << text.substr(0u, 160u) << std::endl;
         return root;
     }
 

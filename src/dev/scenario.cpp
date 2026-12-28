@@ -57,7 +57,7 @@ namespace gh2::scenario
 
         std::string s_text;
         uint32_t s_steps = 0u; // the parsed file, a DataArray
-        int s_next = 0;
+        int s_next = 0, s_mark = 0;
         Clock::time_point s_start;
         Clock::time_point s_until;    // a wait's end
         bool s_pressed = false;       // a press's button still held
@@ -557,6 +557,10 @@ namespace gh2::scenario
                         return;
                     }
                 }
+                else if (verb == "mark")
+                    s_mark = s_next;
+                else if (verb == "again")
+                    s_next = s_mark;
                 else if (verb == "quit")
                 {
                     quit();

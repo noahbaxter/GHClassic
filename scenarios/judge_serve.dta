@@ -1,0 +1,27 @@
+; The board's judge, booted once (judge.cpp, GHC_JUDGE_SERVE): each run
+; whose path comes on stdin played from its log in quickplay, judged, and
+; straight back to the main screen for the next, the song's end screens
+; skipped.
+#include common/first_boot.dta
+(mark)
+(wait_until {ghc_judge next} 1000000)
+{gamecfg set mode quickplay}
+{no_fail {ghc_judge no_fail}}
+{note_engine set {ghc_judge engine}}
+{song_speed set {ghc_judge speed}}
+{game set_song {ghc_judge song}}
+; A custom song's part is served as its guitar track; a disc song's bass or
+; rhythm is started as the menus start it, INSTRUMENT on bass.
+{custom instrument {if_else {|| {custom ours {ghc_judge song}} {== {ghc_judge part} guitar}} {ghc_judge part} bass}}
+{ghc_custom_start FALSE}
+{{game get_player_config 0} set_difficulty {ghc_judge difficulty}}
+{game set_quickplay}
+{ghc_route_part}
+{game set_venue small1}
+{ui goto_screen loading_screen}
+(wait_until {ghc_judge judged} 60)
+; A screen gone to while the song's is still coming in is not gone to.
+(wait_until {! {ui in_transition}})
+{ui goto_screen main_screen}
+(wait_until {== {ui current_screen} main_screen})
+(again)
