@@ -180,7 +180,7 @@ namespace gh2::guitar
             }
             if (s_loading && s_loading->hopoThreshold)
                 guest::GameGemList(rdram, GPR_U32(ctx, 4)).setHopoThreshold(static_cast<int32_t>(*s_loading->hopoThreshold));
-            s_willBeNoStrum(rdram, ctx, runtime);
+            callOriginal(rdram, ctx, runtime, s_addresses->willBeNoStrum, s_willBeNoStrum);
             if (decided & kFlip)
                 SET_GPR_U32(ctx, 2, GPR_U32(ctx, 2) ^ 1u);
         }
