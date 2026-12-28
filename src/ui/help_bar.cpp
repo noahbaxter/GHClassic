@@ -405,6 +405,12 @@ namespace gh2
                             ring && poster_meshes::hide(*ring, "ghc_ring.mat"))
                             milo::add(*dir, "Mesh", name, *ring);
                     }
+                // The note engine's mark, for screens past the career's.
+                if (auto ring = poster_meshes::meshBody(*like, "help_box_mid.mat", poster_meshes::ring(),
+                                                        "ghc_engine_ring.mesh", "ghc_ring.mat", nullptr,
+                                                        poster_meshes::kEngineRing);
+                    ring && poster_meshes::hide(*ring, "ghc_ring.mat"))
+                    milo::add(*dir, "Mesh", "ghc_engine_ring.mesh", *ring);
                 // A black disc to go behind a ring where it stands on a
                 // picture (profiles.dta's poster).
                 if (auto disc = poster_meshes::meshBody(*like, "help_box_mid.mat", poster_meshes::ring(0.0f),

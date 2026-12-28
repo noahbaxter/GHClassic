@@ -96,7 +96,10 @@ namespace gh2
         for (const InstrumentIcon &sticker : kInstrumentStickers)
             ark::addFile(std::string("ui/image/gen/ghc_sticker_") + sticker.part + ".png_ps2",
                          std::vector<uint8_t>(sticker.bitmap, sticker.bitmap + sticker.size));
-        // The poster's podium (profiles.dta).
+        // The online board's pictures (leaderboards.dta).
+        for (const InstrumentIcon &icon : kInstrumentIcons)
+            ark::addFile(std::string("ui/image/gen/ghc_icon_") + icon.part + ".png_ps2",
+                         std::vector<uint8_t>(icon.bitmap, icon.bitmap + icon.size));
         for (const InstrumentIcon &icon : kBoardIcons)
             ark::addFile(std::string("ui/image/gen/ghc_board_") + icon.part + ".png_ps2",
                          std::vector<uint8_t>(icon.bitmap, icon.bitmap + icon.size));

@@ -1,0 +1,52 @@
+; The board's answer over every theme's screens, the player rushing past the
+; newspaper: Continue as fast as the screens take it (to the board, out of
+; it to the complete screen, New Song), the answer two seconds after the
+; song, wherever the player has got to. It stays in the corner over
+; whatever comes. GH2's menus accepted, GH1's rejected, the 80s' with no
+; answer.
+(needs gh1 gh80s)
+(songs songs)
+#include common/first_boot.dta
+{set $ghc_switch gh2}
+#include common/board_rush.dta
+(record on gh2_accepted)
+{ghc_board_fake wait {campaigns active}}
+(wait 0.4)
+(press green)
+(wait 0.4)
+(press red)
+(wait 0.4)
+(press green)
+(wait 1.2)
+{ghc_board_fake accepted}
+(wait 5)
+(record off)
+{set $ghc_switch gh1}
+#include common/board_rush.dta
+(record on gh1_rejected)
+{ghc_board_fake wait {campaigns active}}
+(wait 0.4)
+(press green)
+(wait 0.4)
+(press red)
+(wait 0.4)
+(press green)
+(wait 1.2)
+{ghc_board_fake rejected}
+(wait 5)
+(record off)
+{set $ghc_switch gh80s}
+#include common/board_rush.dta
+(record on gh80s_no_answer)
+{ghc_board_fake wait {campaigns active}}
+(wait 0.4)
+(press green)
+(wait 0.4)
+(press red)
+(wait 0.4)
+(press green)
+(wait 1.2)
+{ghc_board_fake none}
+(wait 5)
+(record off)
+(quit)

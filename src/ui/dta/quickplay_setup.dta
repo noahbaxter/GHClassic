@@ -98,22 +98,26 @@
       }
    }
 }
-; The part of a disc song quickplay plays: on bass its bass or rhythm,
-; whichever it has, else guitar. Guitar for a custom song too, whose part is
-; in its files (ghc_custom_start). Read from its co-op audio where it has
-; one, which holds the rhythm stem its own lacks.
-{func ghc_qp_part ($song)
+; A disc song's part besides guitar, bass or rhythm, "" for none. Read from
+; its co-op audio where it has one, which holds the rhythm stem its own lacks.
+{func ghc_disc_second ($song)
    {do
-      ($part guitar)
-      {if {&& {== {custom instrument} bass} {! {custom ours $song}}}
-         {do
-            ($block {if_else {find_exists $syscfg songs $song song_coop} song_coop song})
-            {foreach $track {elem {find $syscfg songs $song $block tracks} 1}
-               {if {find_elem (bass rhythm) {elem $track 0}} {set $part {elem $track 0}}}
-            }
-         }
+      ($part "")
+      ($block {if_else {find_exists $syscfg songs $song song_coop} song_coop song})
+      {foreach $track {elem {find $syscfg songs $song $block tracks} 1}
+         {if {find_elem (bass rhythm) {elem $track 0}} {set $part {elem $track 0}}}
       }
       $part
+   }
+}
+; The part of a disc song quickplay plays: on bass its bass or rhythm,
+; whichever it has, else guitar. Guitar for a custom song too, whose part is
+; in its files (ghc_custom_start).
+{func ghc_qp_part ($song)
+   {do
+      ($part "")
+      {if {&& {== {custom instrument} bass} {! {custom ours $song}}} {set $part {ghc_disc_second $song}}}
+      {if_else {== $part ""} guitar $part}
    }
 }
 ; The song to start set to play that part: a second part is track 1 of the

@@ -558,6 +558,8 @@ set(GHC_GAME_SOURCES
     src/ui/photo_mode.cpp
     src/ui/slider_scale.cpp
     src/ui/song_crown.cpp
+    src/ui/leaderboards.cpp
+    src/ui/run_overlay.cpp
     src/ui/song_progress.cpp
     src/ui/hud_mode.cpp
     src/ui/faceoff_hud.cpp
@@ -657,6 +659,8 @@ target_include_directories(GHClassic PRIVATE "${GHC_SHADER_DIR}")
 # reconfigures.
 set(GHC_DTA_DIR "${CMAKE_CURRENT_BINARY_DIR}/dta")
 file(READ src/ui/dta/lag_panel.dta GHC_LAG_PANEL_DTA)
+file(READ src/ui/dta/leaderboards.dta GHC_LEADERBOARDS_DTA)
+file(READ src/ui/dta/run_overlay.dta GHC_RUN_OVERLAY_DTA)
 file(READ src/ui/dta/highscore_panel.dta GHC_HIGHSCORE_PANEL_DTA)
 file(READ src/ui/dta/main_menu.dta GHC_MAIN_MENU_DTA)
 file(READ src/ui/dta/fast_boot.dta GHC_FAST_BOOT_DTA)
@@ -694,7 +698,7 @@ file(READ src/ui/dta/preshow_guitarist.dta GHC_PRESHOW_GUITARIST_DTA)
 file(READ src/ui/dta/in_song.dta GHC_IN_SONG_DTA)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     src/ui/dta/shared/sfx.dta src/ui/dta/shared/frets.dta src/ui/dta/shared/picker.dta src/ui/dta/shared/box.dta
-    src/ui/dta/lag_panel.dta src/ui/dta/highscore_panel.dta src/ui/dta/main_menu.dta src/ui/dta/fast_boot.dta
+    src/ui/dta/lag_panel.dta src/ui/dta/leaderboards.dta src/ui/dta/run_overlay.dta src/ui/dta/highscore_panel.dta src/ui/dta/main_menu.dta src/ui/dta/fast_boot.dta
     src/ui/dta/locale.dta src/ui/dta/crowd.dta src/ui/dta/sel_character.dta src/ui/dta/quickplay.dta
     src/ui/dta/campaigns.dta src/gh1/menus.dta src/gh1/scripts.dta src/ui/dta/quickplay_pickers.dta
     src/ui/dta/quickplay_setup.dta src/ui/dta/multiplayer.dta src/ui/dta/preshow_guitarist.dta src/ui/dta/in_song.dta
@@ -780,6 +784,9 @@ configure_file(src/ui/zebra_wall_bitmap.h.in "${GHC_DTA_DIR}/zebra_wall_bitmap.h
 file(READ assets/crown/crown.bin GHC_CROWN HEX)
 string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," GHC_CROWN "${GHC_CROWN}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/crown/crown.bin)
+file(READ assets/crown/crown_outlined.bin GHC_CROWN_OUTLINED HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," GHC_CROWN_OUTLINED "${GHC_CROWN_OUTLINED}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/crown/crown_outlined.bin)
 configure_file(src/ui/crown_bitmap.h.in "${GHC_DTA_DIR}/crown_bitmap.h" @ONLY)
 # A settings page's marks for more rows (ui/help_bar.cpp), tools/procedural/chevron.py's bitmaps.
 foreach(GHC_WAY up down)
@@ -841,7 +848,7 @@ option(GHC_DEV_TOOLS "Scenarios, scripted play and autoplay, for local testing" 
 if(NOT GHC_DEV_TOOLS)
     set_source_files_properties(src/dev/scenario.cpp src/dev/bot_frame.cpp src/dev/bot_live.cpp src/dev/judge.cpp
                                 PROPERTIES HEADER_FILE_ONLY ON)
-    set_source_files_properties(src/main.cpp src/game.cpp src/dev/run_log.cpp
+    set_source_files_properties(src/main.cpp src/game.cpp src/dev/run_log.cpp src/ui/leaderboards.cpp
                                 PROPERTIES COMPILE_DEFINITIONS GHC_PLAYER_BUILD)
 endif()
 option(GHC_EXPERIMENTAL "The experimental track: its own name, saves and settings" OFF)

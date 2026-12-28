@@ -771,10 +771,15 @@
          {ghc_pick_panel shut}
          {$c_panel ghc_random}
       )
+      ; The online board for a player signed in (where its art is there to
+      ; draw it), else the local table.
       ({== $option scores}
          {ghc_pick_panel shut}
          {ghc_select}
-         {ghc_scores_panel open}
+         {if_else {&& {exists leaderboards_screen} {ghc_signed_in}}
+            {ghc_board_open}
+            {ghc_scores_panel open}
+         }
       )
       (TRUE
          {switch $option

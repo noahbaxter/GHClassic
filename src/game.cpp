@@ -55,6 +55,7 @@
 #include "ui/controllers.h"
 #include "ui/players.h"
 #include "ui/classic_scene.h"
+#include "ui/leaderboards.h"
 #include "ui/song_crown.h"
 #include "ui/faceoff_hud.h"
 #include "ui/hud_messages.h"
@@ -133,6 +134,7 @@ namespace
         gh2::installGuitarCopy();
         // Before GH1's lists, built from GH2's song list and its type.
         gh2::installSongCrown(runtime, gh2::kSlus21447);
+        gh2::installLeaderboards(runtime);
         // Before the 80s, whose setlist reads its song list scene.
         gh2::installZebraWall();
         gh2::installEighties();
