@@ -278,6 +278,55 @@ FetchContent_Declare(signalsmith-stretch
     GIT_TAG 88061fd4eda56a2353c5d65c74aa3f4ccf76f9da) # 1.4.0, on Linear 0.6.6
 FetchContent_MakeAvailable(signalsmith-linear signalsmith-stretch)
 
+# libcurl, for the online service's requests (src/online/http.cpp): macOS's and
+# Linux's own, so TLS and its certificates are kept up to date by the system.
+# Windows has none to link: curl's is built in, on Windows' own TLS (Schannel)
+# and certificates. Linux's is opened as the game runs, and needs only headers.
+add_library(ghc_curl INTERFACE)
+if(APPLE)
+    target_link_libraries(ghc_curl INTERFACE -lcurl)
+else()
+    if(NOT WIN32)
+        set(GHC_CURL_SUBDIR SOURCE_SUBDIR none)
+    endif()
+    FetchContent_Declare(curl
+        URL https://github.com/curl/curl/releases/download/curl-8_24_0/curl-8.24.0.tar.xz
+        URL_HASH SHA256=fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174
+        ${GHC_CURL_SUBDIR}
+        SYSTEM)
+    set(BUILD_CURL_EXE OFF CACHE BOOL "" FORCE)
+    set(BUILD_LIBCURL_DOCS OFF CACHE BOOL "" FORCE)
+    set(BUILD_MISC_DOCS OFF CACHE BOOL "" FORCE)
+    set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(CURL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
+    set(CURL_USE_SCHANNEL ON CACHE BOOL "" FORCE)
+    set(HTTP_ONLY ON CACHE BOOL "" FORCE)
+    set(CURL_ZLIB OFF CACHE BOOL "" FORCE)
+    set(CURL_BROTLI OFF CACHE BOOL "" FORCE)
+    set(CURL_ZSTD OFF CACHE BOOL "" FORCE)
+    set(CURL_USE_LIBPSL OFF CACHE BOOL "" FORCE)
+    set(CURL_USE_LIBSSH2 OFF CACHE BOOL "" FORCE)
+    set(USE_NGHTTP2 OFF CACHE BOOL "" FORCE)
+    set(USE_LIBIDN2 OFF CACHE BOOL "" FORCE)
+    # Off for curl alone: others' defaults follow it too.
+    set(BUILD_SHARED_LIBS OFF)
+    FetchContent_MakeAvailable(curl)
+    unset(BUILD_SHARED_LIBS)
+    if(WIN32)
+        target_link_libraries(ghc_curl INTERFACE libcurl_static)
+    else()
+        target_include_directories(ghc_curl SYSTEM INTERFACE "${curl_SOURCE_DIR}/include")
+        target_link_libraries(ghc_curl INTERFACE ${CMAKE_DL_LIBS})
+    endif()
+endif()
+# A run's log packed and back, and requests against a server of its own.
+add_executable(online_test EXCLUDE_FROM_ALL tests/online_test.cpp src/online/run_pack.cpp src/online/http.cpp)
+target_include_directories(online_test PRIVATE src)
+target_link_libraries(online_test PRIVATE ghc_curl)
+if(WIN32)
+    target_link_libraries(online_test PRIVATE ws2_32)
+endif()
+
 # Without a disc's generated code, everything above still builds: what CI
 # checks (tools/ghc.py ci).
 file(GLOB GHC_GENERATED_SOURCES CONFIGURE_DEPENDS
@@ -460,6 +509,11 @@ set(GHC_GAME_SOURCES
     src/movie/movie.cpp
     src/movie/pss.cpp
     src/movie/screen.cpp
+    src/online/account.cpp
+    src/online/board_client.cpp
+    src/online/http.cpp
+    src/online/run_file.cpp
+    src/online/run_pack.cpp
     src/save/profiles.cpp
     src/save/best.cpp
     src/save/card.cpp
@@ -858,7 +912,8 @@ target_link_libraries(GHClassic PRIVATE
     vorbisfile
     opusfile
     signalsmith-stretch
-    miniz # libchdr's, for save.bin
+    ghc_curl
+    miniz #libchdr's, for save.bin
 )
 # Calls go through volk's pointers, never a linked loader.
 target_compile_definitions(GHClassic PRIVATE VK_NO_PROTOTYPES)
