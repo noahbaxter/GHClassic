@@ -338,6 +338,55 @@ namespace gh2
                 draw.material.texture = std::move(art);
             return true;
         }
+
+        // Whether taps are drawn flat, as GH1's gems are: on GH1's highway,
+        // its gems its own.
+        bool flatTaps(int style)
+        {
+            return campaigns::gh1Highway() && (style == kNoteVenue || style == kNoteGh1);
+        }
+
+        // A lane's tap (highway/extended/guitar/tap_pieces.h, made from GH2's
+        // shaded gem.tex) in GH1's flat color for the lane: its body on GH1's
+        // gem.tex, one even shade, its lip and its cap's top and ring the
+        // color, the cap's base left white.
+        void flattenTap(std::string_view mat, NotePiece note, DrawCall &draw)
+        {
+            const bool body = mat.ends_with("_gem.mat");
+            if (note.kind != NotePiece::kFret || mat.rfind("tap_", 0u) != 0u || (!body && !mat.ends_with("_cap.mat")))
+                return;
+            const auto art = gh1::highwayGemArt(true);
+            if (!art || art->rgba.empty() || !draw.material.texture)
+                return;
+            // The cap is drawn at twice its texture and unlit: as bright as a
+            // lit gem at this.
+            constexpr float kCap = 0.6f, kPale = 0.25f;
+            // gem.tex is 4 by 2 cells, the lanes' from its third on.
+            const uint32_t cell = 2u + static_cast<uint32_t>(note.index);
+            const uint32_t x = (cell % 4u * 2u + 1u) * art->width / 8u, y = (cell / 4u * 2u + 1u) * art->height / 4u;
+            const uint8_t *texel = &art->rgba[(static_cast<size_t>(y) * art->width + x) * 4u];
+            const float lane[3] = {texel[0] / 255.0f, texel[1] / 255.0f, texel[2] / 255.0f};
+            const auto paint = [&](float *rgb, float shade)
+            {
+                for (int c = 0; c < 3; ++c)
+                    rgb[c] = std::min(1.0f, lane[c] * shade);
+            };
+            static Recolored<int> s_bodies, s_caps;
+            if (body)
+                draw.material.texture = s_bodies(art, note.index,
+                                                 [&](float *rgb)
+                                                 {
+                                                     if (toHsv(rgb).v > 0.0f)
+                                                         paint(rgb, 1.0f);
+                                                 });
+            else
+                draw.material.texture = s_caps(draw.material.texture, note.index,
+                                               [&](float *rgb)
+                                               {
+                                                   if (toHsv(rgb).s >= kPale)
+                                                       paint(rgb, kCap);
+                                               });
+        }
     }
 
     int seatNoteStyle(int seat)
@@ -370,7 +419,7 @@ namespace gh2
 
     bool restyles(int style)
     {
-        return style == kNoteFlat || style == kNoteEyeball || style == kNoteWire || swapsArt(style);
+        return style == kNoteFlat || style == kNoteEyeball || style == kNoteWire || swapsArt(style) || flatTaps(style);
     }
 
     bool drawStyled(const TrackLook &look, std::string_view mesh, std::string_view mat, NotePiece meshOf,
@@ -386,6 +435,8 @@ namespace gh2
             if (swapsArt(look.style) && mat == "gem.mat")
                 if (auto art = gh1::highwayGemArt(look.style == kNoteGh1))
                     draw.material.texture = std::move(art);
+            if (flatTaps(look.style))
+                flattenTap(mat, matOf, draw);
             return false;
         }
     }
