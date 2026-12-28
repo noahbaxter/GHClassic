@@ -261,6 +261,11 @@ namespace gh2::gh1
                 for (const char *mesh : {"guitar.mesh", "guitar_strings.mesh", "guitar_fire.mesh"})
                     if (const auto from = milo::find(*demo, mesh), to = milo::find(*scene, mesh); from && to)
                         scene->bodies[*to] = renamed(demo->bodies[*from], kOldVMat, u.finish.mat);
+                // The fire's mesh only shapes its particles, and every
+                // shipped guitar hides it; the demo's V left it showing.
+                if (const auto fire = milo::find(*scene, "guitar_fire.mesh"))
+                    if (const size_t shows = transEnd(scene->bodies[*fire], 13u) + 4u; shows < scene->bodies[*fire].size())
+                        scene->bodies[*fire][shows] = 0u;
                 Bytes painted(demo->bodies[*demoTex].begin(), demo->bodies[*demoTex].end() - static_cast<std::ptrdiff_t>(old->size()));
                 painted.insert(painted.end(), old->begin(), old->end());
                 milo::add(*scene, "Tex", name, std::move(painted));
