@@ -165,6 +165,22 @@ namespace gh2
             script::run(rdram, ctx, runtime, "{streak_counter_enter}");
             args.restore(ctx);
         }
+
+        // A restart, which leaves the HUD up: no streak, each counter in
+        // behind its shell at once, not sliding there as the song begins.
+        struct HudResetTag;
+        void onHudReset(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const EntryArgs args(ctx);
+            for (auto &[display, counter] : s_counters)
+            {
+                counter.streak = counter.showing = counter.run = 0;
+                counter.shown = false;
+                counter.out = 0.0f;
+            }
+            script::run(rdram, ctx, runtime, "{streak_counter_clear}");
+            args.restore(ctx);
+        }
     }
 
     void installStreakCounter(PS2Runtime &runtime, const Addresses &addresses)
@@ -176,6 +192,7 @@ namespace gh2
         script::addCommand("ghc_streak_counter_icon", streakCounterIcon);
         script::addCommand("ghc_streak_counter_digit", streakCounterDigit);
         EntryHook<HudEnterTag>::install(runtime, addresses.hudPanelEnter, onHudEnter);
+        EntryHook<HudResetTag>::install(runtime, addresses.hudPanelReset, onHudReset);
         EntryHook<SetScoreTag>::install(runtime, addresses.bandScoreDisplaySetScore, onSetScore);
         EntryHook<SetDigitMatTag>::install(runtime, addresses.bandScoreDisplaySetDigitMat, onSetDigitMat);
         ark::addMade(streak_counter::kScenePath, streak_counter::makeScene);

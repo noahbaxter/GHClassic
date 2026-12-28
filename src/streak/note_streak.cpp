@@ -25,6 +25,15 @@ namespace gh2
             script::run(rdram, ctx, runtime, "{note_streak_enter}");
             args.restore(ctx);
         }
+
+        // A restart, which leaves the HUD up: the band's own count from 0.
+        struct HudResetTag;
+        void onHudReset(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const EntryArgs args(ctx);
+            script::run(rdram, ctx, runtime, "{note_streak_break}");
+            args.restore(ctx);
+        }
     }
 
     void installNoteStreak(PS2Runtime &runtime, const Addresses &addresses)
@@ -35,5 +44,6 @@ namespace gh2
             locale::addExpression(count, std::string("{sprint $") + count + " \" NOTE STREAK!\"}");
         locale::add("note_streak_faceoff", "NOTE STREAK!");
         EntryHook<HudEnterTag>::install(runtime, addresses.hudPanelEnter, onHudEnter);
+        EntryHook<HudResetTag>::install(runtime, addresses.hudPanelReset, onHudReset);
     }
 }
