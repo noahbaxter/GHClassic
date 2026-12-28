@@ -63,7 +63,11 @@
 (wait 0.5)
 (expect {options get_lefty 1} 1)
 (expect {options get_lefty 0} 0)
-; Red is back to the pause menu.
+; Red is back to P2's poster, and again to the pause menu.
+(press red guitar2)
+(wait_screen ghc_user_screen 10)
+(wait 0.5)
+(expect {ghc_profile_panel get seat} 1)
 (press red guitar2)
 (wait_screen pause_screen 10)
 (quit)

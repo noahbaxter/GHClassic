@@ -443,6 +443,7 @@ set(GHC_GAME_SOURCES
     src/gameplay/engine/stray_strums.cpp
     src/gameplay/engine/strum_limit.cpp
     src/gameplay/engine/sustain_release.cpp
+    src/gameplay/engine/tally.cpp
     src/gameplay/engine/track_start.cpp
     src/gameplay/engine/whammy_hold.cpp
     src/gameplay/extended/guitar/gem_kinds.cpp

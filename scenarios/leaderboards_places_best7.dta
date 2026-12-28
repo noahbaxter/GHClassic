@@ -1,0 +1,30 @@
+; Your row at each place, forced, with your saved best #7, off the podium:
+; up to it, past it, then #3, #2 and #1. Pinned, the best stays over you
+; until you pass it.
+#include common/first_boot.dta
+{run_overlay force_place 10}
+{leaderboards stand_in_percent 25}
+{leaderboards stand_in_best 7}
+#include common/board_autoplay.dta
+(wait_until {> {player0 score} 0} 60)
+(wait 1.5)
+(shot 1_p11)
+{run_overlay force_place 8}
+(wait 1)
+(shot 2_p9)
+{run_overlay force_place 7}
+(wait 1)
+(shot 3_p8)
+{run_overlay force_place 6}
+(wait 1)
+(shot 4_p7)
+{run_overlay force_place 2}
+(wait 1)
+(shot 5_p3)
+{run_overlay force_place 1}
+(wait 1)
+(shot 6_p2)
+{run_overlay force_place 0}
+(wait 1)
+(shot 7_p1)
+(quit)

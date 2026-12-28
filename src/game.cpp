@@ -75,6 +75,7 @@
 #include "ui/menus.h"
 #include "ui/meta_music.h"
 #include "ui/photo_mode.h"
+#include "ui/run_overlay.h"
 #include "ui/song_progress.h"
 #include "ui/slider_scale.h"
 #include "movie/movie.h"
@@ -192,6 +193,7 @@ namespace
         gh2::installSongProgress(runtime, gh2::kSlus21447);
         gh2::installFaceoffHud(runtime, gh2::kSlus21447);
         gh2::installHudMessages(runtime, gh2::kSlus21447);
+        gh2::run_overlay::install(runtime, gh2::kSlus21447);
         gh2::installFontBake();
         gh2::installNoteEngine(runtime, gh2::kSlus21447);
         // Under lane_hits' OnMiss, which may still make a miss a hit.

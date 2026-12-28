@@ -23,12 +23,6 @@
 (wait_screen game_settings_screen)
 (wait 1.5)
 (shot {sprint "main-gameplay-" $look})
-{set $ghc_hud_seat 0}
-{set $ghc_hud_back options_screen}
-{ui goto_screen ghc_hud_screen}
-(wait_screen ghc_hud_screen)
-(wait 1.5)
-(shot {sprint "main-hud-" $look})
 {lag_panel set from_panel options_panel}
 {ui goto_screen lag_screen}
 (wait_screen lag_screen)
@@ -48,6 +42,21 @@
 (press star_power guitar)
 (wait 1)
 (shot {sprint "main-start_menu-" $look})
+(press down guitar)
+(wait 0.3)
+(press down guitar)
+(wait 0.3)
+(press down guitar)
+(wait 0.3)
+(press green guitar)
+(wait 1)
+(shot {sprint "main-hud-" $look})
+(press star_power guitar)
+(wait 1)
+(press star_power guitar)
+(wait 1)
+(press green guitar)
+(wait 1)
 (press green guitar)
 (wait_screen ghc_profile_screen 10)
 (wait 1.5)

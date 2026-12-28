@@ -150,6 +150,8 @@ namespace gh2::settings
             {"boot", Type::kChoice, 0, 2, 1, kPartAuto, "auto true false"},
             {"song_loading", Type::kChoice, 0, 2, 1, kPartAuto, "auto true false"},
             {"saving", Type::kChoice, 0, 2, 1, kPartAuto, "auto true false"},
+            {"ladder_pin_best", Type::kBool, 0, 1, 1, 0},
+            {"ladder", Type::kChoice, 0, 2, 1, kLadderOff, "off minimal full"},
         };
 
         const Entry *entryNamed(const std::string &name)

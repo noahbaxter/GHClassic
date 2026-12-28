@@ -24,6 +24,7 @@
 #include "host/song_log.h"
 #include "milo/layout.h"
 #include "settings/latency.h"
+#include "ui/run_overlay.h"
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
 
@@ -144,16 +145,7 @@ namespace gh2
                         run_log::press(port, bit, ms + clockShiftMs());
                 }
                 if (port == 0)
-                {
-                    run_log::pad(pressed, lx, ly, rx, ry);
-                    // What this read saw change, at the times it was judged by.
-                    for (uint16_t bit = 0; bit < 16u; ++bit)
-                    {
-                        const float ms = changedMs(0, static_cast<uint16_t>(1u << bit));
-                        if (!std::isnan(ms))
-                            run_log::press(bit, ms + clockShiftMs());
-                    }
-                }
+                    run_overlay::pad(pressed);
                 ps2_stubs::setPadOverrideState(static_cast<uint16_t>(~pressed), lx, ly, rx, ry);
                 ps2_stubs::scePadRead(rdram, ctx, runtime);
             }
@@ -269,6 +261,7 @@ namespace gh2
             log::screen(name.c_str());
             song_log::screen(rdram, ctx, runtime, name);
             run_log::screen(name);
+            run_overlay::screen(name);
             songScreen(name == "game_screen" || name == "practice_game_screen" ||
                                name == "ghc_practice_again_screen"
                            ? SongScreen::kPlaying

@@ -78,7 +78,7 @@ namespace gh2
                     settings::set(settings::kPerfOverlay, static_cast<int>(call.number(3)));
                 return {static_cast<uint32_t>(settings::get(settings::kPerfOverlay)), script::kInt};
             }
-            // The rest, on the Video, Audio and Gameplay pages: each its values
+            // The rest, on the Video, Audio, Gameplay and HUD pages: each its values
             // in the order stepped, a switch's two where none are given.
             struct Row
             {
@@ -99,6 +99,8 @@ namespace gh2
                 {"maintain_pitch", settings::kMaintainPitch, {}},
                 {"star_power_overlap", settings::kStarPowerOverlap, {}},
                 {"loading", settings::kLoading, {}},
+                {"ladder", settings::kLadder, {settings::kLadderOff, settings::kLadderMinimal, settings::kLadderFull}},
+                {"ladder_pin_best", settings::kLadderPinBest, {}},
             };
             const auto it = std::find_if(kRows.begin(), kRows.end(), [&](const Row &r) { return row == r.name; });
             if (it == kRows.end())

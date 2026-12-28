@@ -1,0 +1,22 @@
+; An easy chart's stand-in board, where many runs tie (#1 and whoever
+; matches it, and runs level with the one above): on autoplay you climb
+; past each tied group only once you beat it, never on a level score.
+#include common/first_boot.dta
+{run_overlay on}
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty easy}
+{{game get_player_config 0} set autoplay TRUE}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait 8)
+(record on opening)
+(wait 9)
+(record off)
+(wait_until {< {run_overlay place} {'-' {run_overlay size} 1}} 240)
+(record on climb)
+(wait 30)
+(record off)
+(expect {< {run_overlay place} {'-' {run_overlay size} 4}} TRUE)
+(quit)

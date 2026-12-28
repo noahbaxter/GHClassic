@@ -4,6 +4,7 @@
 
 #include "gameplay/engine/no_fail.h"
 #include "gameplay/engine/note_engine.h"
+#include "gameplay/engine/tally.h"
 #include "guest.h"
 #include "hook.h"
 #include "host/input.h"
@@ -11,7 +12,6 @@
 #include "save/profiles.h"
 #include "save/save.h"
 #include "script.h"
-#include "ui/judgements.h"
 
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
@@ -214,7 +214,7 @@ namespace gh2::save
                 // As the campaign hub's full combos: every gem hit in one streak.
                 run.fullCombo = hit > 0u && passed == 0u && run.streak == hit;
                 run.failed = failedThisPlay();
-                const tiers::Tally timing = judgements::tally(seat);
+                const tiers::Tally timing = tally::of(seat);
                 run.accuracy = timing.accuracy();
                 run.clear = run.fullCombo ? timing.clear() : 0u;
                 std::copy(timing.counts.begin(), timing.counts.end(), run.tiers.begin());

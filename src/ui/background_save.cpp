@@ -365,10 +365,9 @@ namespace gh2::background_save
                 its.sounded = true;
                 const R5900Context saved = *ctx;
                 script::run(rdram, ctx, runtime,
-                            // The store's buy (career.dta): cash_award is in
-                            // the song's bank, cash_award.cue in the menus';
-                            // only the loaded one plays.
-                            tick ? "{play_sfx cash_award} {play_sfx cash_award.cue}" : "{play_sfx button_error}");
+                            // The store's buy (career.dta), in the menus'
+                            // bank and a song's (run_overlay.cpp).
+                            tick ? "{play_sfx cash_award.cue}" : "{play_sfx button_error}");
                 *ctx = saved;
             }
             const float px = 2.0f / 1080.0f;
