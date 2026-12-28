@@ -1,22 +1,31 @@
 ; A song started with the service down and finished with it back (stopped from
 ; outside after "signed_in" is printed, started again after "notes_on"):
-; nothing timed it, so it is not sent, and the newspaper keeps the streak.
+; nothing timed it, so the run is void seconds in, said on the highway, it is
+; not sent, and the newspaper says why.
 #include common/board_online_signin.dta
 (print signed_in 1)
 (wait 8)
 {gamecfg set mode quickplay}
 {game set_song jessica}
 {{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
 {game set_quickplay}
 {ui goto_screen loading_screen}
 (wait_screen game_screen 60)
-(wait_until {> {ghc_play gems} 0})
-{ghc_play play 0 {ghc_play gems}}
+(wait_until {run_overlay voided} 60)
+(wait 0.7)
+(shot no_connection)
 (wait_until {> {taskmgr seconds} 15} 60)
 (print notes_on 1)
+; A pause after that is not the reason.
+(press start)
+(wait_screen pause_screen 20)
+(wait 1)
+(press start)
 (wait_screen endgame_screen 600)
 (wait_until {!= {ghc_board_place 0} 0} 60)
-(expect {ghc_board_place 0} -1)
+; -10: no time from the service (run_log.cpp's s_place).
+(expect {ghc_board_place 0} -10)
 (wait 2)
-(shot streak)
+(shot newspaper)
 (quit)

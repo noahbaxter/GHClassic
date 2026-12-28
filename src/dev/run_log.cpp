@@ -1,6 +1,7 @@
 #include "dev/run_log.h"
 
 #include "build_info.h"
+#include "content/song_speed.h"
 #include "custom/library.h"
 #include "custom/song_files.h"
 #include "custom/songs.h"
@@ -25,6 +26,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -48,6 +50,12 @@ namespace gh2::run_log
         using run_pack::Entry;
 
         constexpr float kNone = std::numeric_limits<float>::quiet_NaN();
+        // Why a run is on no board (s_place's, kWords): its session over, the
+        // service saying it is wrong, a pause, no time from the service, a
+        // song that took longer than it should, or anything else, no answer too.
+        constexpr int kSignedOut = -4, kRejected = -8, kPaused = -9, kLost = -10, kLate = -11, kUnsent = -12;
+        // How much longer it may take: the service's own (clock.js, LATE_MS).
+        constexpr float kLateMs = 4000.0f;
 
         // Recording, a player each: the song's log so far, from their
         // matcher's first poll.
@@ -60,8 +68,11 @@ namespace gh2::run_log
             // The song timed by the online service, from the first note's hit
             // window to the last's end: whether each has come.
             std::shared_ptr<board_client::SongClock> clock;
+            std::string controller; // what it was played on as that began
             bool notesOn = false, clockAsked = false, notesOver = false;
             float notesOnMs = 0.0f;
+            std::chrono::steady_clock::time_point notesOnAt{};
+            int untimed = 0; // kSignedOut, kLost or kLate once the service will not take its time
             // The press waiting to be read when the frame's passes were first
             // checked, held for the frame's read to write.
             bool unreadSeen = false;
@@ -100,10 +111,28 @@ namespace gh2::run_log
             return none;
         }();
 
+        // Told as it is known, not left for the results: no time from the
+        // service, or a song already too late for it.
+        void checkTime(Recorder &seat, float ms)
+        {
+            if (!seat.clock || seat.untimed != 0 || s_paused)
+                return;
+            const std::chrono::duration<float, std::milli> took = std::chrono::steady_clock::now() - seat.notesOnAt;
+            const float should = (ms - seat.notesOnMs) * 100.0f / static_cast<float>(song_speed::playing());
+            const auto why = board_client::untimed(seat.clock);
+            seat.untimed = why == board_client::Untimed::kSignedOut            ? kSignedOut
+                           : why == board_client::Untimed::kLost               ? kLost
+                           : !seat.notesOver && took.count() > should + kLateMs ? kLate
+                                                                               : 0;
+            if (seat.untimed != 0)
+                run_overlay::voidRun(seat.untimed == kSignedOut ? "SIGNED OUT" : seat.untimed == kLost ? "OFFLINE" : "SLOWDOWN");
+        }
+
         // Each poll: the first note's time to start the clock at (onUiPoll
         // does), and the last's to end it.
         void timeNotes(Recorder &seat, const guest::GuitarTrackWatcherImpl &watcher, float ms)
         {
+            checkTime(seat, ms);
             if (seat.notesOver)
                 return;
             const auto gems = watcher.gems();
@@ -114,6 +143,7 @@ namespace gh2::run_log
             {
                 seat.notesOn = true;
                 seat.notesOnMs = ms;
+                seat.notesOnAt = std::chrono::steady_clock::now();
             }
             if (const guest::GameGem last = gems[count - 1]; ms > last.ms() + last.lengthMs() + watcher.slop())
             {
@@ -144,7 +174,9 @@ namespace gh2::run_log
                     seat.buf.clear();
                     s_paused = false;
                     seat.clock.reset();
+                    seat.controller.clear();
                     seat.notesOn = seat.clockAsked = seat.notesOver = false;
+                    seat.untimed = 0;
                 }
                 seat.lastMs = ms;
                 seat.recording = true;
@@ -242,7 +274,7 @@ namespace gh2::run_log
 
         // What the newspaper says of a run the board did not place, by its
         // answer's verdict: the run being wrong, or what the player can do
-        // about it. Any other is the streak, its reason in the log alone.
+        // about it. Any other is the last, its reason in the log alone.
         // DRAFT copy: Noah writes the real words, here and nowhere else.
         struct Words
         {
@@ -251,20 +283,24 @@ namespace gh2::run_log
         };
         constexpr Words kWords[] = {
             {-3, "outdated", "Client update required"},
-            {-4, "signedout", "Sign in again"},
-            {-8, "rejected", "Run rejected"},
-            {-9, "paused", "No pausing!"}, // not sent, so no service's
+            {kSignedOut, "signedout", "Sign in again"},
+            {kRejected, "rejected", "Run rejected"},
+            {kPaused, "paused", "No pausing!"}, // not sent, so no service's
+            {kLost, "untimed", "No connection!"},
+            {kLate, "pace", "Game ran too slow!"},
+            {kUnsent, "", "Couldn't submit score"},
         };
 
         int placeOf(const board_client::Answer &answer)
         {
-            if (answer.verdict == "accepted" && answer.place > 0u)
-                return static_cast<int>(answer.place);
-            // Not timed at its speed is wrong too; a setting only keeps it
-            // off the boards.
-            const std::string verdict = answer.code == "pace" ? "rejected" : answer.code == "settings" ? "unranked" : answer.verdict;
+            // One past the thousands is on the board with no place to say.
+            if (answer.verdict == "accepted")
+                return answer.place > 0u ? static_cast<int>(answer.place) : -1;
+            // Not at its speed is lag, for anyone honest; a setting only keeps
+            // it off the boards.
+            const std::string verdict = answer.code == "pace" ? "pace" : answer.code == "settings" ? "" : answer.verdict;
             const auto at = std::find_if(std::begin(kWords), std::end(kWords), [&](const Words &words) { return verdict == words.verdict; });
-            return at != std::end(kWords) ? at->place : -1;
+            return at != std::end(kWords) ? at->place : kUnsent;
         }
 
         std::string lineFor(int place)
@@ -427,8 +463,9 @@ namespace gh2::run_log
             if (!board_client::signedIn(profile) || !canRank(call.symbol(2), static_cast<int>(call.number(3))))
                 return {};
             Recorder &recorder = s_seats[size_t(seat)];
+            recorder.controller = save::onlineController(seat);
             recorder.clock = board_client::startClock(
-                *profile, save::playedKey(call.symbol(4), call.symbol(5), call.symbol(6), save::seatController(seat)),
+                *profile, save::playedKey(call.symbol(4), call.symbol(5), call.symbol(6), recorder.controller),
                 recorder.notesOnMs);
             return {};
         }
@@ -455,17 +492,24 @@ namespace gh2::run_log
             // theirs: the icon alone.
             Shown shown{seat, call.symbol(12), solo && mode != "career"};
             const bool whole = canRank(mode, players);
-            const bool ranked = whole && !s_paused && !lost;
-            const std::string controller = save::seatController(seat);
+            const bool ranked = whole && !s_paused && recorder.untimed == 0 && !lost;
+            const std::string controller = recorder.controller.empty() ? save::onlineController(seat) : recorder.controller;
             const auto profile = save::seatProfile(seat);
-            // The one run not sent that would leave a signed-in player guessing.
-            if (s_paused && !lost && shown.worded && recorder.clock)
-                s_worded = true, s_place = -9;
+            // Not sent, which would leave a player signed in as it began
+            // guessing: said, with a cross unless it was their own pause. Its
+            // timing went first if both did (checkTime), as the ladder has it.
+            if (const int why = recorder.untimed != 0 ? recorder.untimed : s_paused ? kPaused : 0; !lost && why != 0 && recorder.clock)
+            {
+                if (shown.worded)
+                    s_worded = true, s_place = why;
+                if (why != kPaused)
+                    s_icons[size_t(seat)] = {shown.theme, true};
+            }
             // A play counts whether or not the run ranks or beats anything.
             if (profile && whole && !lost)
                 board_client::played(*profile, save::onlineKey(song, difficulty, part, controller));
             const std::string unranked = mode + ", " + std::to_string(players) + "p" + (s_paused ? ", paused" : "") +
-                                         (lost ? ", failed" : "");
+                                         (recorder.untimed != 0 ? ", untimed" : "") + (lost ? ", failed" : "");
             if (!ranked)
             {
                 std::cerr << "[runlog] not ranked: " << unranked << std::endl;
@@ -525,7 +569,7 @@ namespace gh2::run_log
                 return {};
             const uint32_t score = mode == "multi_fo" ? board_client::kUnscored : static_cast<uint32_t>(call.number(7));
             const auto board = [&](const std::string &of) { return save::onlineKey(song, of, part, controller) + (failed ? ".failed" : ""); };
-            shown.ranked = !board_client::beaten(*profile, board(board_client::kAllDifficulties), score);
+            shown.ranked = !board_client::beaten(*profile, board(board_client::kAll), score);
             submit(*run, board(difficulty), score, timing.accuracy(), chart, recorder.clock, path, *profile, shown);
             return {};
         }
