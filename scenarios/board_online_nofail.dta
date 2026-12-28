@@ -1,0 +1,15 @@
+; No Fail's run against a dev service (see board_online_play): nobody plays, the
+; meter runs out and the song plays on to its end. The run is sent to the board
+; of failed runs and the service accepts it there, a place of its own.
+#include common/board_online_signin.dta
+{no_fail 1}
+{gamecfg set mode quickplay}
+{game set_song jessica}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_screen endgame_screen 600)
+(wait_until {> {ghc_board_place 0} 0} 120)
+(expect {ghc_board_place 0} 1)
+(quit)

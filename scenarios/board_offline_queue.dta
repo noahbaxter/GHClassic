@@ -1,0 +1,20 @@
+; Phase one of the run that waits out an outage (board_offline_resume.dta is
+; phase two): signed in on a dev service, a song is played and timed, and the
+; service is stopped from outside as the run is about to be sent (once the log
+; says "sent to"). The newspaper still shows, the icon gives up after a minute
+; and the game goes on retrying. The run stays in the outbox on disk.
+#include common/board_online_signin.dta
+{gamecfg set mode quickplay}
+{game set_song jessica}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+{ghc_play play 0 {ghc_play gems}}
+(wait_screen endgame_screen 600)
+(wait 3)
+; Still waiting; after a minute, the streak.
+(expect {ghc_board_place 0} 0)
+(wait 75)
+(quit)

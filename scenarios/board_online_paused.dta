@@ -1,0 +1,28 @@
+; A signed-in player's song paused mid-song, against a dev service (see
+; board_online_play): the pause voids the run, nothing is sent, and the
+; newspaper says so rather than leave the player wondering.
+#include common/board_online_signin.dta
+{run_overlay on}
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{song_speed set 200}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {>= {player0 score} 24000} 180)
+(press start)
+(wait_screen pause_screen 20)
+(wait 0.5)
+(press start)
+(wait_screen game_screen 20)
+(wait 1)
+(expect {run_overlay voided} 1)
+(wait_screen endgame_screen 600)
+(wait 1.5)
+; -9: a pause voided it (run_log.cpp's s_place).
+(expect {ghc_board_place 0} -9)
+(expect {ghc_board_line -9} "No pausing!")
+(shot online_paused)
+(quit)

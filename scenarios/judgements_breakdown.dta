@@ -1,7 +1,6 @@
-; The breakdown's Accuracy, average offset and, under their header, the
-; judgement score and timing counts, while judgements show; the stock page
-; without them. The live bot strumming
-; around each gem, for counts in more than one tier.
+; The breakdown's judgement score and timing counts, under their header, while
+; judgements show; Accuracy and the average offset either way. The live bot
+; strumming around each gem, for counts in more than one tier.
 #include common/first_boot.dta
 {ghc_judgements shown 0 TRUE}
 {ghc_bot_live jitter 30}
@@ -27,7 +26,7 @@
 (wait 1)
 (record off)
 (shot gh2_bottom)
-; Off: the rows gone, the sections back where they were.
+; Off: the judgements gone, the sections up under what is left.
 {ghc_judgements shown 0 FALSE}
 {ui goto_screen endgame_screen}
 (wait_screen endgame_screen)
@@ -36,6 +35,10 @@
 {ui goto_screen endgame_stats_screen}
 (wait_screen endgame_stats_screen)
 (wait 1)
-(expect {{endgame_stats_panel find ghc_timing_accuracy.lbl} showing} 0)
+(expect {{endgame_stats_panel find ghc_timing_accuracy.lbl} showing} 1)
+(expect {{endgame_stats_panel find ghc_timing_offset.lbl} showing} 1)
+(expect {{endgame_stats_panel find ghc_timing_offset_value.lbl} showing} 1)
+(expect {{endgame_stats_panel find ghc_timing_head.lbl} showing} 0)
+(expect {{endgame_stats_panel find ghc_timing_score.lbl} showing} 0)
 (shot gh2_off)
 (quit)

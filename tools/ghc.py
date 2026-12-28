@@ -679,7 +679,11 @@ def arm(out, scenario=None, speed=None, secs=30, disc=None, shot_every=60, env=N
     from PIL import Image
 
     out = Path(out)
-    shutil.rmtree(out, ignore_errors=True)
+    # GHC_KEEP_RUN: the folder's saves stay, for a run that starts from
+    # another's (a run waiting in the outbox, board_offline_resume.dta).
+    if not os.environ.get("GHC_KEEP_RUN"):
+        shutil.rmtree(out, ignore_errors=True)
+    shutil.rmtree(out / "frames", ignore_errors=True)
     (out / "frames").mkdir(parents=True)
     # A scenario's (songs <folder>) steps, beside it: custom songs are
     # scanned at boot, before any step runs. --set's folders still wins.
@@ -715,11 +719,15 @@ def arm(out, scenario=None, speed=None, secs=30, disc=None, shot_every=60, env=N
     cmd += [*([] if "boot=true" in settings else ["--fast-boot"]), "--seed", "1", "--hidden", "--mute", "--save", str(out / "save.bin"),
             "--settings", str(out / "settings.ini"), "--shots", str(out / "frames"), "--shot-every", str(shot_every)]
 
+    # Never the players' service, nor a browser signed in to it: a dev one
+    # named by GHC_BOARD_URL, else a port nothing answers on.
+    game_env = {"GHC_BOARD_URL": "http://127.0.0.1:9", **os.environ, "GHC_NO_BROWSER": "1"}
+
     # Frames are named by seconds since here, on the clock their mtimes use.
     start = time.time()
     with open(out / "run.log", "wb") as log:
         # Recording, in a group of its own with its ffmpegs.
-        proc = subprocess.Popen(cmd, cwd=out, stdout=log, stderr=subprocess.STDOUT,
+        proc = subprocess.Popen(cmd, cwd=out, env=game_env, stdout=log, stderr=subprocess.STDOUT,
                                 start_new_session=bool(record) and not WINDOWS)
     try:
         proc.wait(timeout=secs)

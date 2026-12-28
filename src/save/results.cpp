@@ -282,9 +282,32 @@ namespace gh2::save
                (speed == 100 ? "" : ".s" + std::to_string(speed));
     }
 
+    std::string onlineKey(const std::string &song, const std::string &difficulty, const std::string &part,
+                          const std::string &controller)
+    {
+        const std::string key = playedKey(song, difficulty, part, controller);
+        const auto name = s_namer ? s_namer(song) : std::nullopt;
+        return name ? name->online() + key.substr(name->song.size()) : key;
+    }
+
+    std::string boardKey(const std::string &song, const std::string &difficulty, const std::string &part,
+                         const std::string &controller, bool gh1, int speed)
+    {
+        const auto name = s_namer ? s_namer(song) : std::nullopt;
+        const std::string played = name && part == "guitar" ? name->lead : part;
+        return bestKey(name ? name->online() : gameOfSong(song) + '.' + song,
+                       noteEngineName(gh1 ? NoteEngine::kGh1 : NoteEngine::kGh2), played, difficulty, controller) +
+               (speed == 100 ? "" : ".s" + std::to_string(speed));
+    }
+
     std::string seatController(int seat)
     {
         return seatPad(seat) ? "gamepad" : "guitar";
+    }
+
+    std::string onlineController(int seat)
+    {
+        return seatHas(seat, "keyboard") ? "keyboard" : seatController(seat);
     }
 
     void installResults(PS2Runtime &runtime, const Addresses &addresses)
