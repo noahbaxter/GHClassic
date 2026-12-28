@@ -903,6 +903,10 @@ if(APPLE)
     # MoltenVK rides in the bundle, where vulkan_frontend.cpp points SDL.
     set(GHC_MOLTENVK "${moltenvk_SOURCE_DIR}/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib")
     target_sources(GHClassic PRIVATE assets/icon.icns assets/icon_macos.png "${GHC_MOLTENVK}")
+    # Apart, as the game's precompiled headers are C++.
+    add_library(ghc_macos STATIC src/host/no_window_restore.m)
+    target_link_libraries(ghc_macos PUBLIC "-framework Foundation")
+    target_link_libraries(GHClassic PRIVATE ghc_macos)
     set_source_files_properties(assets/icon.icns assets/icon_macos.png
         PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     set_source_files_properties("${GHC_MOLTENVK}" PROPERTIES MACOSX_PACKAGE_LOCATION Frameworks)
