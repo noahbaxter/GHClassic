@@ -231,6 +231,7 @@ namespace gh2
         uint32_t beatMatchSetPracticeSpeed; // BeatMatch::SetPracticeSpeed(float)
         uint32_t gameConfigGetSongText;     // GameConfig::GetSongText, {game get_song_text}'s
         uint32_t playerMatcherGetSongMs;
+        uint32_t playerMatcherPoll;         // PlayerMatcher::Poll(float, const SongPos &)
         uint32_t ghUtlInit;        // where GH2 registers its DataFuncs
         uint32_t metaInit;
         uint32_t progressiveScanCheck;
@@ -687,6 +688,7 @@ namespace gh2
         .beatMatchSetPracticeSpeed = 0x1224f0u,
         .gameConfigGetSongText = 0x126310u,
         .playerMatcherGetSongMs = 0x115738u,
+        .playerMatcherPoll = 0x115758u,
         .ghUtlInit = 0x11fbf0u,
         .metaInit = 0x133f78u,
         .progressiveScanCheck = 0x100058u,
