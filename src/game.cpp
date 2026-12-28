@@ -116,6 +116,7 @@
 #include "synth/synth.h"
 #include "settings/video_options.h"
 #include "gameplay/engine/star_power_overlap.h"
+#include "gameplay/engine/all_notes_stars.h"
 #include "gameplay/engine/long_charts.h"
 #include "gameplay/engine/no_autoplay.h"
 #include "gameplay/engine/no_fail.h"
@@ -218,6 +219,7 @@ namespace
         gh2::preview_song::installInput(runtime, gh2::kSlus21447);
         gh2::installNoFail(runtime, gh2::kSlus21447);
         gh2::installLongCharts(runtime, gh2::kSlus21447);
+        gh2::installAllNotesStars(runtime, gh2::kSlus21447);
         gh2::installTourOrHigher(runtime, gh2::kSlus21447);
         gh2::installNoteSpeed(runtime, gh2::kSlus21447);
         gh2::installSongMenus();

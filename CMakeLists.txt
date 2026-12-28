@@ -428,6 +428,7 @@ set(GHC_GAME_SOURCES
     src/formats/md5.cpp
     src/formats/midi.cpp
     src/formats/sng.cpp
+    src/gameplay/engine/all_notes_stars.cpp
     src/gameplay/engine/gh1/scoring.cpp
     src/gameplay/engine/gh1/star_power.cpp
     src/gameplay/engine/gh1/watcher.cpp

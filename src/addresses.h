@@ -197,6 +197,10 @@ namespace gh2
         uint32_t enterAsksPracticeBounds;     // where GamePanel::Enter's GetPracticeBounds returns to
         uint32_t enterAsksBarAhead;           // and its MeasureBeatTickToTick, of the bar before the start's
         uint32_t measureBeatTickToTick;       // MeasureMap::MeasureBeatTickToTick(int, int, int)
+        uint32_t playerGetNumStars;      // Player::GetNumStars() const
+        uint32_t playerGetPercentHit;    // Player::GetPercentHit() const, 0 to 100
+        uint32_t performerGetNumStars;   // Performer::GetNumStars() const, a co-op band's
+        uint32_t performerGetPercentHit; // Performer::GetPercentHit() const, over every player's notes
         uint32_t performerGetMultiplier; // Performer::GetMultiplier
         uint32_t starPowerHit;           // StarPower::Hit
         uint32_t starPowerMissOrPass;    // StarPower::MissOrPass
@@ -657,6 +661,10 @@ namespace gh2
         .enterAsksPracticeBounds = 0x106938u,
         .enterAsksBarAhead = 0x1069c0u,
         .measureBeatTickToTick = 0x2cd258u,
+        .playerGetNumStars = 0x112a28u,
+        .playerGetPercentHit = 0x1129a0u,
+        .performerGetNumStars = 0x10f480u,
+        .performerGetPercentHit = 0x10f0a8u,
         .performerGetMultiplier = 0x10f1a0u,
         .starPowerHit = 0x11e2b8u,
         .starPowerMissOrPass = 0x11e6a8u,

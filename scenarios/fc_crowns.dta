@@ -21,6 +21,8 @@
 (wait 1)
 (expect {ghc_full_combo} 1)
 (expect {{endgame_panel find ghc_fc.mesh} showing} 1)
+; Every note is five stars, where this song's score is four.
+(expect {player0 num_stars} 5)
 (shot gh2_fc_results)
 {endgame_stats_screen set prev_screen {ui current_screen}}
 {ui goto_screen endgame_stats_screen}
@@ -39,6 +41,7 @@
 (wait_screen endgame_screen 120)
 (wait 1)
 (expect {player0 gems_passed} 1)
+(expect {< {player0 num_stars} 5} 1)
 (expect {ghc_full_combo} 0)
 (expect {{endgame_panel find ghc_fc.mesh} showing} 0)
 (expect {{endgame_panel find ghc_star5.lbl} showing} 0)
@@ -63,6 +66,7 @@
 (wait_screen endgame_screen 120)
 (wait 1)
 (expect {player0 gems_passed} 0)
+(expect {player0 num_stars} 5)
 (expect {ghc_full_combo} 0)
 (expect {{endgame_panel find ghc_star5.lbl} showing} 1)
 (shot gh2_all_hit_results)
@@ -76,6 +80,7 @@
 (wait_screen endgame_screen 120)
 (wait 1)
 (expect {{endgame_panel find ghc_fc.mesh} showing} 1)
+(expect {player0 num_stars} 5)
 (shot gh1_fc_results)
 {endgame_stats_screen set prev_screen {ui current_screen}}
 {ui goto_screen endgame_stats_screen}
