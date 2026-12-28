@@ -113,9 +113,11 @@
 #include "synth/synth.h"
 #include "settings/video_options.h"
 #include "gameplay/engine/star_power_overlap.h"
+#include "gameplay/engine/long_charts.h"
 #include "gameplay/engine/no_autoplay.h"
 #include "gameplay/engine/no_fail.h"
 #include "gameplay/engine/press_time.h"
+#include "gameplay/engine/stray_strums.h"
 #include "gameplay/engine/strum_limit.h"
 #include "gameplay/engine/sustain_release.h"
 #include "gameplay/engine/track_start.h"
@@ -189,6 +191,8 @@ namespace
         gh2::installHudMessages(runtime, gh2::kSlus21447);
         gh2::installFontBake();
         gh2::installNoteEngine(runtime, gh2::kSlus21447);
+        // Under lane_hits' OnMiss, which may still make a miss a hit.
+        gh2::installStrayStrums(runtime, gh2::kSlus21447);
         // Over the note engine's: a custom chart's kinds answer before GH1's
         // marking, its taps and opens before GH1's hammer-on rules, and the
         // frets held for its sustains are left out of what either engine sees.
@@ -208,6 +212,7 @@ namespace
         gh2::installStrumLimit(runtime, gh2::kSlus21447);
         gh2::preview_song::installInput(runtime, gh2::kSlus21447);
         gh2::installNoFail(runtime, gh2::kSlus21447);
+        gh2::installLongCharts(runtime, gh2::kSlus21447);
         gh2::installTourOrHigher(runtime, gh2::kSlus21447);
         gh2::installNoteSpeed(runtime, gh2::kSlus21447);
         gh2::installSongMenus();

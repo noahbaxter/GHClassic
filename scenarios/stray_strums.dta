@@ -1,0 +1,46 @@
+; Strums outside the song's notes cost nothing: before the first gem's window
+; and after the last gem a full combo keeps its streak. One between gems is
+; an overstrum as ever.
+(songs songs)
+#include common/first_boot.dta
+{gamecfg set mode quickplay}
+{setlist select custom}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+(press green)
+(wait_screen qp_diff_screen)
+(wait 1)
+(press down)
+(press green)
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+{set $last {'-' {ghc_play gems} 1}}
+{ghc_play strum 0 -600}
+{ghc_play strum 0 -400}
+{ghc_play play 0 {ghc_play gems}}
+{ghc_play strum $last 250}
+{ghc_play strum $last 400}
+{ghc_play strum $last 600}
+{ghc_play mark {'+' {ghc_play gem $last ms} 800} after streak}
+(wait_until {ghc_play idle} 300)
+(expect $after {ghc_play gems})
+(wait_screen endgame_screen 120)
+(wait 1)
+(expect {player0 gems_hit} {ghc_play gems})
+(expect {ghc_full_combo} 1)
+
+; A strum between gems: an overstrum, no full combo.
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+{set $lone {ghc_play find lone 0}}
+(expect {>= $lone 0} TRUE)
+{ghc_play play 0 {ghc_play gems}}
+{ghc_play strum $lone 250}
+(wait_screen endgame_screen 300)
+(wait 1)
+(expect {player0 gems_hit} {ghc_play gems})
+(expect {< {player0 longest_streak} {ghc_play gems}} TRUE)
+(expect {ghc_full_combo} 0)
+(quit)
