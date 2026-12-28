@@ -409,7 +409,7 @@
             {do
                ($m {ghc_crown_make $this {elem $crown 0} ghc_stats.grp 11})
                {$m set_local_pos [stats_crown_x] 0 {'*' {elem $crown 1} [stats_row]}}
-               {$m set_local_scale {/ [stats_row] 12.0} 1 {/ [stats_row] 12.0}}
+               {$m set_local_scale {/ [stats_row] 15.0} 1 {/ [stats_row] 15.0}}
             }
          }
          ; The map's track, on a dark box of its own, and its fill

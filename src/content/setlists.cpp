@@ -44,6 +44,8 @@ namespace gh2::setlists
 
         constexpr const char *kOwnLook = "ui/sel_song_quickplay.milo";
         constexpr int kBands = 8; // the save's band slots
+        // A song row's score Text, which a two-line row's mark takes the place of.
+        constexpr uint32_t kScoreElement = 4u;
 
         const Addresses *s_addresses = nullptr;
         std::map<std::string, Setlist> s_setlists;
@@ -407,7 +409,8 @@ namespace gh2::setlists
             const uint32_t slot = GPR_U32(ctx, 4), list = GPR_U32(ctx, 5), shown = GPR_U32(ctx, 6);
             const int32_t row = static_cast<int32_t>(GPR_U32(ctx, 7));
             const uint32_t element = GPR_U32(ctx, 8);
-            if (!s_shown || !s_shown->twoLines || (element != 0u && element != 1u && element != 6u))
+            if (!s_shown || !s_shown->twoLines ||
+                (element != 0u && element != 1u && element != 6u && !(element == kScoreElement && s_shown->live.mark)))
                 return s_textSlotFill(rdram, ctx, runtime);
             // The provider as its ListProvider's table puts it.
             const uint32_t table = load<uint32_t>(rdram, list);
@@ -418,7 +421,15 @@ namespace gh2::setlists
                 return s_textSlotFill(rdram, ctx, runtime);
             const uint32_t returnTo = GPR_U32(ctx, 31), sp = GPR_U32(ctx, 29);
             std::string line;
-            if (element != 6u)
+            if (element == kScoreElement)
+            {
+                // The difficulty player 1 has picked (PlayerConfig 0x2c).
+                const uint32_t player = static_cast<uint32_t>(runtime->callGuestFunction(
+                    rdram, ctx, s_addresses->gameConfigPlayerConfig, {load<uint32_t>(rdram, s_addresses->theGameConfig), 0u}));
+                line = player ? s_shown->live.mark(window.songs[at], static_cast<int>(load<uint32_t>(rdram, player + 0x2cu)))
+                              : "";
+            }
+            else if (element != 6u)
             {
                 const uint32_t name = static_cast<uint32_t>(runtime->callGuestFunction(
                     rdram, ctx, s_addresses->songProviderText, {provider, shown, static_cast<uint32_t>(row), element}));

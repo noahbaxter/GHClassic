@@ -109,6 +109,10 @@ namespace gh2::setlists
         // as sel_song_<name>.milo, whose rows have room for two lines
         // (content/setlist_look.h). On the guest thread.
         std::function<std::string(const std::string &song)> under;
+        // What goes at the left of each two-line row, the percent hit of the
+        // song's best on `difficulty` (easy 0 to expert 3), empty for a song
+        // not played. On the guest thread.
+        std::function<std::string(const std::string &song, int difficulty)> mark;
     };
     void addLive(const std::string &name, const std::string &look, Live live);
 
