@@ -1,6 +1,6 @@
 ; Practice's settings from its pause menu: Settings in New Song's place
 ; opens a song's settings over practice's own panels, Audio among them and
-; back, and a fifth row, Practice, whose rows each switch a box (the
+; back, and a row of its own, Practice, whose rows each switch a box (the
 ; metronome taken live). Red goes back a menu at a time, and the part alone
 ; or not takes the song up again from the section's start as it resumes.
 #include common/first_boot.dta
@@ -39,9 +39,10 @@
 (press red)
 (wait_screen ghc_practice_settings_screen 10)
 (wait 0.5)
-; Highway, from the player's own menu: lefty, over practice's panels.
-(press star_power)
-(wait 1)
+; Highway: lefty, over practice's panels. Then HUD, and back.
+(press down)
+(press down)
+(expect {pause_settings_panel focus_name} ghc_highway.btn)
 (press green)
 (wait_screen ghc_practice_highway_screen 10)
 (wait 0.5)
@@ -52,18 +53,21 @@
 (press green)
 (wait 0.3)
 (expect {options get_lefty 0} 1)
-; Red is back to the poster, over the screen it was opened on; Select on
-; HIGHWAY shuts both.
 (press red)
-(wait_screen ghc_user_screen 10)
-(wait 0.5)
-(press green)
-(wait_screen ghc_practice_highway_screen 10)
-(wait 0.5)
-(press star_power)
 (wait_screen ghc_practice_settings_screen 10)
-(wait 1)
-(expect {{ui current_screen} name} ghc_practice_settings_screen)
+(wait 0.5)
+; Lefty flips the menus' strum too.
+(press up)
+(press up)
+(press up)
+(expect {pause_settings_panel focus_name} ghc_hud.btn)
+(press green)
+(wait_screen ghc_practice_hud_screen 10)
+(wait 0.5)
+(shot hud_page)
+(press red)
+(wait_screen ghc_practice_settings_screen 10)
+(wait 0.5)
 (press red)
 (wait_screen pract_pause_screen 10)
 (press start)
@@ -85,6 +89,8 @@
 (press green)
 (wait_screen ghc_practice_settings_screen 10)
 (wait 0.5)
+(press down)
+(press down)
 (press down)
 (press down)
 (press down)

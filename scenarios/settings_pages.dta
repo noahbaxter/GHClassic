@@ -1,7 +1,6 @@
 ; A two-player pause menu is the player's who paused: P2 pausing sees P2's
-; own Highway rows alone, opened from P2's menu (Select), and what they
-; change is P2's, P1's left as it was: speed, length and lefty flip.
-; Gameplay is everyone's.
+; own Highway and HUD, from Settings, and what they change is P2's, P1's left
+; as it was. Select opens no player's menu in a song.
 #include common/first_boot.dta
 (device guitar)
 (device guitar2)
@@ -33,10 +32,24 @@
 (wait_screen pause_screen 20)
 (expect {== $ghc_pauser 1} 1)
 
-; P2's menu, on Highway in a song: P2's speed, length and box.
 (wait 1.5)
 (press star_power guitar2)
 (wait 1)
+(expect {{ui current_screen} name} pause_screen)
+(press down guitar2)
+(wait 0.3)
+(press down guitar2)
+(wait 0.3)
+(press green guitar2)
+(wait_screen pause_settings_screen)
+(wait 1)
+(shot settings)
+; Highway: P2's speed, length and box.
+(press down guitar2)
+(wait 0.3)
+(press down guitar2)
+(wait 0.3)
+(expect {pause_settings_panel focus_name} ghc_highway.btn)
 (press green guitar2)
 (wait_screen pause_highway_screen)
 (wait 1)
@@ -63,11 +76,35 @@
 (wait 0.5)
 (expect {options get_lefty 1} 1)
 (expect {options get_lefty 0} 0)
-; Red is back to P2's poster, and again to the pause menu.
+; Off again, as it flips the menus' strum too.
+{options set_lefty 1 FALSE}
+; Red is back to Settings. HUD: P2's judgements.
 (press red guitar2)
-(wait_screen ghc_user_screen 10)
+(wait_screen pause_settings_screen 10)
+(wait 1)
+(press down guitar2)
+(wait 0.3)
+(press down guitar2)
+(wait 0.3)
+(press down guitar2)
+(wait 0.3)
+(expect {pause_settings_panel focus_name} ghc_hud.btn)
+(press green guitar2)
+(wait_screen pause_hud_screen 10)
+(wait 1)
+(press down guitar2)
+(wait 0.3)
+(shot hud_two)
+(press green guitar2)
+(wait 0.3)
+(expect {!= {ghc_judgements shown 1} 0} 1)
+(press green guitar2)
+(wait 0.3)
+(expect {ghc_judgements shown 1} 0)
+(expect {!= {ghc_judgements shown 0} 0} 1)
+(press red guitar2)
+(wait_screen pause_settings_screen 10)
 (wait 0.5)
-(expect {ghc_profile_panel get seat} 1)
 (press red guitar2)
 (wait_screen pause_screen 10)
 (quit)

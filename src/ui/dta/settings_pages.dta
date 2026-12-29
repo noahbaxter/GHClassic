@@ -77,10 +77,7 @@
       (widescreen {options set_widescreen {! {options get_widescreen}}})
       (unlock {campaigns unlock_all {! {campaigns unlock_all}}})
       (fail_mode {fail_mode {mod {'+' {fail_mode} 1} 3}})
-      (hud_mode
-         {ghc_profile set_pref $ghc_hud_seat hud {mod {'+' {ghc_profile pref $ghc_hud_seat hud} 1} 3}}
-         {if $in_song {ghc_hud_apply}}
-      )
+      (hud_mode {ghc_pick_step $key $dir $in_song})
       (judgements
          {ghc_judgements shown $ghc_hud_seat {! {ghc_judgements shown $ghc_hud_seat}}}
       )
@@ -95,8 +92,28 @@
       {video $key $dir}
    }
 }
-; Whose menu's HUD rows are up (profiles.dta).
+; Whose HUD rows are up, on their menu (profiles.dta) or beside their track.
 {set $ghc_hud_seat 0}
+; A stepped value: what it holds, $value put back, and the one after ($dir
+; next) or before it.
+{func ghc_picked ($key)
+   {if_else {== $key hud_mode} {ghc_profile pref $ghc_hud_seat hud} {video $key}}
+}
+{func ghc_pick_set ($key $value $in_song)
+   {if_else {== $key hud_mode}
+      {do
+         {ghc_profile set_pref $ghc_hud_seat hud $value}
+         {if $in_song {ghc_hud_apply}}
+      }
+      {video $key set $value}
+   }
+}
+{func ghc_pick_step ($key $dir $in_song)
+   {if_else {== $key hud_mode}
+      {ghc_pick_set $key {mod {'+' {ghc_picked $key} {if_else {== $dir next} 1 2}} 3} $in_song}
+      {video $key $dir}
+   }
+}
 #define GHC_LIST_HANDLERS (
    (focus widescreen.btn)
    ; A row made here is not yet there to take the focus it was left with.
@@ -107,10 +124,10 @@
    (picking none)
    (picked_at 0)
    (lists ($key)
-      {find_elem (msaa render_scale high_detail lighting perf_overlay frame_rate_cap gh1_band_shadows) $key}
+      {find_elem (msaa render_scale high_detail lighting perf_overlay frame_rate_cap gh1_band_shadows hud_mode) $key}
    )
    (title {if_else {$this find vs_title.lbl FALSE} vs_title.lbl gs_title.lbl})
-   (in_song {find_elem (pause_video_settings_panel ghc_practice_options_panel) {$this name}})
+   (in_song {find_elem (pause_video_settings_panel pause_hud_panel ghc_practice_options_panel) {$this name}})
    ; The scene's row and box every other is a copy of: Video Settings' own,
    ; or Audio Settings' stereo row on its scene.
    (pattern {if_else {$this find widescreen.btn FALSE} widescreen.btn gs_stereo.btn})
@@ -133,7 +150,7 @@
       {{$this find {$this title}} set_localized {$this get heading}}
       {$this make}
       ; Before any row is placed: they hang from the title it moves.
-      {if {&& [gh1_look] {$this in_song}}
+      {if {&& [gh1_look] {$this in_song} {!= {$this name} pause_hud_panel}}
          {ghc_gh1_lift $this {$this find {$this title}}}
       }
       {set [picking] none}
@@ -288,11 +305,54 @@
             }
          }
          {ghc_rows_place $this {$this title} $parts {$this row_of [at]} {$this look}}
+         {if {== {$this name} pause_hud_panel} {$this aside}}
       }
       {cond
          ({!= [picking] none} {ghc_helpbar help_confirm help_cancel {array 0} help_updown})
          ({$this lists {$this key_of [at]}} {ghc_helpbar help_select help_back {array 0} help_updown})
          (TRUE {ghc_helpbar help_onoff help_back {array 0} help_updown})
+      }
+   )
+   ; A song's HUD page stands beside its player's track, as Highway does: no
+   ; poster, the title and rows on a dark box.
+   (side_dx ((200 -260) (200 -210)))
+   (title_x 0)
+   (title_z 0)
+   (aside
+      {do
+         ($x 0) ($y 0) ($z 0) ($ty 0)
+         ($view {$this find ghc_rows.grp})
+         ($wide {== {rnd aspect} kWidescreenAspect})
+         ($two {game multiplayer})
+         ($dx {if_else $two 0 {elem {elem [side_dx] {if_else $wide 0 1}} $ghc_hud_seat}})
+         {foreach $o (gs_tile1.mesh gs_tile2.mesh gs_tile3.mesh gs_tile4.mesh)
+            {if {exists $o} {{$this find $o} set_showing FALSE}}
+         }
+         {$view get_local_pos $x $y $z}
+         ; Once for each time the scene loads.
+         {if {! {{$this loaded_dir} exists gs_side_bg.mat}}
+            {set [title_x] $x}
+            {set [title_z] $z}
+            {{$this find gs_title.lbl} get_local_pos $x $ty $z}
+            {{$this find gs_title.lbl} set trans_parent $view}
+            {{$this find gs_title.lbl} set_local_pos 0 {'-' $ty $y} 0}
+            {if [gh1_look]
+               {do
+                  {{$this find gs_title.lbl} set fit_text 0}
+                  {{$this find gs_title.lbl} set text_size {'*' 0.7 {{$this find gs_title.lbl} get text_size}}}
+               }
+            }
+            {ghc_box_make $this gs_side_bg $view -1}
+            {ghc_box_color $this gs_side_bg 0 0 0 0.6}
+            {foreach $m (gs_side_bg_mid.mesh gs_side_bg_left.mesh gs_side_bg_right.mesh)
+               {{$this loaded_dir} insert (draws {{$this loaded_dir} size (draws)}) {$this find $m}}
+            }
+            {{$this loaded_dir} sync_objects}
+         }
+         {$view get_local_pos $x $y $z}
+         {$view set_local_pos {'+' [title_x] $dx} $y {'+' [title_z] {if_else $two 40 22}}}
+         {ghc_box_put $this gs_side_bg -105 2 -55 210 190 8 8}
+         {ghc_box_show $this gs_side_bg TRUE}
       }
    )
    (key_of ($btn)
@@ -314,6 +374,7 @@
                $ghc_look_video
             }
          )
+         ({== {$this name} pause_hud_panel} $ghc_look_hud_side)
          (TRUE {if_else [gh1_look] $ghc_look_game_gh1 $ghc_look_game})
       }
    )
@@ -331,7 +392,7 @@
             ({== $key none})
             ({$this lists $key}
                {if_else {== [picking] none}
-                  {do {set [picking] $key} {set [picked_at] {video $key}}}
+                  {do {set [picking] $key} {set [picked_at] {ghc_picked $key}}}
                   {set [picking] none}
                }
             )
@@ -348,20 +409,20 @@
          kDataUnhandled
          {cond
             ({== $button kPad_DDown}
-               {video [picking] next}
+               {ghc_pick_step [picking] next {$this in_song}}
                {ghc_toggle}
                {$this link}
                {$this sync_rows}
             )
             ({== $button kPad_DUp}
-               {video [picking] prev}
+               {ghc_pick_step [picking] prev {$this in_song}}
                {ghc_toggle}
                {$this link}
                {$this sync_rows}
             )
             ({== $button kPad_Tri}
                {ghc_back}
-               {video [picking] set [picked_at]}
+               {ghc_pick_set [picking] [picked_at] {$this in_song}}
                {set [picking] none}
                {$this link}
                {$this sync_rows}

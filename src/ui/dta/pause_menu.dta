@@ -1,5 +1,5 @@
 ; Who paused: the player whose Start it was, which the pause menus' own
-; pages are for (Gameplay's boxes, Highway). The game's own handler
+; pages are for (Highway, HUD). The game's own handler
 ; (game.dta), as it is but for that.
 {set $ghc_pauser 0}
 {amend game_screen
@@ -20,14 +20,14 @@
 ; (photo_mode.dta): Resume, Restart, Practice in quickplay, Settings, Photo,
 ; Quit.
 ; Settings leads to a menu of its own, the same scene again with its rows
-; named Audio, Video, Gameplay, Highway and Controllers (controllers.dta),
-; and each settings screen leads back to that (the screens take the selects
+; named Audio, Video, Highway, HUD, Calibration and Controllers
+; (pause_settings.dta), and each settings screen leads back to that (the screens take the selects
 ; and the buttons, so each is retyped).
 ; A frame has little room past its own rows, so more rows start higher and
 ; stand closer: [up] rows above Resume's place and [gap] rows apart, by the
 ; scene and the rows shown, and the title [raise] rows higher.
 {set $ghc_rows_at
-   ((gh2_4 -0.4 1.1 0) (gh2_5 0 1 0) (gh2_6 0.5 1 0) (gh1_4 -0.3 1.05 0) (gh1_5 0.2 0.9 0) (gh1_6 0.2 0.8 0))}
+   ((gh2_5 0 1 0) (gh2_6 0.5 1 0) (gh2_7 0.6 0.85 0) (gh1_5 0.2 0.9 0) (gh1_6 0.2 0.8 0) (gh1_7 0.3 0.7 0))}
 ; A pause menu's [rows] laid so, down one column, as its scene has Resume and
 ; Restart; $gh1 says which scene. Only as the scene loads: it moves the two
 ; it measures.
@@ -45,8 +45,8 @@
          {if {> $i 0} {{elem $rows {'-' $i 1}} set nav_down $btn}}
          {set $i {'+' $i 1}}
       }
-      ; GH1's six fit under the title, at the others' height, a size down.
-      {if {&& $gh1 {== {size $rows} 6}}
+      ; GH1's six, and seven in either, fit under the title a size down.
+      {if {>= {size $rows} {if_else $gh1 6 7}}
          {foreach $btn $rows
             {$btn set fit_text 0}
             {$btn set text_size {'*' 0.82 {$btn get text_size}}}
@@ -56,7 +56,7 @@
    }
 }
 ; GH1's scene has four rows, its fifth (Video Settings') put away: that one
-; back as Quit's twin. And a sixth for any scene, Restart cloned: the rows
+; back as Quit's twin. And more for any scene, Restart cloned: the rows
 ; draw through their parent, over the frame.
 {func ghc_fifth_row
    {video_options.btn copy quit.btn 0}

@@ -536,8 +536,7 @@
       ; picked one's scale. PROFILE, LEADERBOARDS and HUD each turn them to
       ; their own ([page]), under that row as their header and [title_gap]
       ; further down, and red turns them back. A guest has only the list to
-      ; go to; LEADERBOARDS' are the sign-in alone until signed in, and none
-      ; in a song.
+      ; go to; LEADERBOARDS' are the sign-in alone until signed in.
       (page none)
       (rows_of
          ($page)
@@ -548,11 +547,9 @@
                   (ghc_profile_page ghc_profile_switch)}
             )
             (ghc_profile_board
-               {cond
-                  ([in_song] (ghc_profile_board ladder ladder_pin_best))
-                  ({ghc_profile signed_in [seat]} (ghc_profile_board board_signin ladder ladder_pin_best))
-                  (TRUE (ghc_profile_board board_signin))
-               }
+               {if_else {ghc_profile signed_in [seat]}
+                  (ghc_profile_board board_signin ladder ladder_pin_best)
+                  (ghc_profile_board board_signin)}
             )
             (ghc_profile_hud (ghc_profile_hud hud_mode judgements judgement_ms))
             [main_rows]
@@ -570,32 +567,23 @@
       (row_pitch -28)
       (row_size 0.75)
       (row_focus 1.12)
-      ; The picked row. HIGHWAY is a profile's alone.
+      ; The picked row.
       (pick 0)
       ; The sign-in state the poster was last drawn from.
       (signin_seen -1)
       ; The screen the menu is pushed over (ghc_user_screen), 0 on a screen
-      ; that hosts it; and whether that is a paused song's.
+      ; that hosts it.
       (over 0)
-      (in_song FALSE)
       (under {if_else [over] [over] {ui current_screen}})
-      ; Profile and Drop Out are the menus' alone. Highway and HUD are a
-      ; profile's out of a song, and anyone's in one. Leaderboards is a
-      ; profile's out of a song, to sign in; in one it is the ladder's, for who
-      ; is signed in. A page's are all its but the header.
+      ; Leaderboards, Highway and HUD are a profile's alone. A page's are all
+      ; its but the header.
       (usable ($i)
-         {do
-            ($row {elem [rows] $i})
-            {cond
-               ({$this on_page} {> $i 0})
-               ({find_elem (ghc_profile_frets ghc_profile_hud) $row}
-                  {|| [in_song] {>= {ghc_profile current [seat]} 0}}
-               )
-               ({== $row ghc_profile_board}
-                  {if_else [in_song] {ghc_signed_in} {>= {ghc_profile current [seat]} 0}}
-               )
-               (TRUE {! [in_song]})
-            }
+         {cond
+            ({$this on_page} {> $i 0})
+            ({find_elem (ghc_profile_board ghc_profile_frets ghc_profile_hud) {elem [rows] $i}}
+               {>= {ghc_profile current [seat]} 0}
+            )
+            (TRUE TRUE)
          }
       )
       (row_text ($row)
@@ -902,7 +890,7 @@
                )
                ({find_elem (ladder ladder_pin_best hud_mode judgements judgement_ms) $row}
                   {ghc_toggle}
-                  {ghc_row_step $row next [in_song]}
+                  {ghc_row_step $row next FALSE}
                   {$this show_rows}
                )
                (TRUE
@@ -910,17 +898,13 @@
                   {do
                      ($seat [seat])
                      ($under {$this under})
-                     ($in_song [in_song])
-                     {if {!= $row ghc_profile_drop} {ghc_user_into $seat $under}}
-                     ; In a song Highway takes this menu's own place as it
-                     ; comes down: going on after a pop leaves the pause menu
-                     ; under it, its panels never let go.
-                     {cond
-                        ({&& $in_song {== $row ghc_profile_frets}} {$this release} {$this paint_badges})
-                        ({|| $in_song {== $row ghc_profile_drop}} {$this shut})
-                        (TRUE
+                     {if_else {== $row ghc_profile_drop}
+                        {$this shut}
+                        {do
+                           {ghc_user_into $seat $under}
                            {set [going] TRUE}
-                           {if [over] {ghc_turn_over ghc_user_screen $under}})
+                           {if [over] {ghc_turn_over ghc_user_screen $under}}
+                        }
                      }
                      {cond
                         ({== $row ghc_profile_switch}
@@ -932,10 +916,6 @@
                            {ghc_profile_screen set seat $seat}
                            {ghc_delete_screen ask profile {ghc_profile current $seat}
                               {ghc_profile name_of {ghc_profile current $seat}} $under})
-                        ; In a song, its pause menu's Highway, this seat's.
-                        ({&& $in_song {== $row ghc_profile_frets}}
-                           {set $ghc_pauser $seat}
-                           {ui pop_screen {ghc_pause_screen pause_highway_screen}})
                         ({== $row ghc_profile_frets}
                            {ghc_fret_colors_screen show $seat $under})
                         (TRUE
@@ -1075,19 +1055,20 @@
       )
    )
 }
-; The same menu on every other menu screen and the pause menus, on a screen
-; pushed over it. The main menu and Multiplayer's host it themselves; a song
-; in play has Select for star power, and the screens listed have it for
-; their own or are part way through something.
+; The same menu on every other menu screen, on a screen pushed over it. The
+; main menu and Multiplayer's host it themselves; a song has Select for star
+; power, and paused its own Highway and HUD in Settings (pause_settings.dta);
+; the other screens listed have it for their own or are part way through
+; something.
 {set $ghc_no_user_menu
    (splash_screen main_screen multi_screen game_screen practice_game_screen ghc_practice_again_screen
       ghc_user_screen ghc_profile_screen ghc_nameprofile_screen ghc_delete_screen ghc_profile_error_screen
       ghc_fret_colors_screen ghc_controllers_screen ghc_pause_controllers_screen ghc_practice_controllers_screen
-      pause_highway_screen ghc_practice_highway_screen photo_screen play_bonus_video_screen credits_screen)
-}
-{set $ghc_song_menus
-   (pause_screen pract_pause_screen pause_settings_screen ghc_practice_settings_screen
-      pause_audio_settings_screen ghc_practice_audio_screen pause_video_settings_screen ghc_practice_video_screen)
+      pause_screen pract_pause_screen pause_settings_screen ghc_practice_settings_screen
+      pause_audio_settings_screen ghc_practice_audio_screen pause_video_settings_screen ghc_practice_video_screen
+      pause_highway_screen ghc_practice_highway_screen pause_hud_screen ghc_practice_hud_screen
+      pause_lag_screen ghc_practice_lag_screen ghc_practice_options_screen
+      photo_screen play_bonus_video_screen credits_screen)
 }
 ; The screens the menu's rows go to. However one is left for the screen the
 ; menu was over, the menu comes back up there, its full list; Select on one
@@ -1095,8 +1076,7 @@
 ; whose menu led there, -1 for none, $ghc_user_under the screen it was over,
 ; $ghc_user_in whether a row's screen has come up yet.
 {set $ghc_user_inner
-   (ghc_fret_colors_screen ghc_profile_screen ghc_nameprofile_screen ghc_profile_error_screen ghc_delete_screen
-      pause_highway_screen ghc_practice_highway_screen)
+   (ghc_fret_colors_screen ghc_profile_screen ghc_nameprofile_screen ghc_profile_error_screen ghc_delete_screen)
 }
 {set $ghc_user_from -1}
 {set $ghc_user_under 0}
@@ -1167,27 +1147,23 @@
             {ui goto_screen $ghc_user_under}
          )
          ({find_elem $ghc_no_user_menu {$screen name}} 0)
-         ; A paused song's opens for a guest too: it is their way to Highway.
-         ; A menu's with nobody there takes one in.
-         ({|| {!= {ghc_profile holder $player} ""} {find_elem $ghc_song_menus {$screen name}}}
+         ({!= {ghc_profile holder $player} ""}
             {ghc_user_screen set seat $player}
             {ghc_profile_panel set over $screen}
-            {ghc_profile_panel set in_song {find_elem $ghc_song_menus {$screen name}}}
             {ui push_screen ghc_user_screen}
          )
+         ; Nobody there: one is taken in.
          (TRUE {ghc_profile_screen join $player $screen $screen})
       }
    }
 }
 ; Whether the help bar names Select (ui/help_bar.cpp): where it opens the
-; menu over the screen: for P1 signed in, or in a paused song. The main menu
-; lists its own.
+; menu over the screen, for P1 signed in. The main menu lists its own.
 {func ghc_user_prompt_check
    {do
       ($screen {ui current_screen})
       {ghc_user_prompt
-         {&& $screen {! {find_elem $ghc_no_user_menu {$screen name}}}
-            {|| {!= {ghc_profile holder 0} ""} {find_elem $ghc_song_menus {$screen name}}}}}
+         {&& $screen {! {find_elem $ghc_no_user_menu {$screen name}}} {!= {ghc_profile holder 0} ""}}}
    }
 }
 {set $ghc_user_ready TRUE}
@@ -1204,7 +1180,6 @@
       (exit
          {ghc_profile_panel leave}
          {ghc_profile_panel set over 0}
-         {ghc_profile_panel set in_song FALSE}
       )
       (ghc_help_set ($array) {helpbar set_display $array})
       ; The menu shut (its shut asks the screen for its help bar back).

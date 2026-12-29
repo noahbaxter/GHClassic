@@ -441,7 +441,20 @@
       {{practice_panel find ghc_stats.grp} set_showing $on}
    }
 }
-; Highway is the player's menu's, so red goes back to the screen that was over.
+#define PAUSE_HUD_SCREEN (
+   (focus pause_hud_panel)
+   (enter {ghc_stats_show FALSE})
+   (exit {ghc_stats_show TRUE})
+   (in_game TRUE)
+   (allow_back FALSE)
+   (BUTTON_DOWN_MSG
+      {if {&& {== $button kPad_Tri} {== {pause_hud_panel get picking} none}}
+         {ghc_back}
+         {ui goto_screen {ghc_pause_screen pause_settings_screen}}
+      }
+      kDataUnhandled
+   )
+)
 #define PAUSE_HIGHWAY_SCREEN (
    (focus pause_highway_panel)
    (enter {ghc_stats_show FALSE})
@@ -451,7 +464,7 @@
    (BUTTON_DOWN_MSG
       {if {&& {! {pause_highway_panel slider_selected}} {== $button kPad_Tri}}
          {ghc_back}
-         {ui goto_screen $ghc_user_under}
+         {ui goto_screen {ghc_pause_screen pause_settings_screen}}
       }
       kDataUnhandled
    )
@@ -459,6 +472,8 @@
 ; Made once, where this is run again.
 {if {! {exists game_settings_screen}}
 {new GHPanel game_settings_panel}
+{new GHPanel pause_hud_panel}
+{new GHScreen pause_hud_screen (panels GAME_PANELS pause_hud_panel helpbar) PAUSE_HUD_SCREEN}
 {new GHScreen game_settings_screen
    (panels meta game_settings_panel helpbar)
    (focus game_settings_panel)
@@ -504,6 +519,24 @@
       GHC_LIST_HANDLERS
    )
 }
+; HUD, in a song: beside the track of who paused, which shows each change.
+; Out of one it is a page of the profile's menu (profiles.dta).
+{retype pause_hud_panel
+   (
+      (file ui/pause_audio_settings.milo)
+      (focus gs_stereo.btn)
+      (heading "HUD")
+      (rows
+         (
+            (hud_mode.btn none hud_mode hud_mode.val)
+            (hud_judge.btn hud_judge.chk judgements none)
+            (hud_ms.btn hud_ms.chk judgement_ms none)
+         )
+      )
+      GHC_LIST_HANDLERS
+   )
+}
+{retype ghc_practice_hud_screen ((panels PRACTICE_PANELS pause_hud_panel helpbar) PAUSE_HUD_SCREEN)}
 {retype ghc_practice_highway_screen ((panels PRACTICE_PANELS pause_highway_panel helpbar) PAUSE_HIGHWAY_SCREEN)}
 ; The lag screen from it, as the game's own (options.dta's pause_lag_screen),
 ; in practice.
