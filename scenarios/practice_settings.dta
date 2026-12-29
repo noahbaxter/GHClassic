@@ -52,6 +52,18 @@
 (press green)
 (wait 0.3)
 (expect {options get_lefty 0} 1)
+; Red is back to the poster, over the screen it was opened on; Select on
+; HIGHWAY shuts both.
+(press red)
+(wait_screen ghc_user_screen 10)
+(wait 0.5)
+(press green)
+(wait_screen ghc_practice_highway_screen 10)
+(wait 0.5)
+(press star_power)
+(wait_screen ghc_practice_settings_screen 10)
+(wait 1)
+(expect {{ui current_screen} name} ghc_practice_settings_screen)
 (press red)
 (wait_screen pract_pause_screen 10)
 (press start)

@@ -23,6 +23,24 @@ inline constexpr InstrumentIcon kInstrumentIcons[] = {
     {"vocals", kIconVocals, sizeof kIconVocals},
 };
 
+// assets/board/<name>.bin, the same tool's: what a run on the online boards was
+// played on, the checkbox beside FAILED RUNS (ui/dta/leaderboards.dta), and the
+// podium on a signed-in profile's poster (ui/dta/profiles.dta).
+inline constexpr unsigned char kBoardGuitar[] = {@GHC_BOARD_GUITAR@};
+inline constexpr unsigned char kBoardGamepad[] = {@GHC_BOARD_GAMEPAD@};
+inline constexpr unsigned char kBoardKeyboard[] = {@GHC_BOARD_KEYBOARD@};
+inline constexpr unsigned char kBoardBox[] = {@GHC_BOARD_BOX@};
+inline constexpr unsigned char kBoardBoxOn[] = {@GHC_BOARD_BOX_ON@};
+inline constexpr unsigned char kBoardPodium[] = {@GHC_BOARD_PODIUM@};
+inline constexpr InstrumentIcon kBoardIcons[] = {
+    {"guitar", kBoardGuitar, sizeof kBoardGuitar},
+    {"gamepad", kBoardGamepad, sizeof kBoardGamepad},
+    {"keyboard", kBoardKeyboard, sizeof kBoardKeyboard},
+    {"box", kBoardBox, sizeof kBoardBox},
+    {"box_on", kBoardBoxOn, sizeof kBoardBoxOn},
+    {"podium", kBoardPodium, sizeof kBoardPodium},
+};
+
 // assets/instruments/sticker_<part>.bin, tools/procedural/instrument_stickers.py's:
 // each part's paper on the high score wall (ui/dta/highscore_panel.dta).
 inline constexpr unsigned char kStickerGuitar[] = {@GHC_STICKER_GUITAR@};

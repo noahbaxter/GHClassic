@@ -50,20 +50,86 @@ namespace gh2::transitions
             return false;
         }
 
-        struct EnterTag;
-        void onEnter(uint8_t *, R5900Context *ctx, PS2Runtime *)
+        // GHScreen's: its turn's animation, 0 once done.
+        constexpr uint32_t kTurn = 0x5cu;
+
+        // A screen pushed over another and left for a third: popped it goes
+        // to none, which never turns, and the one under it turned away bare.
+        // {ghc_turn_over <pushed> <under>} has the pushed one turn away in
+        // its place, the two drawn together, and, back at the one under, turn
+        // in as it is pushed again; 0 calls it off. The one under stays out
+        // of sight from the end of the one turn to the start of the other,
+        // the camera being back in place by then.
+        enum class Over
         {
+            None,
+            Leaving,
+            Away,
+            Returning,
+        };
+        Over s_over = Over::None;
+        uint32_t s_pushed = 0u;
+        uint32_t s_under = 0u;
+
+        script::Node turnOver(const script::Call &call)
+        {
+            s_pushed = call.object(1);
+            s_under = s_pushed != 0u ? call.object(2) : 0u;
+            // One that never turns is left as it is.
+            const bool turns = s_under != 0u && load<uint32_t>(call.rdram, s_under + kAnimate) != 0u;
+            s_over = turns ? Over::Leaving : Over::None;
+            return {};
+        }
+
+        struct EnterTag;
+        void onEnter(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
+        {
+            const uint32_t screen = GPR_U32(ctx, 4);
             s_other = GPR_U32(ctx, 5);
+            if (s_over == Over::Away && screen == s_under)
+                s_over = Over::Returning;
+            else if (s_over == Over::Leaving)
+                s_over = Over::Away;
+            else if (s_over == Over::Returning)
+            {
+                // Its turn again from here on (check held it).
+                store<uint32_t>(rdram, s_under + kAnimate, 1u);
+                if (screen != s_pushed)
+                    s_over = Over::None;
+            }
+        }
+
+        struct DrawTag;
+        bool draw(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
+        {
+            const bool hidden = GPR_U32(ctx, 4) == s_under &&
+                                (s_over == Over::Returning ||
+                                 (s_over == Over::Leaving && load<uint32_t>(rdram, s_pushed + kAnimate) != 0u &&
+                                  load<uint32_t>(rdram, s_pushed + kTurn) == 0u));
+            if (hidden)
+                leave(ctx);
+            return hidden;
         }
 
         // Exit comes first in a change, before the next screen's Enter, and
         // both turn the way the flag says.
         struct ExitTag;
-        void onExit(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
+        void onExit(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             s_other = GPR_U32(ctx, 5);
             if (s_other == 0u)
+            {
+                const uint32_t screen = GPR_U32(ctx, 4);
+                if (s_over == Over::Leaving && screen == s_pushed)
+                {
+                    store<uint32_t>(rdram, screen + kAnimate, 1u);
+                    store<uint32_t>(rdram, s_addresses->ghScreenForwards, 1u);
+                    const R5900Context saved = *ctx;
+                    runtime->callGuestFunction(rdram, ctx, s_addresses->ghScreenAnimateTransition, {screen, 0u});
+                    *ctx = saved;
+                }
                 return;
+            }
             const std::string from = nameOf(rdram, GPR_U32(ctx, 4));
             const std::string to = nameOf(rdram, s_other);
             if (s_trail.empty() || s_trail.back() != from)
@@ -83,7 +149,15 @@ namespace gh2::transitions
         bool check(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
             const uint32_t screen = GPR_U32(ctx, 4);
-            if (!still(nameOf(rdram, screen), nameOf(rdram, s_other)))
+            if (s_over == Over::Returning && screen == s_pushed)
+            {
+                s_over = Over::None;
+                store<uint32_t>(rdram, screen + kAnimate, 1u);
+                leave(ctx);
+                return true;
+            }
+            const bool held = screen == s_under && (s_over == Over::Leaving || s_over == Over::Returning);
+            if (!held && !still(nameOf(rdram, screen), nameOf(rdram, s_other)))
                 return false;
             store<uint32_t>(rdram, screen + kAnimate, 0u);
             leave(ctx);
@@ -136,6 +210,8 @@ namespace gh2::transitions
         Override<CheckTag>::install(runtime, addresses.ghScreenCheckAnimateTransition, check);
         EntryHook<BlockingTag>::install(runtime, addresses.uiTriggerIsBlocking, onIsBlocking);
         EntryHook<SelectTag>::install(runtime, addresses.uiComponentSendSelect, onSendSelect);
+        Override<DrawTag>::install(runtime, addresses.ghScreenDraw, draw);
         script::addCommand("ghc_turn_out", turnOut);
+        script::addCommand("ghc_turn_over", turnOver);
     }
 }

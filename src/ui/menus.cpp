@@ -44,6 +44,26 @@ namespace gh2
             script::run(rdram, ctx, runtime, "{ghc_user_press " + std::to_string(player) + "}");
             args.restore(ctx);
         }
+
+        // {ghc_user_watching <bool>}: whether {ghc_user_watch} runs each
+        // poll, a player's menu waiting to come back up (profiles.dta).
+        bool s_watching = false;
+        script::Node userWatching(const script::Call &call)
+        {
+            s_watching = call.size() > 1 && call.arg(1).value != 0u;
+            return {};
+        }
+
+        struct WatchTag;
+
+        void onUiPoll(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            if (!s_watching)
+                return;
+            const R5900Context saved = *ctx;
+            script::run(rdram, ctx, runtime, "{ghc_user_watch}");
+            *ctx = saved;
+        }
     }
 
     void installSongMenus()
@@ -58,7 +78,9 @@ namespace gh2
     void installMenus(PS2Runtime &runtime, const Addresses &addresses)
     {
         EntryHook<SelectTag>::install(runtime, addresses.ghScreenOnButtonDown, onButtonDown);
+        EntryHook<WatchTag>::install(runtime, addresses.uiManagerPoll, onUiPoll);
         script::addCommand("quit_app", quitApp);
+        script::addCommand("ghc_user_watching", userWatching);
         // The main menu's version line (main_menu.dta).
         script::patchUi("{set $ghc_version \"" + build::shownVersion() + "\"}");
         // The menus' rules (config/menus.toml), then what applies them.
@@ -74,6 +96,10 @@ namespace gh2
         for (const InstrumentIcon &sticker : kInstrumentStickers)
             ark::addFile(std::string("ui/image/gen/ghc_sticker_") + sticker.part + ".png_ps2",
                          std::vector<uint8_t>(sticker.bitmap, sticker.bitmap + sticker.size));
+        // The poster's podium (profiles.dta).
+        for (const InstrumentIcon &icon : kBoardIcons)
+            ark::addFile(std::string("ui/image/gen/ghc_board_") + icon.part + ".png_ps2",
+                         std::vector<uint8_t>(icon.bitmap, icon.bitmap + icon.size));
         script::patchUi(kHighscorePanelDta);
         script::patchUi(kSelCharacterDta);
         script::patchUi(kQuickplayDta);

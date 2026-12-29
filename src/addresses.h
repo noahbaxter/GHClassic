@@ -251,6 +251,7 @@ namespace gh2
         uint32_t ghScreenEnter;                  // GHScreen::Enter(UIScreen *from)
         uint32_t ghScreenExit;                   // GHScreen::Exit(UIScreen *to)
         uint32_t ghScreenExiting;                // GHScreen::Exiting
+        uint32_t ghScreenDraw;                   // GHScreen::Draw
         uint32_t ghScreenCheckAnimateTransition; // GHScreen::CheckAnimateTransition
         uint32_t ghScreenAnimateTransition;      // GHScreen::AnimateTransition(bool in)
         uint32_t ghScreenForwards;               // bool: the turn on, not back
@@ -708,6 +709,7 @@ namespace gh2
         .ghScreenEnter = 0x145cf8u,
         .ghScreenExit = 0x145f80u,
         .ghScreenExiting = 0x146088u,
+        .ghScreenDraw = 0x146160u,
         .ghScreenCheckAnimateTransition = 0x145dc8u,
         .ghScreenAnimateTransition = 0x145e18u,
         .ghScreenForwards = 0x3da34cu,

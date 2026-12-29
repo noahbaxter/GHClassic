@@ -125,6 +125,7 @@
       )
       ; A player's menu puts up its own help bar (profiles.dta).
       (ghc_help_set ($array) {helpbar set_display $array})
+      (enter {ghc_user_enter $this})
       (exit {ghc_profile_panel leave})
       (BUTTON_DOWN_MSG
          {if_else {ghc_profile_panel button $player_num $button}

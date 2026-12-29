@@ -1,0 +1,5 @@
+#pragma once
+
+// assets/gh1_poster.bin (ui/players.cpp): GH1's saving poster laid out as
+// GH2's popup poster, as a 360 bitmap.
+inline constexpr unsigned char kGh1Poster[] = {@GHC_GH1_POSTER@};

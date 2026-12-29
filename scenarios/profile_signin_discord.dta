@@ -1,0 +1,78 @@
+; Signing in from a profile's poster (online/account.h): LEADERBOARDS, under
+; PROFILE, turns the rows to its header and SIGN IN. Against a dev service
+; (GHC_BOARD_URL) where the poll GHC_SIGNIN_POLL was finished beforehand as the
+; browser would, green there signs in: the row reads SIGN OUT, the ladder's
+; rows come under it, the profile takes the service's name, and the podium is
+; at the poster's foot. Green twice on SIGN OUT signs out, and the ladder's
+; rows and the podium go.
+#include common/first_boot.dta
+(device guitar)
+(press down guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(wait 1.5)
+(press star_power guitar)
+(wait 0.8)
+(expect {ghc_profile_panel get pick} 0)
+(expect {{ghc_profile_panel find prof_mark.mesh} showing} 0)
+(shot menu_out_name)
+(press down guitar)
+(wait 0.4)
+(shot menu_out)
+(press green guitar)
+(wait 0.4)
+(expect {ghc_profile signin_text 0} "SIGN IN")
+(expect {ghc_profile_panel get pick} 1)
+(expect {size {ghc_profile_panel get rows}} 2)
+(shot board_out)
+(press green guitar)
+(wait 0.4)
+(expect {ghc_profile signin_text 0} "SIGNING IN...")
+(shot board_waiting)
+; The service's answer comes on the next poll, two seconds on.
+(wait 4)
+(expect {ghc_profile signin_text 0} "SIGN OUT")
+(expect {ghc_profile signed_in 0} 1)
+(expect {ghc_profile name 0} "Server Name")
+(expect {ghc_profile_panel get pick} 1)
+(expect {size {ghc_profile_panel get rows}} 4)
+(shot board_in)
+; Red turns the rows back, on LEADERBOARDS; again shuts the poster.
+(press red guitar)
+(wait 0.4)
+(expect {ghc_profile_panel get poster} 1)
+(expect {ghc_profile_panel get pick} 1)
+(expect {{ghc_profile_panel find prof_mark.mesh} showing} 1)
+(shot menu_in)
+(press red guitar)
+(wait 0.5)
+(expect {ghc_profile_panel get poster} 0)
+(press star_power guitar)
+(wait 0.8)
+(expect {ghc_profile_panel get pick} 0)
+(shot menu_in_name)
+; Once asks, twice signs out.
+(press down guitar)
+(wait 0.3)
+(press green guitar)
+(wait 0.3)
+(expect {ghc_profile_panel get pick} 1)
+(press green guitar)
+(wait 0.4)
+(expect {ghc_profile signin_text 0} "SIGN OUT?")
+(expect {ghc_profile_panel get pick} 1)
+(shot board_confirm)
+; Signed out from the ladder's last row, as the service can: the pick comes
+; back to a row that is left.
+{ghc_profile_panel set pick 3}
+{ghc_profile signin_press 0}
+(wait 0.4)
+(expect {ghc_profile signin_text 0} "SIGN IN")
+(expect {size {ghc_profile_panel get rows}} 2)
+(expect {ghc_profile_panel get pick} 1)
+(press red guitar)
+(wait 0.4)
+(expect {{ghc_profile_panel find prof_mark.mesh} showing} 0)
+(quit)

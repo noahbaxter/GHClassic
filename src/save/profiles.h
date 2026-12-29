@@ -61,10 +61,11 @@ namespace gh2::save
     std::optional<std::string> seatPrefText(int seat, const std::string &key);
     void keepSeatPrefText(int seat, const std::string &key, const std::string &value);
 
-    // The profile seat `seat` plays as, none for a guest; and the one its
-    // controller is to play as from now (a profile plays on one controller,
-    // so whichever had it last forgets it).
+    // The profile seat `seat` plays as, none for a guest; its name, GUEST for
+    // one; and the one its controller is to play as from now (a profile plays
+    // on one controller, so whichever had it last forgets it).
     std::optional<int> seatProfile(int seat);
+    std::string seatName(int seat);
     void keepSeatProfile(int seat, std::optional<int> profile);
     // Whether seat `seat` has picked a profile or guest this run; and its
     // player signing out, dropping out.
