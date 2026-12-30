@@ -632,13 +632,14 @@
 ; transition plays (GHScreen::CheckAnimateTransition, 0x145dc8, reads it on
 ; each enter and exit). Either screen's TRANSITION_COMPLETE_MSG clears it.
 {set $ghc_qp_same_scene FALSE}
+{if {! {exists ghc_players_panel}} {new GHPanel ghc_players_panel}}
 {if {! {exists ghc_qp_setup_screen}} {new GHScreen ghc_qp_setup_screen}}
 {retype ghc_qp_setup_screen
    (
       ; Character select's (quickplay_pickers.dta), so that it stays loaded
       ; going between them, but for its char_single: beside another, a
       ; preview panel's figure stands in its bind pose.
-      (panels meta sel_character_panel helpbar ghc_preshow_char fade_panel)
+      (panels meta sel_character_panel ghc_players_panel helpbar ghc_preshow_char fade_panel)
       (focus sel_character_panel)
       (allow_back FALSE)
       (helpbar (default ((fret1 help_continue) (fret2 help_back) (strum help_updown))))

@@ -257,8 +257,7 @@
 (wait_screen multi_screen 10)
 (wait 0.5)
 (expect {ghc_profile name 1} Beta)
-(expect {ghc_players row 0} "P1  Alpha")
-(expect {ghc_players row 1} "P2  Beta")
+(expect {ghc_players_panel get drawn} "010Alpha|0|Beta|0")
 (shot multiplayer)
 ; P2 drops out from the poster: the seat is free.
 (press star_power guitar2)
@@ -279,7 +278,7 @@
 (press green guitar2)
 (wait 0.5)
 (expect {seat_has 1 guitar2} 0)
-(expect {ghc_players row 1} "P2  press START to join")
+(expect {ghc_players_panel get drawn} "010Alpha|0||0")
 
 ; P1's quickplay song is kept as Alpha's, and its high score goes in under
 ; Alpha with none typed: the last seconds of a disc song, enough to beat

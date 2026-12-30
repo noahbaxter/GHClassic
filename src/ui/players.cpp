@@ -32,8 +32,6 @@ namespace gh2
 {
     namespace
     {
-        // What the panel last drew from.
-        std::string s_drawn[kPlayers];
         bool s_step = false; // Multiplayer's screen is up
 
         // Each seat's controller as `joined` last saw it.
@@ -472,9 +470,7 @@ namespace gh2
         }
 
         // {ghc_players step <0|1>}: Multiplayer's screen came up or went.
-        // {ghc_players changed}: 1 once each time a seat's player changes.
-        // {ghc_players row <seat>}: that seat's line. {ghc_players trades}:
-        // how many times P1 and P2 have traded places.
+        // {ghc_players trades}: how many times P1 and P2 have traded places.
         script::Node command(const script::Call &call)
         {
             const std::string op = call.symbol(1);
@@ -487,26 +483,8 @@ namespace gh2
                 setPlayersStep(on);
                 return {};
             }
-            if (op == "changed")
-            {
-                bool changed = false;
-                for (int seat = 0; seat < kPlayers; ++seat)
-                {
-                    const std::string label = holder(seat);
-                    changed = changed || label != s_drawn[seat];
-                    s_drawn[seat] = label;
-                }
-                return {changed ? 1u : 0u, script::kInt};
-            }
             if (op == "trades")
                 return {seatTrades(), script::kInt};
-            const int seat = static_cast<int>(call.number(2));
-            if (op == "row" && seat >= 0 && seat < kPlayers)
-            {
-                const std::string text =
-                    seatTag(seat) + (s_drawn[seat].empty() ? std::string("press START to join") : s_drawn[seat]);
-                return {script::symbol(call.rdram, call.ctx, call.runtime, text), script::kSymbol};
-            }
             return {};
         }
     }
@@ -524,7 +502,7 @@ namespace gh2
         // Profiles' (dta/profiles.dta, patched with the menus, which hold it).
         // The splash takes only Start, which picks a profile (main_menu.dta).
         locale::add("ghc_press_start", "PRESS START");
-        locale::add("ghc_join", "press START");
+        locale::add("ghc_join", "START");
         locale::add("ghc_profile_help", "PROFILE");
         locale::add("ghc_choose_profile", "CHOOSE PROFILE");
         locale::add("ghc_profile_p0", "P1 PROFILE");

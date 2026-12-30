@@ -1,79 +1,133 @@
-; Multiplayer's screen is where players join: under its mode buttons, who
-; holds each seat, the help bar's own text on its round box (box.dta). A
-; controller with no seat joins with Start (the keyboard with Tab), yellow
-; moves a player up a seat, and a mode starts only once both seats are
-; taken. The seats are the host's (host/input.cpp); this only shows them.
+; Who holds each seat, in a row across the top of the menus: a pill for each
+; place, the player's name, by it a green light signed in to the
+; leaderboards, or START where a controller's Start joins. The help bar's
+; own text on round boxes (box.dta), over the 4:3 middle of any screen. The
+; seats are the host's (host/input.cpp); this only shows them.
 {if {! {exists ghc_players_panel}} {new GHPanel ghc_players_panel}}
 {retype ghc_players_panel
    (
       ; From the ARK root: a path resolves against the file its array came
       ; from, and this one comes from no file.
       (file ui/helpbar.milo)
-      (rows (pr0.txt pr1.txt))
-      ; The list's left edge, its first row's height and each row's, its
-      ; width, and text's size against the help bar's (x right, z up, the
-      ; screen's middle 0).
-      (x 58)
-      (z 8)
-      (row_tall 26)
-      (wide 215)
-      (size 1.1)
-      (end 10)
-      ; How many times P1 and P2 had traded places when last looked.
+      ; Room for [places], the first [open] in use: each one's pill and name,
+      ; from the left.
+      (places 4)
+      (open 2)
+      ; The row's left edge and width, the gap between pills, its middle's
+      ; height and how tall it is (x right, z up, the screen's middle 0); a
+      ; name's biggest size against the help bar's; the light's width, and
+      ; how far in from the pill's end it and the name's end are.
+      (x -292)
+      (wide 584)
+      (gap 8)
+      (z 210)
+      (tall 27)
+      (size 1.05)
+      (light 11)
+      (pad 11)
+      ; What it was last painted from (whether on the main menu, where Start
+      ; joins and under a poster, then each seat's [says]), and how many
+      ; times P1 and P2 had traded places.
+      (drawn "")
       (trades -1)
       (enter
          {$this build}
-         {ghc_players step 1}
-         {ghc_players changed}
          {if {< [trades] 0} {set [trades] {ghc_players trades}}}
+         {set [drawn] ""}
          {$this paint}
       )
-      (exit {ghc_players step 0})
       (poll
-         {if {ghc_players changed} {$this paint}}
+         {$this paint}
          {$this follow_trades}
       )
-      ; The rows, each the help bar's text copied, and the box; the help
-      ; bar's own stays out of sight.
+      ; The help bar's own stays out of sight.
       (build
-         {if {! {exists pr0.txt}}
-            {foreach $o
-               (
-                  help_bar_strum.mesh help_bar_starting.mesh help_bar_strumbar.mesh help_bar.mesh help_bar.txt
-                  help_box_left.mesh help_box_mid.mesh help_box_right.mesh
-               )
-               {{$this find $o} set_showing FALSE}
+         {if {! {{$this loaded_dir} exists seat0.txt}}
+            {ghc_helpbar_blank $this}
+            {foreach_int $i 0 [open]
+               {foreach $box (seat_pill seat_light)
+                  {ghc_box_make $this {sprint $box $i} {help_box_mid.mesh get trans_parent}
+                     {if_else {== $box seat_pill} 0 1}}
+                  {foreach $part ("_left.mesh" "_mid.mesh" "_right.mesh")
+                     {helpbar.view insert (objects 0) {$this find {sprint $box $i $part}}}
+                  }
+               }
+               {do
+                  ($name {sprint "seat" $i ".txt"})
+                  {new Text $name}
+                  {{$this find $name} copy help_bar.txt 0}
+                  {{$this find $name} set draw_order 2}
+                  {{$this find $name} set_wrap_width 10000}
+                  {helpbar.view insert (objects {helpbar.view size objects}) {$this find $name}}
+               }
             }
-            {ghc_box_make $this pr_bg {help_box_mid.mesh get trans_parent} 0}
-            {ghc_box_color $this pr_bg 0 0 0 0.8}
-            {foreach $part ("_left.mesh" "_mid.mesh" "_right.mesh")
-               {helpbar.view insert (objects 0) {$this find {sprint pr_bg $part}}}
-            }
-            {foreach $row [rows]
-               {new Text $row}
-               {{$this find $row} copy help_bar.txt 0}
-               {{$this find $row} set_local_scale [size] [size] [size]}
-               {{$this find $row} set draw_order 2}
-               {helpbar.view insert (objects 0) {$this find $row}}
-            }
+            ; The build's version ($ghc_version, menus.cpp) at the main menu's
+            ; right, in line with the places.
+            {new Text version.txt}
+            {version.txt copy help_bar.txt 0}
+            {version.txt set draw_order 2}
+            {version.txt set_local_pos {'+' [x] [wide]} 0 [z]}
+            {version.txt set_align 36} ; kMiddleRight
+            {version.txt set_wrap_width 10000} ; one line, however long
+            {version.txt set_text $ghc_version}
+            {helpbar.view insert (objects {helpbar.view size objects}) version.txt}
             {helpbar.view sort_draws}
             {{$this loaded_dir} sync_objects}
          }
       )
+      ; Where Start joins every place shows; past there, who plays alone.
+      (joining {|| {ghc_on_screen main_screen} {ghc_on_screen multi_screen}})
+      ; A player's own menu, over them all, says who it is.
+      (poster {&& [joining] {>= {ghc_profile_panel get seat} 0}})
+      (says
+         ($seat)
+         {sprint {ghc_profile holder $seat} "|" {ghc_profile signed_in $seat}}
+      )
       (paint
-         {foreach_int $i 0 {size [rows]}
-            {do
-               ($row {$this find {elem [rows] $i}})
-               {$row set_text {ghc_players row $i}}
-               {$row set_local_pos {'+' [x] [end]} 0 {'-' [z] {'*' [row_tall] $i}}}
-               {$row set_showing TRUE}
+         {do
+            ($main {ghc_on_screen main_screen})
+            ($now {sprint $main [joining] [poster]{$this says 0} "|" {$this says 1}})
+            {if {!= $now [drawn]}
+               {set [drawn] $now}
+               {foreach_int $i 0 [open] {$this pill $i}}
+               {version.txt set_showing {&& $main {! [poster]}}}
             }
          }
-         {ghc_box_put $this pr_bg
-            [x] 0 {'-' [z] {'*' [row_tall] {/ {'-' {size [rows]} 1} 2.0}}}
-            [wide] {'+' {'*' [row_tall] {size [rows]}} 8} [end] [end]
+      )
+      (pill
+         ($seat)
+         {do
+            ($who {ghc_profile holder $seat})
+            ($free {== $who ""})
+            ($online {ghc_profile signed_in $seat})
+            ($on {&& {! [poster]} {|| [joining] {&& {== $seat 0} {! $free}}}})
+            ($w {/ {'-' [wide] {'*' [gap] {'-' [places] 1}}} [places]})
+            ($left {'+' [x] {'*' $seat {'+' $w [gap]}}})
+            ($back {sprint seat_pill $seat})
+            ($lit {sprint seat_light $seat})
+            ($text {$this find {sprint "seat" $seat ".txt"}})
+            ($says {if_else $free {localize ghc_join} $who})
+            ; The light's room. Without one the word is centered.
+            ($in {if_else $online {'+' [light] 6} 0})
+            ($room {'-' {'-' $w {'*' 2 [pad]}} $in})
+            ($s {min [size] {/ $room {text_fit width $says $text 1}}})
+            {ghc_box_color $this $back 0 0 0 {if_else $free 0.5 0.8}}
+            {ghc_box_put $this $back $left 0 [z] $w [tall] {/ [tall] 2.0} {/ [tall] 2.0}}
+            {ghc_box_show $this $back $on}
+            {ghc_box_color $this $lit 0.25 0.85 0.3 1}
+            ; A circle on screen, where a unit is 15/14 as tall as wide.
+            {ghc_box_put $this $lit {'+' $left [pad]} 0 [z] [light] {* [light] 0.9333} {/ [light] 2.0} {/ [light] 2.0}}
+            {ghc_box_show $this $lit {&& $on $online}}
+            {$text set_local_scale $s $s $s}
+            {$text set_text $says}
+            {$text set_local_pos
+               {'+' $left
+                  {if_else $online
+                     {'+' [pad] $in}
+                     {/ {'-' $w {text_fit width $says $text $s}} 2.0}}}
+               0 [z]}
+            {$text set_showing $on}
          }
-         {ghc_box_show $this pr_bg TRUE}
       )
       ; Lefty is the port's, so when the players trade places it trades
       ; with them.
@@ -114,10 +168,13 @@
       )
    )
 }
-; Start opens the player's menu, joining their profile list (profiles.dta).
+; Multiplayer's screen is where players join: a controller with no seat joins
+; with Start (the keyboard with Tab), yellow moves a player up a seat, and a
+; mode starts only once both seats are taken. Start opens the player's menu,
+; joining their profile list (profiles.dta).
 {retype multi_screen
    (
-      (panels meta multi_panel ghc_players_panel ghc_dim_panel dialog ghc_profile_panel helpbar)
+      (panels meta multi_panel ghc_dim_panel dialog ghc_profile_panel ghc_players_panel helpbar)
       (focus multi_panel)
       (helpbar (default ((fret1 help_continue) (fret2 help_back) (fret3 ghc_players_reorder) (strum help_updown))))
       (ghc_help
@@ -125,8 +182,8 @@
       )
       ; A player's menu puts up its own help bar (profiles.dta).
       (ghc_help_set ($array) {helpbar set_display $array})
-      (enter {ghc_user_enter $this})
-      (exit {ghc_profile_panel leave})
+      (enter {ghc_players step 1} {ghc_user_enter $this})
+      (exit {ghc_players step 0} {ghc_profile_panel leave})
       (BUTTON_DOWN_MSG
          {if_else {ghc_profile_panel button $player_num $button}
             TRUE

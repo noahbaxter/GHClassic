@@ -11,8 +11,7 @@
 ; by Start. A controller joining there by Start picks its profile
 ; on the profile screen, backing out of it leaving the seat free. Only the
 ; controller a screen or menu is for works it, and no seat changes while
-; one is up. The main menu shows each seat in its top left corner, a free
-; one's "press START".
+; one is up. Who holds each seat shows along the top (players.dta).
 ;
 ; A screen with a player's menu lists ghc_dim_panel, dialog and
 ; ghc_profile_panel in that order before the help bar, the dimmer under the
@@ -20,8 +19,8 @@
 ; ({ghc_profile_panel button $player_num $button}); has (ghc_help) put its
 ; own help bar back and (ghc_help_set ($array)) put up the menu's; and calls
 ; {ghc_profile_panel leave} as it exits.
-; A seat's emblem, its one look wherever it shows (the main menu's corner,
-; its Start menu's poster, the profile list): the note engine's ring
+; A seat's emblem, its one look wherever it shows (its menu's poster, the
+; profile list): the note engine's ring
 ; (campaigns.dta) in the seat's colour from the menus' game, GH2's for a
 ; game with none (ghc_ring_<game>_<seat>.mesh, ui/help_bar.cpp), on a black
 ; disc, the tag P1.. in the help bar's text in its middle. Made once in a
@@ -100,6 +99,12 @@
       $across
    }
 }
+; GH2's dialog up or down, and its shadow over the whole screen, which its
+; view does not hold: left up, it darkens the menu under it.
+{func ghc_dialog_show ($on)
+   {{dialog find dialog.view} set_showing $on}
+   {{{dialog loaded_dir} find light.mesh} set_showing $on}
+}
 {if {! {exists ghc_profile_panel}} {new GHPanel ghc_profile_panel}}
 {retype ghc_profile_panel
    (
@@ -108,37 +113,15 @@
       (file ui/helpbar.milo)
       ; The seat whose menu is up, -1 for none.
       (seat -1)
-      ; Whether this screen shows who holds each seat in its corner.
-      (badges FALSE)
-      ; The corner's text's size against the help bar's, and its left edge
-      ; (16:9 and 4:3), top and row height (x right, z up, the screen's
-      ; middle 0). Each badge is the seat's emblem (ghc_emblem) and the name
-      ; after it, [ring_gap] on at size 1.
-      (texts (prof_title.txt prof_p0.txt prof_p1.txt prof_name.txt))
-      ; The poster's emblem and each corner seat's: ring, disc and tag.
-      (emblems
-         (
-            (prof_ring.mesh prof_disc.mesh prof_title_tag.txt)
-            (prof_ring0.mesh prof_disc0.mesh prof_t0.txt)
-            (prof_ring1.mesh prof_disc1.mesh prof_t1.txt)
-         )
-      )
-      (ring_gap 8)
-      (badge_size 1.1)
-      (badge_x_wide -405)
-      (badge_x_square -288)
-      (badge_z 200)
-      (badge_tall 34)
       (enter
          {$this build}
          {set [seat] -1}
          {set [poster] FALSE}
          {$this hide}
          ; Its screen's poster, where it has one, down till Start.
-         {if {dialog loaded_dir} {{dialog find dialog.view} set_showing FALSE}}
+         {if {dialog loaded_dir} {ghc_dialog_show FALSE}}
          ; Who sits now sat before this screen.
          {ghc_profile seen}
-         {$this paint_badges}
       )
       ; Its screen going, a menu up shuts, its seats let go. One left for a
       ; row's own screen ([going]) stays in sight as the camera turns away,
@@ -161,42 +144,25 @@
             }
          }
       )
-      ; The emblems and the texts, each the help bar's text copied; the help
-      ; bar's own stays out of sight.
+      ; The poster's emblem, drawn with it (build_rows), and a dialog's name,
+      ; the help bar's text copied; the help bar's own stays out of sight.
       (build
-         {if {! {exists prof_title.txt}}
+         {if {! {exists prof_name.txt}}
             {ghc_helpbar_blank $this}
-            {foreach $e [emblems]
-               {ghc_emblem_make $this {elem $e 0} {elem $e 1} {elem $e 2} {help_box_mid.mesh get trans_parent}}
-               ; The poster's is drawn with it (build_rows).
-               {if {!= {elem $e 0} prof_ring.mesh}
-                  {helpbar.view insert (objects 0) {$this find {elem $e 0}}}
-                  {helpbar.view insert (objects 0) {$this find {elem $e 1}}}
-                  {helpbar.view insert (objects {helpbar.view size objects}) {$this find {elem $e 2}}}
-               }
-            }
-            {foreach $t [texts]
-               {new Text $t}
-               {{$this find $t} copy help_bar.txt 0}
-               {{$this find $t} set draw_order 2}
-               {helpbar.view insert (objects {helpbar.view size objects}) {$this find $t}}
-            }
-            {foreach $t (prof_p0.txt prof_p1.txt)
-               {{$this find $t} set_local_scale [badge_size] [badge_size] [badge_size]}
-            }
+            {ghc_emblem_make $this prof_ring.mesh prof_disc.mesh prof_title_tag.txt {help_box_mid.mesh get trans_parent}}
+            {new Text prof_name.txt}
+            {prof_name.txt copy help_bar.txt 0}
+            {prof_name.txt set draw_order 2}
+            {helpbar.view insert (objects {helpbar.view size objects}) prof_name.txt}
             {helpbar.view sort_draws}
             {{$this loaded_dir} sync_objects}
          }
       )
       (hide
          {ghc_dim_panel show FALSE}
-         {$this badge prof_title_tag.txt prof_title.txt prof_ring.mesh -1 0 0 1}
+         {ghc_emblem $this prof_ring.mesh prof_disc.mesh prof_title_tag.txt -1 0 0 1}
          {prof_name.txt set_showing FALSE}
       )
-      ; What a free seat's badge says in its name's place, none for "".
-      (free_text "")
-      ; The last badge's ring's width.
-      (across 0)
       ; Seat $seat's Start menu's poster's header: the seat's emblem over the
       ; speaker on the poster's emblem, its middle at [ring_x] [ring_z] from
       ; the dialog's title at [ring_size], in the dialog's text group, so it
@@ -281,7 +247,7 @@
             ($lines
                {$this fit_name
                   {text_fit upper
-                     {if_else {== {ghc_profile holder $seat} ""} {localize ghc_guest} {$this badge_text $seat}}
+                     {if_else {== {ghc_profile holder $seat} ""} {localize ghc_guest} {ghc_profile holder $seat}}
                   }
                }
             )
@@ -391,36 +357,6 @@
             $lines
          }
       )
-      ; What seat $seat's badge says after its tag: its holder, else
-      ; [free_text], "" for none.
-      (badge_text
-         ($seat)
-         {cond
-            ({< $seat 0} "")
-            ({!= {ghc_profile holder $seat} ""} {ghc_profile holder $seat})
-            (TRUE [free_text])
-         }
-      )
-      ; Seat $seat's badge, its emblem (ring $ring, [emblems]' row) with its
-      ; left edge at $x, and the name $name after it, at $z and $size; none
-      ; for $seat -1. A method takes 7 arguments at most.
-      (badge
-         ($tag $name $ring $seat $x $z $size)
-         {do
-            ($who {$this badge_text $seat})
-            ($n {$this find $name})
-            ($disc "")
-            ; Named by sprint, a string, which find does not match.
-            {foreach $e [emblems] {if {== {elem $e 0} $ring} {set $disc {elem $e 1}}}}
-            {set [across]
-               {ghc_emblem $this $ring $disc $tag {if_else {!= $who ""} $seat -1} $x $z $size}}
-            {$n set_showing {!= $who ""}}
-            {if {!= $who ""}
-               {$n set_text $who}
-               {$n set_local_pos {'+' {'+' $x [across]} {'*' [ring_gap] $size}} 0 $z}
-            }
-         }
-      )
       ; Text $text of this panel turned as the dialog's label $label is, so
       ; it lies on the poster.
       (tilt
@@ -458,22 +394,6 @@
          }
          {prof_name.txt set_showing TRUE}
       )
-      (paint_badges
-         {set [free_text] {localize ghc_join}}
-         {foreach_int $i 0 2
-            {$this badge
-               {sprint prof_t $i ".txt"} {sprint prof_p $i ".txt"} {sprint prof_ring $i ".mesh"}
-               {if_else {&& [badges] {== [seat] -1}} $i -1}
-               {if_else {== {rnd aspect} kWidescreenAspect} [badge_x_wide] [badge_x_square]}
-               {'-' [badge_z] {'*' [badge_tall] $i}}
-               [badge_size]}
-         }
-         {set [free_text] ""}
-      )
-      ; Who held the seats when the corner and help bar were last drawn, and
-      ; who holds them now.
-      (held "")
-      (holders {sprint {ghc_profile holder 0} "|" {ghc_profile holder 1}})
       (poll
          ; Each seat's lefty kept with its profile: one sitting down brings
          ; its own, wherever it was changed (here, Game Settings).
@@ -494,22 +414,13 @@
             {$this header [seat]}
             {$this show_rows}
          }
-         ; A seat changing, a drop taking effect a poll on, draws them again.
-         {do
-            ($now {$this holders})
-            {if {&& {!= $now [held]} {< [seat] 0}}
-               {set [held] $now}
-               {$this paint_badges}
-               {if [badges] {{ui current_screen} ghc_help}}
-            }
-         }
       )
       ; Another controller taking a seat picks its profile on the notebook:
       ; one joining Multiplayer's screen, or the main menu's by Start. TRUE
       ; if one did.
       (join
          {do
-            ($joined {ghc_profile joined [badges]})
+            ($joined {ghc_profile joined {ghc_on_screen main_screen}})
             {if {>= $joined 0} {ghc_profile_screen join $joined {ui current_screen} {ui current_screen}}}
             {>= $joined 0}
          }
@@ -635,7 +546,7 @@
             {set [mark_x] {elem $look 7}}
          }
          {{dialog find dialog.view} set_local_scale [poster_size] [poster_size] [poster_size]}
-         {{dialog find dialog.view} set_showing TRUE}
+         {ghc_dialog_show TRUE}
          {do
             ($lbl {dialog find dl_title.lbl})
             ($x 0) ($y 0) ($z 0)
@@ -839,14 +750,14 @@
                {{dialog find $o} set_showing TRUE}
             }
             {{dialog find dialog.view} set_local_scale 1 1 1}
-            {{dialog find dialog.view} set_showing TRUE}
+            {ghc_dialog_show TRUE}
          }
       )
       ; The poster down, the dialog's title and buttons back.
       (take_down
          {if [poster]
             {set [poster] FALSE}
-            {{dialog find dialog.view} set_showing FALSE}
+            {ghc_dialog_show FALSE}
             {{dialog find dl_poster.mesh} set_mat {dialog find dl_poster.mat}}
             {foreach $o (dl_title.lbl dl_button1.btn dl_button2.btn) {{dialog find $o} set_showing TRUE}}
             {foreach_int $i 0 {size [rows]}
@@ -919,18 +830,10 @@
                         ({== $row ghc_profile_frets}
                            {ghc_fret_colors_screen show $seat $under})
                         (TRUE
-                           ; The drop takes effect a poll on: the corner
-                           ; stays blank till poll sees it, never showing
-                           ; who left.
                            {ghc_profile drop $seat}
-                           {set [held] {$this holders}}
-                           {foreach_int $i 0 2
-                              {$this badge
-                                 {sprint prof_t $i ".txt"} {sprint prof_p $i ".txt"} {sprint prof_ring $i ".mesh"}
-                                 -1 0 0 1}
-                           }
                            ; The last one out: back to the splash.
-                           {if {== [held] "|"} {ui goto_screen splash_screen}}
+                           {if {&& {== {ghc_profile holder 0} ""} {== {ghc_profile holder 1} ""}}
+                              {ui goto_screen splash_screen}}
                         )
                      }
                   }
@@ -940,7 +843,6 @@
       )
       (shut
          {$this release}
-         {$this paint_badges}
          {{ui current_screen} ghc_help}
       )
       ; Seat $seat's menu going up and coming down: no seat changes while one
@@ -952,7 +854,6 @@
          {ghc_profile seen}
          {if {! $ghc_user_quiet} {ghc_select}}
          {set $ghc_user_quiet FALSE}
-         {$this paint_badges}
          {ghc_dim_panel show TRUE}
       )
       (release

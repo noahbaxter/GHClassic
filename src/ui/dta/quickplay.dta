@@ -739,12 +739,15 @@
       $options
    }
 }
+; Whether a song's scores are the online board, for a player signed in (where
+; its art is there to draw it), else the local table.
+{func ghc_online_board {&& {exists leaderboards_screen} {ghc_signed_in}}}
 ; Select's menu (picker.dta): each row a setting, green flips it, or a
 ; thing to do.
 {func ghc_qp_option_text ($option)
    {switch $option
       (random "RANDOM SONG")
-      (scores "HIGH SCORES")
+      (scores {if_else {ghc_online_board} "LEADERBOARD" "HIGH SCORES"})
       ; Changed as practice's is (ghc_pick_edit, content/song_speed.h).
       (speed {sprint "SPEED: " {song_speed} "%"})
       (song_defaults
@@ -771,12 +774,10 @@
          {ghc_pick_panel shut}
          {$c_panel ghc_random}
       )
-      ; The online board for a player signed in (where its art is there to
-      ; draw it), else the local table.
       ({== $option scores}
          {ghc_pick_panel shut}
          {ghc_select}
-         {if_else {&& {exists leaderboards_screen} {ghc_signed_in}}
+         {if_else {ghc_online_board}
             {ghc_board_open}
             {ghc_scores_panel open}
          }
@@ -891,9 +892,10 @@
       )
    )
 }
+{if {! {exists ghc_players_panel}} {new GHPanel ghc_players_panel}}
 {retype qp_selsong_screen
    (
-      (panels meta sel_song_panel ghc_scores_panel helpbar ghc_pick_panel)
+      (panels meta sel_song_panel ghc_players_panel ghc_scores_panel helpbar ghc_pick_panel)
       (focus sel_song_panel)
       (sel_song_career FALSE)
       ; Back from a song in another game's venue (quickplay_pickers.dta), the
@@ -912,7 +914,7 @@
 {if {! {exists qp_selsong_twin_screen}} {new GHScreen qp_selsong_twin_screen}}
 {retype qp_selsong_twin_screen
    (
-      (panels meta sel_song_twin_panel ghc_scores_panel helpbar ghc_pick_panel)
+      (panels meta sel_song_twin_panel ghc_players_panel ghc_scores_panel helpbar ghc_pick_panel)
       (focus sel_song_twin_panel)
       (sel_song_career FALSE)
       ; Back from a song in another game's venue (quickplay_pickers.dta), the

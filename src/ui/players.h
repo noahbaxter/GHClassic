@@ -6,9 +6,9 @@ class PS2Runtime;
 
 namespace gh2
 {
-    // Multiplayer's screen as where players join (dta/players.dta): who
-    // holds each seat under the mode buttons, P2 joining with Start and
-    // yellow moving a player up a seat, and no mode until two have. And who
+    // Who holds each seat, along the top of the menus, and Multiplayer's
+    // screen as where players join (dta/players.dta): P2 with Start, yellow
+    // moving a player up a seat, and no mode until two have. And who
     // each player is (dta/profiles.dta, save/profiles.h).
     void installPlayers(PS2Runtime &runtime);
 
