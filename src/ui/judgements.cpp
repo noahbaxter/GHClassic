@@ -38,6 +38,10 @@ namespace gh2::judgements
         // and further out on a narrower screen, as the HUD's meters are.
         constexpr float kIn = 50.0f, kHold = 250.0f, kOut = 100.0f;
         constexpr float kHeight = 0.065f, kText = 0.05f, kOneX = 0.565f, kOneY = 0.06f, kTwoX = 0.505f, kTwoY = 0.01f;
+        // Practice's, under its stats and the pause pages in their place, the
+        // numbers this far under the label on a dark box as the stats are,
+        // its room bright behind them.
+        constexpr float kPracticeY = 0.21f, kPracticeNumbers = 0.18f, kBox = 0.8f;
         // The rock meter's right edge, which a long label ends on at most.
         constexpr float kMeterRight = 0.74f;
         // Two players': the label smaller, between the game's popups (co-op's
@@ -58,6 +62,7 @@ namespace gh2::judgements
         Popup s_popups[kPlayers];
         float s_last[kPlayers] = {}; // the latest hit's offset
         int s_numPlayers = 1;
+        bool s_practice = false;
         bool s_over = false; // the song won or lost: its message has the screen
         int s_held = -1;     // a label held up for a look, at its largest
         float s_heldMs = 0.0f;
@@ -163,7 +168,7 @@ namespace gh2::judgements
                 // out on a narrower screen; two players' are where they are.
                 const float wide = two ? 1.0f : 16.0f / 9.0f * across;
                 const float x = (two ? (p == 0 ? -kTwoX : kTwoX) : kOneX) * wide;
-                const float y = two ? kTwoY : kOneY;
+                const float y = two ? kTwoY : s_practice ? kPracticeY : kOneY;
                 // The last hit over the song's average: two players', over the
                 // label; one's, on top of the label, else just over the tube,
                 // both ending in MS on the tube glass's right edge.
@@ -179,10 +184,18 @@ namespace gh2::judgements
                     // where there is room at any width.
                     const float narrow = 16.0f / 9.0f * across - 1.0f; // 0 at 16:9, a third at 4:3
                     const float edge = two ? (p == 0 ? -kTwoMeter : kTwoMeter - 0.135f * narrow) : x + kTubeRight * wide;
-                    const float bottom = two ? kTwoNumbersY : (shown ? y - kTube : y + kTube - kNearTube) - 3.5f * px;
+                    const float bottom = two          ? kTwoNumbersY
+                                         : s_practice ? y + kPracticeNumbers
+                                                      : (shown ? y - kTube : y + kTube - kNearTube) - 3.5f * px;
                     const bool left = two && p == 0;
                     const float lastX = left ? edge : edge - textWidth(last, px, across);
                     const float meanX = left ? edge : edge - textWidth(mean, px, across);
+                    if (s_practice)
+                    {
+                        const float uv[4] = {}, down = 7.5f * px, out = 4.0f * px * across;
+                        quad(*numbers, edge - textWidth("AVG +00.0 MS", px, across) - out, bottom - line - down,
+                             edge + out, bottom + down, uv, kBox, 0.0f);
+                    }
                     text(*numbers, last, lastX, bottom - line, px, across, 1.0f);
                     text(*numbers, mean, meanX, bottom, px, across, 1.0f);
                 }
@@ -227,7 +240,7 @@ namespace gh2::judgements
         void onHudReset(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const EntryArgs args(ctx);
-            script::run(rdram, ctx, runtime, "{ghc_judgements start {game num_players}}");
+            script::run(rdram, ctx, runtime, "{ghc_judgements start {game num_players} {== {gamecfg get mode} practice}}");
             args.restore(ctx);
         }
 
@@ -247,7 +260,7 @@ namespace gh2::judgements
             return static_cast<int>(tally::of(player).clear());
         }
 
-        // {ghc_judgements start <players>}, {ghc_judgements shown <seat> [on]}
+        // {ghc_judgements start <players> <practice>}, {ghc_judgements shown <seat> [on]}
         // (whether the seat's player has labels, Game Settings' row),
         // {ghc_judgements run <player>} (run),
         // {ghc_judgements count <label> [player]}, {ghc_judgements accuracy},
@@ -262,6 +275,7 @@ namespace gh2::judgements
             if (call.symbol(1) == "start")
             {
                 s_numPlayers = std::max(1, static_cast<int>(call.number(2)));
+                s_practice = call.number(3) != 0.0f;
                 s_over = false;
                 tally::start();
                 for (int p = 0; p < kPlayers; ++p)
