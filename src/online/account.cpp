@@ -182,6 +182,13 @@ namespace gh2::account
         return false;
     }
 
+    void renew(const std::string &pid, const std::string &token)
+    {
+        for (int profile = 0; profile < save::kProfiles; ++profile)
+            if (const auto has = linked(profile); has && has->pid == pid)
+                save::keepState("online", key(profile, "token"), token);
+    }
+
     void adoptName(const std::string &pid, const std::string &was, const std::string &name)
     {
         if (name.empty())

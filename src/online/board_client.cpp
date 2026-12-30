@@ -748,6 +748,8 @@ namespace gh2::board_client
                                         bringHome(profile, pid, *boards);
                                     if (const Json *you = body->get("you"))
                                         account::adoptName(pid, name, you->text("name"));
+                                    if (const std::string renewed = body->text("token"); !renewed.empty())
+                                        account::renew(pid, renewed);
                                     judgeNow(*body);
                                     S().minePulled.insert(pid);
                                     S().mineTried = {};

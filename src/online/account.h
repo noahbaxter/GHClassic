@@ -34,6 +34,9 @@ namespace gh2::account
     // no longer called `was`, as it was when the service was asked.
     void adoptName(const std::string &pid, const std::string &was, const std::string &name);
 
+    // A new session for this player in place of one getting old.
+    void renew(const std::string &pid, const std::string &token);
+
     // The service's address: GHC_BOARD_URL, else the real one.
     std::string serviceUrl();
 
