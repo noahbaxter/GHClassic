@@ -135,6 +135,7 @@ namespace gh2::account
             save::keepState("online", key(profile, "pid"), got->pid);
             save::keepState("online", key(profile, "number"), std::to_string(got->number));
             save::keepState("online", key(profile, "name"), got->name);
+            setAsk(profile, false);
             // A first sign-in sent this profile's name; one signing in again
             // gets whatever it has had since.
             if (!got->name.empty() && profiles.names[static_cast<size_t>(profile)] != got->name)
@@ -174,6 +175,16 @@ namespace gh2::account
         ++s_version;
     }
 
+    bool ask(int profile)
+    {
+        return !linked(profile) && save::state("online", key(profile, "ask")) != "no";
+    }
+
+    void setAsk(int profile, bool ask)
+    {
+        save::keepState("online", key(profile, "ask"), ask ? "" : "no");
+    }
+
     bool anySignedIn()
     {
         for (int profile = 0; profile < save::kProfiles; ++profile)
@@ -182,7 +193,14 @@ namespace gh2::account
         return false;
     }
 
-    void adoptName(const std::string &pid, const std::string &name)
+    void renew(const std::string &pid, const std::string &token)
+    {
+        for (int profile = 0; profile < save::kProfiles; ++profile)
+            if (const auto has = linked(profile); has && has->pid == pid)
+                save::keepState("online", key(profile, "token"), token);
+    }
+
+    void adoptName(const std::string &pid, const std::string &was, const std::string &name)
     {
         if (name.empty())
             return;
@@ -193,7 +211,7 @@ namespace gh2::account
                 continue;
             save::keepState("online", key(profile, "name"), name);
             const save::Profiles profiles = save::profiles();
-            if (profiles.here(profile) && profiles.names[static_cast<size_t>(profile)] != name)
+            if (profiles.here(profile) && was != name && profiles.names[static_cast<size_t>(profile)] == was)
             {
                 save::nameProfile(profile, name);
                 ++s_version;
@@ -233,6 +251,7 @@ namespace gh2::account
             {
                 s_confirmProfile = -1;
                 unlink(profile);
+                setAsk(profile, false);
             }
             else
             {

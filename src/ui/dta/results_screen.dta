@@ -86,16 +86,14 @@
          }
          {{$this loaded_dir} sync_objects}
          {ghc_crown_make $this ghc_fc endgame_percent_data.lbl 100}
-         ; As wide for its height as FULL COMBO!'s, which these labels'
-         ; own shapes would stretch.
          {if_else {== {campaigns look} gh1}
             ; The one with a black edge, on the bare paper.
             {do
                {{$this find ghc_fc.tex} set_bitmap "ui/image/ghc_crown_outlined.png"}
-               {ghc_fc.mesh set_local_pos 67 0 -21}
-               {ghc_fc.mesh set_local_scale 4.15 1 1.76}
+               {ghc_fc.mesh set_local_pos 84 0 -21}
+               {ghc_fc.mesh set_local_scale 2.02 1 2.02}
             }
-            {do {ghc_fc.mesh set_local_pos 53 0 1} {ghc_fc.mesh set_local_scale 3.4 1 1.49}}
+            {do {ghc_fc.mesh set_local_pos 66.5 0 1} {ghc_fc.mesh set_local_scale 1.71 1 1.71}}
          }
       }
       ; GH1's Notes Hit is beside the number: the crown takes its place.
@@ -109,6 +107,71 @@
             {$lbl set_text {player0 star_rating}}
             {$lbl set_showing {&& {! {gamecfg multiplayer}} {> {player0 gems_hit} 0} {== {player0 gems_passed} 0}}}
          }
+      }
+   )
+}
+; Pro Face-Off's players each pick a difficulty (multiplayer.dta): each one's
+; over their own column, where the game has one line for both, and their
+; profile's name for PLAYER 1 or 2, there and in the headline. The rest is the
+; game's own.
+{amend multi_compete_fo_panel
+   (enter
+      {crowd_audio turn_off}
+      {script_task (delay 0.3) (script {play_sfx postshow_loop})}
+      {$this update_common_info}
+      {$this update_winner_info}
+      ; The one difficulty line's own label.
+      {me_diff.lbl set_showing FALSE}
+      {foreach_int $i 0 2
+         {do
+            ($name {ghc_profile name $i})
+            ($won {if_else {== $i 0} {> {player0 score} {player1 score}} {> {player1 score} {player0 score}}})
+            {if {!= $name ""}
+               {{$this find {sprint "me_player" {'+' $i 1} ".lbl"}} set fit_text 2}
+               {{$this find {sprint "me_player" {'+' $i 1} ".lbl"}} set_localized_text $name}
+               {if $won
+                  {do
+                     ($spread {$this get_versus_spread {player0 score} {player1 score}})
+                     {me_winner.lbl set_localized_text
+                        {sprint $name " " {localize {random_elem {elem WIN_VS_VERB $spread}}} " "
+                           {localize {random_elem {elem WIN_VS_NOUN $spread}}}}}
+                  }
+               }
+            }
+         }
+      }
+      {$this set_focus me_continue.btn}
+      {do
+         ($one {$this find me_diff_data0.lbl})
+         ($x 0) ($y 0) ($z 0) ($column 0) ($unused 0)
+         {if {! {{$this loaded_dir} exists ghc_diff1.lbl}}
+            {foreach_int $i 0 2
+               {do
+                  ($lbl {new {$one class_name} {sprint "ghc_diff" $i ".lbl"}})
+                  {$lbl copy $one 0}
+                  {$lbl set trans_parent {$one get trans_parent}}
+                  ; One each, or only the last is drawn.
+                  {$lbl set draw_order {'+' 95 $i}}
+                  {{$this loaded_dir} insert (draws {{$this loaded_dir} size (draws)}) $lbl}
+               }
+            }
+            {{$this loaded_dir} sync_objects}
+         }
+         {$one get_local_pos $x $y $z}
+         {foreach_int $i 0 2
+            {do
+               ($lbl {$this find {sprint "ghc_diff" $i ".lbl"}})
+               ($score {$this find {sprint "me_score_data" {'+' $i 1} ".lbl"}})
+               {$score get_local_pos $column $unused $unused}
+               {$lbl set_local_pos $column $y $z}
+               {$lbl set alignment {$score get alignment}}
+               {$lbl set width {$score get width}}
+               {$lbl set fit_text 2}
+               {$lbl set_text {game get_difficulty_sym $i}}
+               {$lbl set_showing TRUE}
+            }
+         }
+         {$one set_showing FALSE}
       }
    )
 }
@@ -146,8 +209,8 @@
             {label_fc.lbl copy label_avg_multi.lbl 0}
             {label_fc.lbl set_localized_text "FULL COMBO"}
             {ghc_crown_make $this ghc_fc label_fc.lbl 100}
-            {ghc_fc.mesh set_local_pos 412 0 2}
-            {ghc_fc.mesh set_local_scale 2.9 1 1.3}
+            {ghc_fc.mesh set_local_pos 428.5 0 2}
+            {ghc_fc.mesh set_local_scale 1.49 1 1.49}
             {$this ghc_keep_heights}
          }
          ; SP Phrases and Avg Multiplier a row down, for Accuracy above them.

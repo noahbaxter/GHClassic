@@ -89,11 +89,11 @@ namespace gh2::board_client
     // The run of this file (run_file::packed), for `profile`, on the board
     // `key` (save::onlineKey). False, and not sent, for one that beats neither
     // the best score nor the best `accuracy` (tiers.h, hundredths of a percent)
-    // the service has, or that one already waiting is as good as in both.
-    // `answered` is called with the service's answer, or with none after a
-    // minute, then again if it comes.
-    bool submit(int profile, const std::string &key, uint32_t score, uint32_t accuracy, const std::string &run,
-                const Chart &chart, const std::shared_ptr<SongClock> &clock,
+    // the service has and is no first `fullCombo`, or that one already waiting
+    // is as good as in all. `answered` is called with the service's answer, or
+    // with none after a minute, then again if it comes.
+    bool submit(int profile, const std::string &key, uint32_t score, uint32_t accuracy, bool fullCombo,
+                const std::string &run, const Chart &chart, const std::shared_ptr<SongClock> &clock,
                 std::function<void(const Answer &answer)> answered);
     // The runs not answered when the game last ran, on their way again: none
     // there were, still going, all accepted, or not (a minute with no answer

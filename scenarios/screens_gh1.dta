@@ -41,9 +41,8 @@
 (shot status)
 (expect {{status_panel loaded_dir} exists status_char1.tex} 1)
 
-; In a song: pause's settings menu, up from its first row round to Game,
-; above its last, Controllers, and back, its five rows round, the lost
-; controller's screen, then
+; In a song: pause's settings menu, up from its first row round to its last,
+; Controllers, on up to HUD and back round, the lost controller's screen, then
 ; song failed and its Quit to the main menu.
 {ui goto_screen career_screen}
 (wait_screen career_screen 40)
@@ -76,7 +75,7 @@
 (expect {pause_settings_panel focus_name} audio_options.btn)
 (press up)
 (wait 0.5)
-(expect {pause_settings_panel focus_name} restart.btn)
+(expect {pause_settings_panel focus_name} ghc_hud.btn)
 (press down)
 (wait 0.5)
 (press down)

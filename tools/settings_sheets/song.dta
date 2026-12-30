@@ -33,6 +33,11 @@
 (wait_screen pause_video_settings_screen)
 (wait 1.5)
 (shot {sprint $group "-video-" $look})
+{set $ghc_hud_seat {if_else {== $who guitar2} 1 0}}
+{ui goto_screen pause_hud_screen}
+(wait_screen pause_hud_screen)
+(wait 1.5)
+(shot {sprint $group "-hud-" $look})
 {ui goto_screen pause_highway_screen}
 (wait_screen pause_highway_screen)
 (wait 1.5)

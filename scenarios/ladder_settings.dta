@@ -1,7 +1,6 @@
-; LADDER and PIN MY BEST under LEADERBOARDS on a player's menu in a paused
-; song, where PROFILE is off and there is no sign-in: stepped, and the ladder gone
-; or back in the song as it goes on. The ladder is up on full, as a new
-; settings file has it.
+; LADDER stepped in a song: gone at once and back. It is up on full, as a new
+; settings file has it. Its rows are on the profile's menu, LEADERBOARDS
+; (profile_signin_discord.dta).
 #include common/first_boot.dta
 {run_overlay on}
 {leaderboards stand_in_percent 25}
@@ -9,53 +8,8 @@
 (wait_until {> {player0 score} 5000} 180)
 (expect {video ladder} 2)
 (expect {{hud find ro_name8.lbl} showing} 1)
-(press start)
-(wait_screen pause_screen 20)
-(wait 0.5)
-(press star_power)
-(wait 1)
-(expect {ghc_profile_panel get pick} 1)
-(shot menu)
-(press green)
-(wait 0.4)
-(expect {elem {ghc_profile_panel get rows} {ghc_profile_panel get pick}} ladder)
-(shot board_rows)
-(press green)
-(wait 0.3)
+{ghc_row_step ladder next TRUE}
 (expect {video ladder} 0)
-(press down)
-(wait 0.3)
-(press green)
-(wait 0.3)
-(expect {video ladder_pin_best} 1)
-(shot board_rows_set)
-(press red)
-(wait 0.3)
-; HUD's page from a paused song, its mode the song's at once.
-(press down)
-(wait 0.3)
-(press down)
-(wait 0.3)
-(press green)
-(wait 0.4)
-(expect {ghc_profile_panel get page} ghc_profile_hud)
-{set $hud {ghc_hud mode 0}}
-(shot hud_rows)
-(press green)
-(wait 0.3)
-(expect {ghc_hud mode 0} {mod {'+' $hud 1} 3})
-(press green)
-(wait 0.3)
-(press green)
-(wait 0.3)
-(expect {ghc_hud mode 0} $hud)
-(press red)
-(wait 0.3)
-(press red)
-(wait_screen pause_screen 20)
-(wait 0.5)
-(press start)
-(wait_screen game_screen 20)
 (wait 1)
 (expect {{hud find ro_name8.lbl} showing} 0)
 (shot ladder_off)

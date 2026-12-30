@@ -11,8 +11,7 @@
 ; by Start. A controller joining there by Start picks its profile
 ; on the profile screen, backing out of it leaving the seat free. Only the
 ; controller a screen or menu is for works it, and no seat changes while
-; one is up. The main menu shows each seat in its top left corner, a free
-; one's "press START".
+; one is up. Who holds each seat shows along the top (players.dta).
 ;
 ; A screen with a player's menu lists ghc_dim_panel, dialog and
 ; ghc_profile_panel in that order before the help bar, the dimmer under the
@@ -20,8 +19,8 @@
 ; ({ghc_profile_panel button $player_num $button}); has (ghc_help) put its
 ; own help bar back and (ghc_help_set ($array)) put up the menu's; and calls
 ; {ghc_profile_panel leave} as it exits.
-; A seat's emblem, its one look wherever it shows (the main menu's corner,
-; its Start menu's poster, the profile list): the note engine's ring
+; A seat's emblem, its one look wherever it shows (its menu's poster, the
+; profile list): the note engine's ring
 ; (campaigns.dta) in the seat's colour from the menus' game, GH2's for a
 ; game with none (ghc_ring_<game>_<seat>.mesh, ui/help_bar.cpp), on a black
 ; disc, the tag P1.. in the help bar's text in its middle. Made once in a
@@ -100,6 +99,12 @@
       $across
    }
 }
+; GH2's dialog up or down, and its shadow over the whole screen, which its
+; view does not hold: left up, it darkens the menu under it.
+{func ghc_dialog_show ($on)
+   {{dialog find dialog.view} set_showing $on}
+   {{{dialog loaded_dir} find light.mesh} set_showing $on}
+}
 {if {! {exists ghc_profile_panel}} {new GHPanel ghc_profile_panel}}
 {retype ghc_profile_panel
    (
@@ -108,37 +113,15 @@
       (file ui/helpbar.milo)
       ; The seat whose menu is up, -1 for none.
       (seat -1)
-      ; Whether this screen shows who holds each seat in its corner.
-      (badges FALSE)
-      ; The corner's text's size against the help bar's, and its left edge
-      ; (16:9 and 4:3), top and row height (x right, z up, the screen's
-      ; middle 0). Each badge is the seat's emblem (ghc_emblem) and the name
-      ; after it, [ring_gap] on at size 1.
-      (texts (prof_title.txt prof_p0.txt prof_p1.txt prof_name.txt))
-      ; The poster's emblem and each corner seat's: ring, disc and tag.
-      (emblems
-         (
-            (prof_ring.mesh prof_disc.mesh prof_title_tag.txt)
-            (prof_ring0.mesh prof_disc0.mesh prof_t0.txt)
-            (prof_ring1.mesh prof_disc1.mesh prof_t1.txt)
-         )
-      )
-      (ring_gap 8)
-      (badge_size 1.1)
-      (badge_x_wide -405)
-      (badge_x_square -288)
-      (badge_z 200)
-      (badge_tall 34)
       (enter
          {$this build}
          {set [seat] -1}
          {set [poster] FALSE}
          {$this hide}
          ; Its screen's poster, where it has one, down till Start.
-         {if {dialog loaded_dir} {{dialog find dialog.view} set_showing FALSE}}
+         {if {dialog loaded_dir} {ghc_dialog_show FALSE}}
          ; Who sits now sat before this screen.
          {ghc_profile seen}
-         {$this paint_badges}
       )
       ; Its screen going, a menu up shuts, its seats let go. One left for a
       ; row's own screen ([going]) stays in sight as the camera turns away,
@@ -161,42 +144,25 @@
             }
          }
       )
-      ; The emblems and the texts, each the help bar's text copied; the help
-      ; bar's own stays out of sight.
+      ; The poster's emblem, drawn with it (build_rows), and a dialog's name,
+      ; the help bar's text copied; the help bar's own stays out of sight.
       (build
-         {if {! {exists prof_title.txt}}
+         {if {! {exists prof_name.txt}}
             {ghc_helpbar_blank $this}
-            {foreach $e [emblems]
-               {ghc_emblem_make $this {elem $e 0} {elem $e 1} {elem $e 2} {help_box_mid.mesh get trans_parent}}
-               ; The poster's is drawn with it (build_rows).
-               {if {!= {elem $e 0} prof_ring.mesh}
-                  {helpbar.view insert (objects 0) {$this find {elem $e 0}}}
-                  {helpbar.view insert (objects 0) {$this find {elem $e 1}}}
-                  {helpbar.view insert (objects {helpbar.view size objects}) {$this find {elem $e 2}}}
-               }
-            }
-            {foreach $t [texts]
-               {new Text $t}
-               {{$this find $t} copy help_bar.txt 0}
-               {{$this find $t} set draw_order 2}
-               {helpbar.view insert (objects {helpbar.view size objects}) {$this find $t}}
-            }
-            {foreach $t (prof_p0.txt prof_p1.txt)
-               {{$this find $t} set_local_scale [badge_size] [badge_size] [badge_size]}
-            }
+            {ghc_emblem_make $this prof_ring.mesh prof_disc.mesh prof_title_tag.txt {help_box_mid.mesh get trans_parent}}
+            {new Text prof_name.txt}
+            {prof_name.txt copy help_bar.txt 0}
+            {prof_name.txt set draw_order 2}
+            {helpbar.view insert (objects {helpbar.view size objects}) prof_name.txt}
             {helpbar.view sort_draws}
             {{$this loaded_dir} sync_objects}
          }
       )
       (hide
          {ghc_dim_panel show FALSE}
-         {$this badge prof_title_tag.txt prof_title.txt prof_ring.mesh -1 0 0 1}
+         {ghc_emblem $this prof_ring.mesh prof_disc.mesh prof_title_tag.txt -1 0 0 1}
          {prof_name.txt set_showing FALSE}
       )
-      ; What a free seat's badge says in its name's place, none for "".
-      (free_text "")
-      ; The last badge's ring's width.
-      (across 0)
       ; Seat $seat's Start menu's poster's header: the seat's emblem over the
       ; speaker on the poster's emblem, its middle at [ring_x] [ring_z] from
       ; the dialog's title at [ring_size], in the dialog's text group, so it
@@ -281,7 +247,7 @@
             ($lines
                {$this fit_name
                   {text_fit upper
-                     {if_else {== {ghc_profile holder $seat} ""} {localize ghc_guest} {$this badge_text $seat}}
+                     {if_else {== {ghc_profile holder $seat} ""} {localize ghc_guest} {ghc_profile holder $seat}}
                   }
                }
             )
@@ -391,36 +357,6 @@
             $lines
          }
       )
-      ; What seat $seat's badge says after its tag: its holder, else
-      ; [free_text], "" for none.
-      (badge_text
-         ($seat)
-         {cond
-            ({< $seat 0} "")
-            ({!= {ghc_profile holder $seat} ""} {ghc_profile holder $seat})
-            (TRUE [free_text])
-         }
-      )
-      ; Seat $seat's badge, its emblem (ring $ring, [emblems]' row) with its
-      ; left edge at $x, and the name $name after it, at $z and $size; none
-      ; for $seat -1. A method takes 7 arguments at most.
-      (badge
-         ($tag $name $ring $seat $x $z $size)
-         {do
-            ($who {$this badge_text $seat})
-            ($n {$this find $name})
-            ($disc "")
-            ; Named by sprint, a string, which find does not match.
-            {foreach $e [emblems] {if {== {elem $e 0} $ring} {set $disc {elem $e 1}}}}
-            {set [across]
-               {ghc_emblem $this $ring $disc $tag {if_else {!= $who ""} $seat -1} $x $z $size}}
-            {$n set_showing {!= $who ""}}
-            {if {!= $who ""}
-               {$n set_text $who}
-               {$n set_local_pos {'+' {'+' $x [across]} {'*' [ring_gap] $size}} 0 $z}
-            }
-         }
-      )
       ; Text $text of this panel turned as the dialog's label $label is, so
       ; it lies on the poster.
       (tilt
@@ -458,22 +394,6 @@
          }
          {prof_name.txt set_showing TRUE}
       )
-      (paint_badges
-         {set [free_text] {localize ghc_join}}
-         {foreach_int $i 0 2
-            {$this badge
-               {sprint prof_t $i ".txt"} {sprint prof_p $i ".txt"} {sprint prof_ring $i ".mesh"}
-               {if_else {&& [badges] {== [seat] -1}} $i -1}
-               {if_else {== {rnd aspect} kWidescreenAspect} [badge_x_wide] [badge_x_square]}
-               {'-' [badge_z] {'*' [badge_tall] $i}}
-               [badge_size]}
-         }
-         {set [free_text] ""}
-      )
-      ; Who held the seats when the corner and help bar were last drawn, and
-      ; who holds them now.
-      (held "")
-      (holders {sprint {ghc_profile holder 0} "|" {ghc_profile holder 1}})
       (poll
          ; Each seat's lefty kept with its profile: one sitting down brings
          ; its own, wherever it was changed (here, Game Settings).
@@ -484,6 +404,7 @@
             }
          }
          {if {< [seat] 0} {$this join}}
+         {if {ghc_on_screen ghc_signin_screen} {ghc_signin_screen watch}}
          ; A sign-in moving on: its row and the ladder's under it, the podium
          ; and the name, which the service can change.
          {if {&& [poster] {>= [seat] 0} {!= {ghc_profile signin_version} [signin_seen]}}
@@ -494,22 +415,13 @@
             {$this header [seat]}
             {$this show_rows}
          }
-         ; A seat changing, a drop taking effect a poll on, draws them again.
-         {do
-            ($now {$this holders})
-            {if {&& {!= $now [held]} {< [seat] 0}}
-               {set [held] $now}
-               {$this paint_badges}
-               {if [badges] {{ui current_screen} ghc_help}}
-            }
-         }
       )
       ; Another controller taking a seat picks its profile on the notebook:
       ; one joining Multiplayer's screen, or the main menu's by Start. TRUE
       ; if one did.
       (join
          {do
-            ($joined {ghc_profile joined [badges]})
+            ($joined {ghc_profile joined {ghc_on_screen main_screen}})
             {if {>= $joined 0} {ghc_profile_screen join $joined {ui current_screen} {ui current_screen}}}
             {>= $joined 0}
          }
@@ -536,8 +448,7 @@
       ; picked one's scale. PROFILE, LEADERBOARDS and HUD each turn them to
       ; their own ([page]), under that row as their header and [title_gap]
       ; further down, and red turns them back. A guest has only the list to
-      ; go to; LEADERBOARDS' are the sign-in alone until signed in, and none
-      ; in a song.
+      ; go to; LEADERBOARDS' are the sign-in alone until signed in.
       (page none)
       (rows_of
          ($page)
@@ -548,11 +459,9 @@
                   (ghc_profile_page ghc_profile_switch)}
             )
             (ghc_profile_board
-               {cond
-                  ([in_song] (ghc_profile_board ladder ladder_pin_best))
-                  ({ghc_profile signed_in [seat]} (ghc_profile_board board_signin ladder ladder_pin_best))
-                  (TRUE (ghc_profile_board board_signin))
-               }
+               {if_else {ghc_profile signed_in [seat]}
+                  (ghc_profile_board board_signin ladder ladder_pin_best)
+                  (ghc_profile_board board_signin)}
             )
             (ghc_profile_hud (ghc_profile_hud hud_mode judgements judgement_ms))
             [main_rows]
@@ -570,32 +479,23 @@
       (row_pitch -28)
       (row_size 0.75)
       (row_focus 1.12)
-      ; The picked row. HIGHWAY is a profile's alone.
+      ; The picked row.
       (pick 0)
       ; The sign-in state the poster was last drawn from.
       (signin_seen -1)
       ; The screen the menu is pushed over (ghc_user_screen), 0 on a screen
-      ; that hosts it; and whether that is a paused song's.
+      ; that hosts it.
       (over 0)
-      (in_song FALSE)
       (under {if_else [over] [over] {ui current_screen}})
-      ; Profile and Drop Out are the menus' alone. Highway and HUD are a
-      ; profile's out of a song, and anyone's in one. Leaderboards is a
-      ; profile's out of a song, to sign in; in one it is the ladder's, for who
-      ; is signed in. A page's are all its but the header.
+      ; Leaderboards, Highway and HUD are a profile's alone. A page's are all
+      ; its but the header.
       (usable ($i)
-         {do
-            ($row {elem [rows] $i})
-            {cond
-               ({$this on_page} {> $i 0})
-               ({find_elem (ghc_profile_frets ghc_profile_hud) $row}
-                  {|| [in_song] {>= {ghc_profile current [seat]} 0}}
-               )
-               ({== $row ghc_profile_board}
-                  {if_else [in_song] {ghc_signed_in} {>= {ghc_profile current [seat]} 0}}
-               )
-               (TRUE {! [in_song]})
-            }
+         {cond
+            ({$this on_page} {> $i 0})
+            ({find_elem (ghc_profile_board ghc_profile_frets ghc_profile_hud) {elem [rows] $i}}
+               {>= {ghc_profile current [seat]} 0}
+            )
+            (TRUE TRUE)
          }
       )
       (row_text ($row)
@@ -647,7 +547,7 @@
             {set [mark_x] {elem $look 7}}
          }
          {{dialog find dialog.view} set_local_scale [poster_size] [poster_size] [poster_size]}
-         {{dialog find dialog.view} set_showing TRUE}
+         {ghc_dialog_show TRUE}
          {do
             ($lbl {dialog find dl_title.lbl})
             ($x 0) ($y 0) ($z 0)
@@ -851,14 +751,14 @@
                {{dialog find $o} set_showing TRUE}
             }
             {{dialog find dialog.view} set_local_scale 1 1 1}
-            {{dialog find dialog.view} set_showing TRUE}
+            {ghc_dialog_show TRUE}
          }
       )
       ; The poster down, the dialog's title and buttons back.
       (take_down
          {if [poster]
             {set [poster] FALSE}
-            {{dialog find dialog.view} set_showing FALSE}
+            {ghc_dialog_show FALSE}
             {{dialog find dl_poster.mesh} set_mat {dialog find dl_poster.mat}}
             {foreach $o (dl_title.lbl dl_button1.btn dl_button2.btn) {{dialog find $o} set_showing TRUE}}
             {foreach_int $i 0 {size [rows]}
@@ -902,7 +802,7 @@
                )
                ({find_elem (ladder ladder_pin_best hud_mode judgements judgement_ms) $row}
                   {ghc_toggle}
-                  {ghc_row_step $row next [in_song]}
+                  {ghc_row_step $row next FALSE}
                   {$this show_rows}
                )
                (TRUE
@@ -910,17 +810,13 @@
                   {do
                      ($seat [seat])
                      ($under {$this under})
-                     ($in_song [in_song])
-                     {if {!= $row ghc_profile_drop} {ghc_user_into $seat $under}}
-                     ; In a song Highway takes this menu's own place as it
-                     ; comes down: going on after a pop leaves the pause menu
-                     ; under it, its panels never let go.
-                     {cond
-                        ({&& $in_song {== $row ghc_profile_frets}} {$this release} {$this paint_badges})
-                        ({|| $in_song {== $row ghc_profile_drop}} {$this shut})
-                        (TRUE
+                     {if_else {== $row ghc_profile_drop}
+                        {$this shut}
+                        {do
+                           {ghc_user_into $seat $under}
                            {set [going] TRUE}
-                           {if [over] {ghc_turn_over ghc_user_screen $under}})
+                           {if [over] {ghc_turn_over ghc_user_screen $under}}
+                        }
                      }
                      {cond
                         ({== $row ghc_profile_switch}
@@ -932,25 +828,13 @@
                            {ghc_profile_screen set seat $seat}
                            {ghc_delete_screen ask profile {ghc_profile current $seat}
                               {ghc_profile name_of {ghc_profile current $seat}} $under})
-                        ; In a song, its pause menu's Highway, this seat's.
-                        ({&& $in_song {== $row ghc_profile_frets}}
-                           {set $ghc_pauser $seat}
-                           {ui pop_screen {ghc_pause_screen pause_highway_screen}})
                         ({== $row ghc_profile_frets}
                            {ghc_fret_colors_screen show $seat $under})
                         (TRUE
-                           ; The drop takes effect a poll on: the corner
-                           ; stays blank till poll sees it, never showing
-                           ; who left.
                            {ghc_profile drop $seat}
-                           {set [held] {$this holders}}
-                           {foreach_int $i 0 2
-                              {$this badge
-                                 {sprint prof_t $i ".txt"} {sprint prof_p $i ".txt"} {sprint prof_ring $i ".mesh"}
-                                 -1 0 0 1}
-                           }
                            ; The last one out: back to the splash.
-                           {if {== [held] "|"} {ui goto_screen splash_screen}}
+                           {if {&& {== {ghc_profile holder 0} ""} {== {ghc_profile holder 1} ""}}
+                              {ui goto_screen splash_screen}}
                         )
                      }
                   }
@@ -960,7 +844,6 @@
       )
       (shut
          {$this release}
-         {$this paint_badges}
          {{ui current_screen} ghc_help}
       )
       ; Seat $seat's menu going up and coming down: no seat changes while one
@@ -972,7 +855,6 @@
          {ghc_profile seen}
          {if {! $ghc_user_quiet} {ghc_select}}
          {set $ghc_user_quiet FALSE}
-         {$this paint_badges}
          {ghc_dim_panel show TRUE}
       )
       (release
@@ -1075,19 +957,21 @@
       )
    )
 }
-; The same menu on every other menu screen and the pause menus, on a screen
-; pushed over it. The main menu and Multiplayer's host it themselves; a song
-; in play has Select for star power, and the screens listed have it for
-; their own or are part way through something.
+; The same menu on every other menu screen, on a screen pushed over it. The
+; main menu and Multiplayer's host it themselves; a song has Select for star
+; power, and paused its own Highway and HUD in Settings (pause_settings.dta);
+; the other screens listed have it for their own or are part way through
+; something.
 {set $ghc_no_user_menu
    (splash_screen main_screen multi_screen game_screen practice_game_screen ghc_practice_again_screen
       ghc_user_screen ghc_profile_screen ghc_nameprofile_screen ghc_delete_screen ghc_profile_error_screen
+      ghc_signin_screen
       ghc_fret_colors_screen ghc_controllers_screen ghc_pause_controllers_screen ghc_practice_controllers_screen
-      pause_highway_screen ghc_practice_highway_screen photo_screen play_bonus_video_screen credits_screen)
-}
-{set $ghc_song_menus
-   (pause_screen pract_pause_screen pause_settings_screen ghc_practice_settings_screen
-      pause_audio_settings_screen ghc_practice_audio_screen pause_video_settings_screen ghc_practice_video_screen)
+      pause_screen pract_pause_screen pause_settings_screen ghc_practice_settings_screen
+      pause_audio_settings_screen ghc_practice_audio_screen pause_video_settings_screen ghc_practice_video_screen
+      pause_highway_screen ghc_practice_highway_screen pause_hud_screen ghc_practice_hud_screen
+      pause_lag_screen ghc_practice_lag_screen ghc_practice_options_screen
+      photo_screen play_bonus_video_screen credits_screen)
 }
 ; The screens the menu's rows go to. However one is left for the screen the
 ; menu was over, the menu comes back up there, its full list; Select on one
@@ -1096,7 +980,7 @@
 ; $ghc_user_in whether a row's screen has come up yet.
 {set $ghc_user_inner
    (ghc_fret_colors_screen ghc_profile_screen ghc_nameprofile_screen ghc_profile_error_screen ghc_delete_screen
-      pause_highway_screen ghc_practice_highway_screen)
+      ghc_signin_screen)
 }
 {set $ghc_user_from -1}
 {set $ghc_user_under 0}
@@ -1167,27 +1051,23 @@
             {ui goto_screen $ghc_user_under}
          )
          ({find_elem $ghc_no_user_menu {$screen name}} 0)
-         ; A paused song's opens for a guest too: it is their way to Highway.
-         ; A menu's with nobody there takes one in.
-         ({|| {!= {ghc_profile holder $player} ""} {find_elem $ghc_song_menus {$screen name}}}
+         ({!= {ghc_profile holder $player} ""}
             {ghc_user_screen set seat $player}
             {ghc_profile_panel set over $screen}
-            {ghc_profile_panel set in_song {find_elem $ghc_song_menus {$screen name}}}
             {ui push_screen ghc_user_screen}
          )
+         ; Nobody there: one is taken in.
          (TRUE {ghc_profile_screen join $player $screen $screen})
       }
    }
 }
 ; Whether the help bar names Select (ui/help_bar.cpp): where it opens the
-; menu over the screen: for P1 signed in, or in a paused song. The main menu
-; lists its own.
+; menu over the screen, for P1 signed in. The main menu lists its own.
 {func ghc_user_prompt_check
    {do
       ($screen {ui current_screen})
       {ghc_user_prompt
-         {&& $screen {! {find_elem $ghc_no_user_menu {$screen name}}}
-            {|| {!= {ghc_profile holder 0} ""} {find_elem $ghc_song_menus {$screen name}}}}}
+         {&& $screen {! {find_elem $ghc_no_user_menu {$screen name}}} {!= {ghc_profile holder 0} ""}}}
    }
 }
 {set $ghc_user_ready TRUE}
@@ -1204,7 +1084,6 @@
       (exit
          {ghc_profile_panel leave}
          {ghc_profile_panel set over 0}
-         {ghc_profile_panel set in_song FALSE}
       )
       (ghc_help_set ($array) {helpbar set_display $array})
       ; The menu shut (its shut asks the screen for its help bar back).
@@ -1388,6 +1267,8 @@
          {$this show $seat $back $next}
          {set [joining] TRUE}
       )
+      ; A profile picked or named: P1's asked first about signing in.
+      (go_on {ui goto_screen {if_else {== [seat] 0} {ghc_signin_then [next_screen]} [next_screen]}})
       (enter
          {ghc_profile hold 1}
          ; Whose it is, where another plays.
@@ -1441,7 +1322,7 @@
                )
                ({ghc_profile named $row}
                   {ghc_profile pick [seat] $row}
-                  {ui goto_screen [next_screen]}
+                  {$this go_on}
                )
                (TRUE
                   {ghc_nameprofile_screen show -1 $this}
@@ -1527,7 +1408,7 @@
                (TRUE
                   {ghc_profile make {ghc_profile_screen get seat} $name}
                   {ghc_select}
-                  {ui goto_screen {ghc_profile_screen get next_screen}}
+                  {ghc_profile_screen go_on}
                )
             }
          }
@@ -1584,6 +1465,197 @@
       (SELECT_START_MSG {if {== $component {dialog find dl_button1.btn}} {ui pop_screen}})
    )
 }
+; A question on GH2's popup poster, put up and taken down as its screen (which
+; lists dialog and ghc_profile_panel) enters and exits: <no> picked first, <yes>
+; lifted off it, the dialog's own height kept to put back.
+{set $ghc_ask_lift 10}
+{set $ghc_ask_z none}
+{func ghc_ask_up ($title $message $yes $no)
+   {ghc_profile_panel gone}
+   {ghc_profile_panel plain}
+   {foreach $b (dl_button1.btn dl_button2.btn)
+      {do
+         ($btn {dialog find $b})
+         {$btn set_showing TRUE}
+         {$btn set_state kNormal}
+         {$btn set_text {if_else {== $b dl_button1.btn} $yes $no}}
+      }
+   }
+   {do
+      ($x 0) ($y 0) ($z 0)
+      ($btn {dialog find dl_button1.btn})
+      {$btn get_local_pos $x $y $z}
+      {if {== $ghc_ask_z none} {set $ghc_ask_z $z}}
+      {$btn set_local_pos $x $y {'+' $ghc_ask_z $ghc_ask_lift}}
+   }
+   {dialog set_focus {dialog find dl_button2.btn}}
+   {{dialog find dl_button2.btn} set_state kFocused}
+   {{dialog find dl_title.lbl} set_text $title}
+   {{dialog find dl_message.lbl} set_text $message}
+   {helpbar set_display ((fret1 help_select) (fret2 help_back) (strum help_updown))}
+}
+{func ghc_ask_down
+   {ghc_profile_panel hide}
+   {do
+      ($x 0) ($y 0) ($z 0)
+      ($btn {dialog find dl_button1.btn})
+      {$btn get_local_pos $x $y $z}
+      {$btn set_local_pos $x $y $ghc_ask_z}
+   }
+}
+; P1's profile asked to sign in to the leaderboards (online/account.h): once
+; ever, as it is first picked, and once more each time the service signs it
+; out, on the way in to quickplay. {ghc_signin_then <screen>} is where to go
+; for <screen>: this, leading on there, if it is to be asked, else <screen>.
+; SIGN IN is the poster's row (ghc_profile signin_text), and signed in it
+; goes on by itself.
+{func ghc_signin_then ($next)
+   {if_else {ghc_profile signin_ask 0}
+      {do {ghc_signin_screen set next $next} ghc_signin_screen}
+      $next
+   }
+}
+{if {! {exists ghc_signin_screen}} {new GHScreen ghc_signin_screen}}
+{retype ghc_signin_screen
+   (
+      (panels meta dialog ghc_profile_panel helpbar)
+      (focus dialog)
+      (allow_back FALSE)
+      (animate_transition FALSE)
+      (next main_screen)
+      (said "")
+      (enter
+         {ghc_profile hold 1}
+         {ghc_ask_up ghc_profile_board ghc_signin_ask yes ghc_signin_no}
+         {set [stock] ()}
+         {resize [stock] 0}
+         {foreach $l [layout] {push_back [stock] {$this height {elem $l 0} {elem $l 1}}}}
+         {do
+            ($m {dialog find dl_message.lbl})
+            {set [stock_size] {$m get text_size}}
+            {set [stock_wrap] {$m get wrap_width}}
+            {$m set wrap_width [wrap]}
+            {$m set text_size [size]}
+         }
+         {$this lay_out}
+         {ghc_profile signin_asked 0}
+         {set [said] "SIGN IN"}
+         {{dialog find dl_button1.btn} set text_token [said]}
+      )
+      ; The whole poster in view, no title, the message under
+      ; the face and the rows close under it: each one's height and the
+      ; message's size, and the dialog's own, put back as it goes.
+      (layout ((dl_message.lbl 32) (dl_button1.btn -118) (dl_button2.btn -154)))
+      (size 26)
+      (wrap 270)
+      (stock ())
+      (stock_size 0)
+      (stock_wrap 0)
+      (height
+         ($label $z)
+         {do
+            ($o {dialog find $label})
+            ($x 0) ($y 0) ($was 0)
+            {$o get_local_pos $x $y $was}
+            {$o set_local_pos $x $y $z}
+            $was
+         }
+      )
+      (lay_out
+         {foreach $l [layout] {$this height {elem $l 0} {elem $l 1}}}
+         {{dialog find dl_title.lbl} set_showing FALSE}
+         {{dialog find dialog.view} set_local_scale 0.8 0.8 0.8}
+      )
+      (TRANSITION_COMPLETE_MSG
+         {ghc_profile_panel plain}
+         {$this lay_out}
+         {{dialog find dl_button2.btn} set_showing {! [waiting]}}
+      )
+      (exit
+         {ghc_profile hold 0}
+         {foreach_int $i 0 {size [layout]} {$this height {elem {elem [layout] $i} 0} {elem [stock] $i}}}
+         {{dialog find dl_message.lbl} set wrap_width [stock_wrap]}
+         {{dialog find dl_message.lbl} set text_size [stock_size]}
+         {$this across 0}
+         {ghc_ask_down}
+         ; The main menu has the dialog too, down till Start, and a panel
+         ; both screens have is not entered again.
+         {ghc_dialog_show FALSE}
+      )
+      ; Each poll of ghc_profile_panel.
+      (watch
+         {do
+            ($now {ghc_profile signin_text 0})
+            {cond
+               ({ui in_transition} 0)
+               ({ghc_profile signed_in 0} {ui goto_screen [next]})
+               ({!= $now [said]}
+                  {set [said] $now}
+                  {{dialog find dl_button1.btn} set text_token $now}
+                  {$this wait_up [waiting]}
+                  {if [waiting] {$this count}}
+               )
+               ([waiting] {$this count})
+            }
+         }
+      )
+      (waiting {== {ghc_profile signin_text 0} "SIGNING IN..."})
+      ; One to three dots, one more each half second, the first held where it
+      ; is with all three: half a dot's width for each one short.
+      (dot 6)
+      (count
+         {do
+            ($more {mod {int {* 2 {taskmgr ui_seconds}}} 3})
+            {{dialog find dl_button1.btn} set text_token {elem ("." ".." "...") $more}}
+            {$this across {* [dot] {'-' $more 2}}}
+         }
+      )
+      ; The first row $x from the poster's middle.
+      (across
+         ($x)
+         {do
+            ($btn {dialog find dl_button1.btn})
+            ($was 0) ($y 0) ($z 0)
+            {$btn get_local_pos $was $y $z}
+            {$btn set_local_pos $x $y $z}
+         }
+      )
+      ; While the browser has it, the dots alone, red the way back to the
+      ; question.
+      (wait_up
+         ($on)
+         {do
+            ($no {dialog find dl_button2.btn})
+            {{dialog find dl_message.lbl} set_text {if_else $on ghc_signin_waiting ghc_signin_ask}}
+            {$no set_showing {! $on}}
+            {$no set_state {if_else $on kDisabled kNormal}}
+         }
+         {if {! $on} {$this across 0}}
+         {if_else $on
+            {helpbar set_display ((fret2 help_back))}
+            {helpbar set_display ((fret1 help_select) (fret2 help_back) (strum help_updown))}
+         }
+      )
+      (SELECT_START_MSG
+         {cond
+            ({!= $component {dialog find dl_button1.btn}} {ui goto_screen [next]})
+            ({! [waiting]} {ghc_profile signin_press 0})
+         }
+         kDataUnhandled
+      )
+      (BUTTON_DOWN_MSG
+         {cond
+            ({!= $player_num 0} TRUE)
+            ({== $button kPad_Tri}
+               {ghc_back}
+               {if_else [waiting] {ghc_profile signin_press 0} {ui goto_screen [next]}}
+               TRUE
+            )
+            (TRUE kDataUnhandled)
+         }
+      )
+   )
+}
 ; Deleting a profile or a band, yes or no, no first: {ghc_delete_screen ask
 ; <profile|band> <row> <name> <back>}, back to <back> either way.
 {if {! {exists ghc_delete_screen}} {new GHScreen ghc_delete_screen}}
@@ -1597,9 +1669,6 @@
       (row 0)
       (name "")
       (back ghc_profile_screen)
-      ; YES lifted off NO by this, the dialog's own height kept to put back.
-      (yes_lift 10)
-      (yes_z none)
       (ask
          ($kind $row $name $back)
          {set [kind] $kind}
@@ -1610,41 +1679,14 @@
       )
       (enter
          {if {== [kind] profile} {ghc_profile hold 1}}
-         {ghc_profile_panel gone}
-         {ghc_profile_panel plain}
-         {foreach $b (button1 button2)
-            {do
-               ($btn {dialog find {sprint "dl_" $b ".btn"}})
-               {$btn set_showing TRUE}
-               {$btn set_state kNormal}
-               {$btn set_text {if_else {== $b button1} yes no}}
-            }
-         }
-         {do
-            ($x 0) ($y 0) ($z 0)
-            ($yes {dialog find dl_button1.btn})
-            {$yes get_local_pos $x $y $z}
-            {if {== [yes_z] none} {set [yes_z] $z}}
-            {$yes set_local_pos $x $y {'+' [yes_z] [yes_lift]}}
-         }
-         {dialog set_focus {dialog find dl_button2.btn}}
-         {{dialog find dl_button2.btn} set_state kFocused}
-         {{dialog find dl_title.lbl} set_text {symbol {sprint ghc_delete_ [kind]}}}
-         {{dialog find dl_message.lbl} set_text {symbol {sprint ghc_delete_ [kind] _msg}}}
+         {ghc_ask_up {symbol {sprint ghc_delete_ [kind]}} {symbol {sprint ghc_delete_ [kind] _msg}} yes no}
          {ghc_profile_panel show_name [name]}
-         {helpbar set_display ((fret1 help_select) (fret2 help_back) (strum help_updown))}
       )
       ; Again once its panels are all in, whichever entered last.
       (TRANSITION_COMPLETE_MSG {ghc_profile_panel plain})
       (exit
          {if {== [kind] profile} {ghc_profile hold 0}}
-         {ghc_profile_panel hide}
-         {do
-            ($x 0) ($y 0) ($z 0)
-            ($yes {dialog find dl_button1.btn})
-            {$yes get_local_pos $x $y $z}
-            {$yes set_local_pos $x $y [yes_z]}
-         }
+         {ghc_ask_down}
       )
       (SELECT_START_MSG
          {cond

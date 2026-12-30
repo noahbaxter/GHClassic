@@ -7,9 +7,14 @@
 
 ; TRUE in Face-Off or Pro Face-Off.
 {func ghc_multi_mode {find_elem (multi_vs multi_fo) {gamecfg get mode}}}
-; That step's screen in the mode played: venue, selsong or seldiff.
+; That step's screen in the mode played: venue, selsong or seldiff. Pro
+; Face-Off takes Face-Off's difficulties, each player's own, where the game's
+; is one pick for both; its points are scaled, so two difficulties compare.
 {func ghc_multi_screen ($step)
-   {symbol {sprint {gamecfg get mode} "_" $step "_screen"}}
+   {if_else {&& {== $step seldiff} {== {gamecfg get mode} multi_fo}}
+      multi_vs_seldiff_screen
+      {symbol {sprint {gamecfg get mode} "_" $step "_screen"}}
+   }
 }
 
 ; The outfits. A character has up to four it may wear (sel_character.dta
