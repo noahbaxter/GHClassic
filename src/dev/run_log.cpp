@@ -454,13 +454,22 @@ namespace gh2::run_log
             return isSolo(mode, players) || mode == "multi_fo";
         }
 
+        // Whether the settings are the ones the boards are played with, the
+        // service's RANKED (judge_do.js).
+        bool boardRules()
+        {
+            using namespace settings;
+            return get(kTrackOnAtStart) != 0 && get(kSustainReleaseMs) == 100 && get(kWhammyHold) != 0 &&
+                   get(kStrumLimit) == 0 && get(kStarPowerOverlap) != 0;
+        }
+
         // {ghc_runlog_clock seat mode players song difficulty part}: a
         // player's first note, timed by the service if the run can rank.
         script::Node startClock(const script::Call &call)
         {
             const int seat = static_cast<int>(call.number(1));
             const auto profile = save::seatProfile(seat);
-            if (!board_client::signedIn(profile) || !canRank(call.symbol(2), static_cast<int>(call.number(3))))
+            if (!board_client::signedIn(profile) || !boardRules() || !canRank(call.symbol(2), static_cast<int>(call.number(3))))
                 return {};
             Recorder &recorder = s_seats[size_t(seat)];
             recorder.controller = save::onlineController(seat);
@@ -492,7 +501,7 @@ namespace gh2::run_log
             // theirs: the icon alone.
             Shown shown{seat, call.symbol(12), solo && mode != "career"};
             const bool whole = canRank(mode, players);
-            const bool ranked = whole && !s_paused && recorder.untimed == 0 && !lost;
+            const bool ranked = whole && boardRules() && !s_paused && recorder.untimed == 0 && !lost;
             const std::string controller = recorder.controller.empty() ? save::onlineController(seat) : recorder.controller;
             const auto profile = save::seatProfile(seat);
             // Not sent, which would leave a player signed in as it began
@@ -509,7 +518,7 @@ namespace gh2::run_log
             if (profile && whole && !lost)
                 board_client::played(*profile, save::onlineKey(song, difficulty, part, controller));
             const std::string unranked = mode + ", " + std::to_string(players) + "p" + (s_paused ? ", paused" : "") +
-                                         (recorder.untimed != 0 ? ", untimed" : "") + (lost ? ", failed" : "");
+                                         (recorder.untimed != 0 ? ", untimed" : "") + (boardRules() ? "" : ", settings") + (lost ? ", failed" : "");
             if (!ranked)
             {
                 std::cerr << "[runlog] not ranked: " << unranked << std::endl;
