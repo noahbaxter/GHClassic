@@ -1,0 +1,33 @@
+; An account signed in, out, and in again on another profile, all in one
+; run: its bests come home to that one too. Against a dev service
+; (GHC_BOARD_URL) whose sign-in for the poll GHC_SIGNIN_POLL can be had twice.
+#include common/board_online_signin.dta
+{gamecfg set mode quickplay}
+{game set_song psychobilly}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+#include common/board_online_placed.dta
+{set $ghc_kept {best score psychobilly expert}}
+(expect {> $ghc_kept 0} 1)
+{ui goto_screen main_screen}
+(wait_screen main_screen 20)
+(wait 1)
+{ghc_profile delete 0}
+{ghc_profile make 0 "Beta"}
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(wait 1.5)
+(press star_power guitar)
+(wait 0.8)
+(press down guitar)
+(wait 0.3)
+(press green guitar)
+(wait 0.3)
+(expect {elem {ghc_profile_panel get rows} {ghc_profile_panel get pick}} board_signin)
+(press green guitar)
+(wait_until {!= {ghc_profile signin_text 0} "SIGNING IN..."} 300)
+(expect {ghc_profile signed_in 0} 1)
+(wait_until {> {best score psychobilly expert} 0} 70)
+(quit)

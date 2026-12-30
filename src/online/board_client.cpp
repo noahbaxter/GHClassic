@@ -34,6 +34,7 @@ namespace gh2::board_client
     struct SongClock
     {
         std::string token, ticket; // the ticket empty once one was not given
+        bool refused = false;      // the last not given by the service's own word, not for want of a reply
         std::atomic<Untimed> untimed{Untimed::kNo};
     };
 
@@ -590,20 +591,24 @@ namespace gh2::board_client
             if (!clock.ticket.empty())
                 return;
             std::cerr << "[board] song not timed, HTTP " << reply.status << std::endl;
-            const bool signedOut = reply.status == 401 && refused(json::parse(reply.body));
+            const auto said = json::parse(reply.body);
+            const bool signedOut = reply.status == 401 && refused(said);
+            clock.refused = !signedOut && (reply.status == 200 ? said.has_value() : reply.status >= 400 && reply.status < 500 && refused(said));
             clock.untimed = signedOut ? Untimed::kSignedOut : Untimed::kLost;
             if (signedOut)
                 finish([token = clock.token] { signOut(token); });
         }
 
         // The run's file sealed in its clock, and the last ticket put with it.
-        // Till it is, the song's own is kept as "ended": a game that quits
-        // first seals it when it next runs (sendDue), within the service's hour.
+        // Till it is, the song's own is kept as "ended": with no reply, or a
+        // game that quits first, sendDue seals it again, within the service's
+        // hour. Only the service's own refusal drops the run.
         void seal(uint64_t id, const std::string &run, const std::shared_ptr<SongClock> &clock)
         {
             post(S().clock, [id, clock, hash = md5::hex(run), url = account::serviceUrl()]
                  {
-                     if (clock && !clock->ticket.empty())
+                     const bool ended = clock && !clock->ticket.empty();
+                     if (ended)
                      {
                          put(folder(id) / "ended", clock->ticket);
                          nextTicket(*clock, url, "{\"ticket\":\"" + clock->ticket + "\",\"run\":\"" + hash + "\"}", Clock::now() + std::chrono::seconds(20));
@@ -615,7 +620,8 @@ namespace gh2::board_client
                          std::error_code ignored;
                          fs::remove(folder(id) / "ended", ignored);
                      }
-                     finish([id, timed]
+                     finish([id, timed, again = ended && !timed && !clock->refused,
+                             signedOut = clock && clock->untimed == Untimed::kSignedOut]
                             {
                                 Job *job = jobById(id);
                                 if (!job)
@@ -623,6 +629,13 @@ namespace gh2::board_client
                                 job->sealing = false;
                                 if (timed)
                                     return dropCovered(*job);
+                                if (again)
+                                {
+                                    retry(*job, "song's end not sealed");
+                                    if (signedOut && !std::exchange(job->notified, true))
+                                        tell(*job, {"signedout"});
+                                    return;
+                                }
                                 const Job told = *job;
                                 dropJob(id);
                                 tell(told, {"untimed"}); }); });
@@ -720,6 +733,8 @@ namespace gh2::board_client
         {
             State &s = S();
             const auto now = Clock::now();
+            // Signed out, its bests come home again with the next sign-in.
+            std::erase_if(s.minePulled, [](const std::string &pid) { return !holder(pid); });
             if (now - s.mineTried < std::chrono::seconds(60))
                 return;
             for (int profile = 0; profile < save::kProfiles; ++profile)
@@ -952,7 +967,7 @@ namespace gh2::board_client
         return std::any_of(each.begin(), each.end(), [&](const auto &one)
                            { return (mine.count(one.key) && score <= mine.at(one.key).score) ||
                                     std::any_of(s.jobs.begin(), s.jobs.end(), [&](const Job &job)
-                                                { return job.pid == has->pid && job.key == one.key && job.score != kUnscored && score <= job.score; }); });
+                                                { return job.held == 0 && job.pid == has->pid && job.key == one.key && job.score != kUnscored && score <= job.score; }); });
     }
 
     Left left()
@@ -982,8 +997,9 @@ namespace gh2::board_client
         const bool scored = score != kUnscored;
         if (const auto &mine = s.bests[has->pid]; scored && mine.count(key) && mine.at(key).covers(score, accuracy, fullCombo))
             return false;
+        // One held is not on its way: no judge may ever take it.
         for (const Job &job : s.jobs)
-            if (scored && job.score != kUnscored && job.pid == has->pid && job.key == key && score <= job.score &&
+            if (scored && job.held == 0 && job.score != kUnscored && job.pid == has->pid && job.key == key && score <= job.score &&
                 accuracy <= job.accuracy && (job.fullCombo || !fullCombo))
                 return false;
         Job job;
