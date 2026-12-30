@@ -4,6 +4,7 @@
 #include "gameplay/engine/song_time.h"
 #include "guest/beatmatch.h"
 #include "hook.h"
+#include "host/audio.h"
 #include "host/bindings.h"
 #include "host/input.h"
 #include "host/screen_delay.h"
@@ -14,7 +15,6 @@
 
 #include <SDL3/SDL.h>
 #ifdef __APPLE__
-#include "host/audio.h"
 #include "synth/synth.h"
 #include "synth/timeline.h"
 
@@ -580,6 +580,8 @@ namespace gh2::bot_live
                 s_jitterMs = call.number(2);
             else if (call.symbol(1) == "lead")
                 screen_delay::forcedMs = call.number(2);
+            else if (call.symbol(1) == "sound_delay")
+                forcedSoundMs = call.number(2);
             else if (call.symbol(1) == "stop")
                 stop();
             else

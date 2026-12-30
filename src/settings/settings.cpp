@@ -72,11 +72,11 @@ namespace gh2::settings
             // reaches the screen two or three refreshes after it is drawn
             // (FIFO presentation, two frames in flight); Noah's Mac matched
             // at video 80 with audio 80, 2026-10-10.
-            {"video_ms", Type::kInt, -500, 500, 5, 0},
+            {"video_lag_ms", Type::kInt, -500, 500, 5, 0},
             // 0 by default, as video. The port's own delay on macOS, SDL's
             // CoreAudio queue, is about 43 ms (the song clock is held to the
             // mixed audio, synth.cpp); not measured on Windows or Linux yet.
-            {"audio_ms", Type::kInt, -500, 500, 5, 0},
+            {"audio_lag_ms", Type::kInt, -500, 500, 5, 0},
             // OptionData's (retail 0x10d2e0), which the save carried.
             {"band_volume", Type::kInt, 0, 11, 1, 11},
             {"guitar_volume", Type::kInt, 0, 11, 1, 11},
@@ -285,6 +285,17 @@ namespace gh2::settings
                 {
                     if (pair->second == "false" && !state.set[kHud])
                         parse(kEntries[kHud], "normal", state.value[kHud]);
+                    continue;
+                }
+                // Up to 0.9.3 these were the whole delay. Now they are what is
+                // past the measured one: the screen's everywhere, the sound's
+                // on the Mac alone (host/audio.h), so elsewhere audio still holds.
+                if (pair->first == "video_ms" || pair->first == "audio_ms")
+                {
+#ifndef __APPLE__
+                    if (pair->first == "audio_ms" && !state.set[kAudioLagMs])
+                        parse(kEntries[kAudioLagMs], pair->second, state.value[kAudioLagMs]);
+#endif
                     continue;
                 }
                 if (!entry || !parse(*entry, pair->second, value))

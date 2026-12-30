@@ -11,7 +11,8 @@
 ; Calibrate is retail's: four hats to count in, eleven clicks to strum on, and
 ; LagPanel's calculate_lag over them. Strumming to a click heard measures the
 ; sound's lateness, so it sets audio. The clicks play on time, not early by
-; the audio value, so what it measures is the whole of it.
+; the audio value, so what it measures is the whole of it, and the value is
+; what is past the sound delay songs add on their own ({latency sound}).
 {retype lag_panel
    (
       ; From the ARK root: a path resolves against the file its array came
@@ -284,6 +285,7 @@
             ($lag {$this calculate_lag [window] [min_hits] [hits] [seconds]})
             {if_else {&& {> $lag [min_avg]} {< $lag [max_avg]}}
                {do
+                  {set $lag {- $lag {latency sound}}}
                   {latency set audio {int {if_else {< $lag 0} 0 $lag}}}
                   {set [result] success}
                }

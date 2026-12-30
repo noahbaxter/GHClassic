@@ -246,13 +246,18 @@ namespace gh2
         // {latency get video|audio}, {latency set video|audio <ms>}: the value
         // after, in ms. Setting video pushes the hit window to a song in play.
         //
+        // {latency sound}: the measured sound delay, in ms, which audio is past.
+        //
         // {latency preview_at video|audio <impact> <period>}: for the lag
         // screen's preview, seconds into each beat of <period> to start the hit
         // animation (video) or play the click (audio), each early by its own
-        // lateness, so both reach the player on the beat, <impact> in.
+        // lateness, the measured delay's with it as in a song, so both reach
+        // the player on the beat, <impact> in.
         script::Node latencyCommand(const script::Call &call)
         {
             const std::string op = call.symbol(1);
+            if (op == "sound")
+                return script::floatNode(soundDelayMs());
             const std::string half = call.symbol(2);
             if ((op != "get" && op != "set" && op != "preview_at") || (half != "video" && half != "audio"))
             {
@@ -267,7 +272,7 @@ namespace gh2
                 // The animation takes <impact> to land, so it starts that much
                 // before the beat; the click plays on it.
                 const float lateS =
-                    (static_cast<float>(settings::get(key)) + (half == "audio" ? soundDelayMs() : 0.0f)) / 1000.0f;
+                    (static_cast<float>(settings::get(key)) + (half == "audio" ? soundDelayMs() : screen_delay::ms())) / 1000.0f;
                 const float period = call.number(4);
                 const float at = (half == "video" ? 0.0f : call.number(3)) - lateS;
                 return script::floatNode(period > 0.0f ? at - period * std::floor(at / period) : 0.0f);

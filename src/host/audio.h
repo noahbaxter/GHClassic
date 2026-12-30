@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -28,6 +29,8 @@ namespace gh2
 
     // Mix to device output, ms. 0 muted, and on Windows and Linux for now. Game thread.
     float soundDelayMs();
+    // Used in place of it while not negative (tests, which are muted).
+    inline std::atomic<float> forcedSoundMs{-1.0f};
 
     // What is pulled. Silence until one is set; settable any time.
     void setAudioSource(AudioSource source);
