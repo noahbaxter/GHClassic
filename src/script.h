@@ -6,6 +6,7 @@
 #include "addresses.h"
 
 #include <cstdint>
+#include <map>
 #include <string>
 
 class PS2Runtime;
@@ -51,6 +52,8 @@ namespace gh2::script
 
     // Registered with the game when its data system starts (GHUtl::Init).
     void addCommand(const char *name, Command command);
+    // Each registered command by the guest address script calls it at.
+    std::map<uint32_t, std::string> commandSlots();
 
     // The game's DataReadString: the parsed DataArray, kept, or 0. On the
     // guest thread only.

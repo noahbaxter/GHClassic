@@ -197,7 +197,7 @@ def texture(a):
 def strip(config, tex):
     cfg = json.loads(config.read_text())
     otf = config.parent / f"{cfg['name'].replace(' ', '')}.otf"
-    picked, shape = fonttrace.pick(cfg, tex)
+    picked, shape = fonttrace.pick(cfg, tex, config.parent)
     lines, line, x = [], [], 0
     for t in tiles(cfg, picked, otf, shape):
         if line and x + t[1].shape[1] > WIDTH - LABEL_W:

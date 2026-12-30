@@ -140,8 +140,27 @@
          {ghc_profile seen}
          {$this paint_badges}
       )
-      ; Its screen going, a menu up shuts, its seats let go.
-      (leave {if {>= [seat] 0} {$this release}})
+      ; Its screen going, a menu up shuts, its seats let go. One left for a
+      ; row's own screen ([going]) stays in sight as the camera turns away,
+      ; and is put away once that screen is there (ghc_user_watch).
+      (going FALSE)
+      (leave
+         {if {>= [seat] 0}
+            {if_else [going]
+               {do {ghc_profile hold 0} {set [seat] -1}}
+               {$this release}
+            }
+         }
+      )
+      (gone
+         {if [going]
+            {set [going] FALSE}
+            {if_else {&& {dialog loaded_dir} {$this loaded_dir}}
+               {do {$this take_down} {$this hide}}
+               {set [poster] FALSE}
+            }
+         }
+      )
       ; The emblems and the texts, each the help bar's text copied; the help
       ; bar's own stays out of sight.
       (build
@@ -149,9 +168,12 @@
             {ghc_helpbar_blank $this}
             {foreach $e [emblems]
                {ghc_emblem_make $this {elem $e 0} {elem $e 1} {elem $e 2} {help_box_mid.mesh get trans_parent}}
-               {helpbar.view insert (objects 0) {$this find {elem $e 0}}}
-               {helpbar.view insert (objects 0) {$this find {elem $e 1}}}
-               {helpbar.view insert (objects {helpbar.view size objects}) {$this find {elem $e 2}}}
+               ; The poster's is drawn with it (build_rows).
+               {if {!= {elem $e 0} prof_ring.mesh}
+                  {helpbar.view insert (objects 0) {$this find {elem $e 0}}}
+                  {helpbar.view insert (objects 0) {$this find {elem $e 1}}}
+                  {helpbar.view insert (objects {helpbar.view size objects}) {$this find {elem $e 2}}}
+               }
             }
             {foreach $t [texts]
                {new Text $t}
@@ -175,10 +197,10 @@
       (free_text "")
       ; The last badge's ring's width.
       (across 0)
-      ; Seat $seat's Start menu's poster's header: the seat's emblem here,
-      ; on the help bar, over the speaker on the poster's emblem, its middle
-      ; at [ring_x] [ring_z] in the help bar's units (the screen's middle 0)
-      ; at [ring_size], its tag at the poster's tilt; and
+      ; Seat $seat's Start menu's poster's header: the seat's emblem over the
+      ; speaker on the poster's emblem, its middle at [ring_x] [ring_z] from
+      ; the dialog's title at [ring_size], in the dialog's text group, so it
+      ; lies on the poster and turns with it; and
       ; the name over the face's eyes, a censor's bar: ghc_name.lbl, a copy
       ; of the dialog's title in [name_font], in the seat's colour, on
       ; prof_plate, a bar of the poster's own black. Both in the dialog's
@@ -188,9 +210,9 @@
       ; their middle [plate_dz] over the label's place at the title's size,
       ; in the dialog's units. A name's width in the help bar's units is
       ; [name_scale] of its label's, and in the dialog's [name_dialog].
-      (ring_x 7)
-      (ring_z -120)
-      (ring_size 2.4)
+      (ring_x 2.3)
+      (ring_z -188.5)
+      (ring_size 2.88)
       (name_font impact)
       (name_size 1.08)
       (name_lift 89)
@@ -242,10 +264,13 @@
       )
       (header
          ($seat)
-         {$this tilt prof_title_tag.txt dl_title.lbl}
-         {$this badge prof_title_tag.txt prof_title.txt prof_ring.mesh $seat
-            {'-' [ring_x] {/ {ghc_emblem_width {$this find prof_title_tag.txt} $seat [ring_size]} 2.0}} [ring_z] [ring_size]}
-         {prof_title.txt set_showing FALSE}
+         {foreach $o (prof_disc.mesh prof_ring.mesh prof_title_tag.txt)
+            {{$this find $o} set trans_parent {{dialog find dl_title.lbl} get trans_parent}}
+         }
+         {ghc_emblem $this prof_ring.mesh prof_disc.mesh prof_title_tag.txt $seat
+            {'+' {elem [title_was] 0}
+               {'-' [ring_x] {/ {ghc_emblem_width {$this find prof_title_tag.txt} $seat [ring_size]} 2.0}}}
+            {'+' {elem [title_was] 2} [ring_z]} [ring_size]}
          {{dialog find dl_title.lbl} set_showing FALSE}
          {do
             ($lbl {$this find ghc_name.lbl})
@@ -278,7 +303,6 @@
                ; going up from its last.
                ($drop {/ {'*' {'-' $lines 1} {$this pitch $size}} 2.0})
                {$lbl set trans_parent $group}
-               {$lbl set color [title_ink]}
                {$lbl set_local_rot 0 [name_turn] 0}
                {$lbl set_local_pos
                   {'+' $x {'+' {'*' $along {elem [name_axis] 0}} {'*' $drop {elem [name_axis] 1}}}}
@@ -288,10 +312,44 @@
                ; The bar on the name, so it turns with it.
                {prof_plate_mid.mesh set trans_parent $lbl}
                {prof_plate_mid.mesh set_local_rot 0 0 0}
-               {ghc_box_put $this prof_plate {/ $wide -2.0} 0 {'+' {'*' [plate_dz] $size} $drop} $wide $tall 0 0}
+               {do
+                  ($mid {'+' {'*' [plate_dz] $size} $drop})
+                  {ghc_box_put $this prof_plate {/ $wide -2.0} 0 $mid $wide $tall 0 0}
+               }
                {prof_plate_mid.mesh set_showing TRUE}
             }
          }
+         {$this show_online {ghc_profile signed_in $seat}}
+      )
+      ; Signed in, the podium over the wing left of the seat's ring: its
+      ; middle at [mark_x] [mark_z] from the title's place, as far from its
+      ; poster's frame on each.
+      (mark_x 0)
+      (mark_z -148)
+      (mark_size 1.83)
+      (show_online
+         ($on)
+         {do
+            ($group {{dialog find dl_title.lbl} get trans_parent})
+            ($x {'+' {elem [title_was] 0} [mark_x]})
+            ($y {elem [title_was] 1})
+            ($z {'+' {elem [title_was] 2} [mark_z]})
+            {prof_mark.mesh set trans_parent $group}
+            {prof_mark.mesh set_local_rot 0 0 0}
+            ; Its place is one edge's middle, and it draws its picture
+            ; mirrored: turned back, so from its right edge.
+            {prof_mark.mesh set_local_scale {'*' -1 [mark_size]} 1 [mark_size]}
+            {prof_mark.mesh set_local_pos {'+' $x {'*' 8 [mark_size]}} $y $z}
+            {prof_mark.mat set color [title_ink]}
+            {prof_mark.mesh set_showing $on}
+         }
+      )
+      ; The name, its bar, the podium and the header's rule out of sight.
+      (hide_name
+         {foreach $o (ghc_name.lbl prof_mark.mesh prof_rule_mid.mesh)
+            {if {{$this loaded_dir} exists $o} {{$this find $o} set_showing FALSE}}
+         }
+         {if {{$this loaded_dir} exists prof_plate_mid.mesh} {ghc_box_show $this prof_plate FALSE}}
       )
       ; $text, in capitals, on the name's label at the biggest size up to
       ; [name_size] of the title's at which it fits the field on at most
@@ -426,6 +484,16 @@
             }
          }
          {if {< [seat] 0} {$this join}}
+         ; A sign-in moving on: its row and the ladder's under it, the podium
+         ; and the name, which the service can change.
+         {if {&& [poster] {>= [seat] 0} {!= {ghc_profile signin_version} [signin_seen]}}
+            {set [signin_seen] {ghc_profile signin_version}}
+            {set [rows] {$this rows_of [page]}}
+            ; Signed out by the service, the ladder's rows go.
+            {set [pick] {min [pick] {'-' {size [rows]} 1}}}
+            {$this header [seat]}
+            {$this show_rows}
+         }
          ; A seat changing, a drop taking effect a poll on, draws them again.
          {do
             ($now {$this holders})
@@ -452,9 +520,9 @@
       ; the screen with the dimmer behind, without the dialog's own wall,
       ; light and stickers, so the screen stays where it is. The profile's
       ; name barred across the face's eyes, the seat's ring on its emblem,
-      ; then its rows: CHANGE PROFILE, to the profile screen; the player's
-      ; LEFTY FLIP, ticked in its box; HIGHWAY, the profile's colors, notes,
-      ; note speed and highway length (fret_colors.dta); then DROP OUT,
+      ; then its rows: PROFILE, to switch, rename or delete it; LEADERBOARDS, the
+      ; sign-in and the ladder; HIGHWAY, the profile's colors, notes,
+      ; note speed and highway length (fret_colors.dta); HUD; then DROP OUT,
       ; signing out and freeing the
       ; seat, P2 moving up for P1, the last one out back to the splash. This
       ; panel works them, from the seat's controller alone.
@@ -465,30 +533,80 @@
       ; Its rows, each a copy of the dialog's title, ghc_row<n>.lbl, in its
       ; text group. The first's height under the title's and each next's,
       ; in the dialog's units, their size against the title's, and the
-      ; picked one's scale.
-      (rows (ghc_profile_change ghc_profile_frets ghc_profile_hud ghc_profile_drop))
+      ; picked one's scale. PROFILE, LEADERBOARDS and HUD each turn them to
+      ; their own ([page]), under that row as their header and [title_gap]
+      ; further down, and red turns them back. A guest has only the list to
+      ; go to; LEADERBOARDS' are the sign-in alone until signed in, and none
+      ; in a song.
+      (page none)
+      (rows_of
+         ($page)
+         {switch $page
+            (ghc_profile_page
+               {if_else {>= {ghc_profile current [seat]} 0}
+                  (ghc_profile_page ghc_profile_switch ghc_rename ghc_delete)
+                  (ghc_profile_page ghc_profile_switch)}
+            )
+            (ghc_profile_board
+               {cond
+                  ([in_song] (ghc_profile_board ladder ladder_pin_best))
+                  ({ghc_profile signed_in [seat]} (ghc_profile_board board_signin ladder ladder_pin_best))
+                  (TRUE (ghc_profile_board board_signin))
+               }
+            )
+            (ghc_profile_hud (ghc_profile_hud hud_mode judgements judgement_ms))
+            [main_rows]
+         }
+      )
+      (main_rows (ghc_profile_page ghc_profile_board ghc_profile_frets ghc_profile_hud ghc_profile_drop))
+      (title_gap 18)
+      ; The header's width, and its rule's height from the first row's.
+      (head_wide 255)
+      (rule_drop -1)
+      (head_lift 6)
+      (rows ())
+      (on_page {!= [page] none})
       (row_top -12)
       (row_pitch -28)
       (row_size 0.75)
       (row_focus 1.12)
       ; The picked row. HIGHWAY is a profile's alone.
       (pick 0)
+      ; The sign-in state the poster was last drawn from.
+      (signin_seen -1)
       ; The screen the menu is pushed over (ghc_user_screen), 0 on a screen
       ; that hosts it; and whether that is a paused song's.
       (over 0)
       (in_song FALSE)
       (under {if_else [over] [over] {ui current_screen}})
-      ; Change Profile and Drop Out are the menus' alone. Highway and HUD are
-      ; a profile's out of a song, and anyone's in one.
+      ; Profile and Drop Out are the menus' alone. Highway and HUD are a
+      ; profile's out of a song, and anyone's in one. Leaderboards is a
+      ; profile's out of a song, to sign in; in one it is the ladder's, for who
+      ; is signed in. A page's are all its but the header.
       (usable ($i)
-         {cond
-            ({find_elem (ghc_profile_frets ghc_profile_hud) {elem [rows] $i}}
-               {|| [in_song] {>= {ghc_profile current [seat]} 0}}
-            )
-            (TRUE {! [in_song]})
+         {do
+            ($row {elem [rows] $i})
+            {cond
+               ({$this on_page} {> $i 0})
+               ({find_elem (ghc_profile_frets ghc_profile_hud) $row}
+                  {|| [in_song] {>= {ghc_profile current [seat]} 0}}
+               )
+               ({== $row ghc_profile_board}
+                  {if_else [in_song] {ghc_signed_in} {>= {ghc_profile current [seat]} 0}}
+               )
+               (TRUE {! [in_song]})
+            }
          }
       )
-      (row_text ($i) {localize {elem [rows] $i}})
+      (row_text ($row)
+         {switch $row
+            (board_signin {ghc_profile signin_text [seat]})
+            ((ladder hud_mode) {sprint {ghc_row_name $row} ": " {ghc_row_text $row}})
+            ((ladder_pin_best judgements judgement_ms)
+               {sprint {ghc_row_name $row} ": " {if_else {ghc_row_on $row} "ON" "OFF"}})
+            {localize $row}
+         }
+      )
       ; The text group the rows went into, so a dialog loaded again gets
       ; them.
       (rows_group 0)
@@ -501,15 +619,14 @@
       (row_ink 0)
       ; Its size against the dialog's, all of it on screen.
       (poster_size 0.8)
-      ; Where each game's poster has its face and its black, as above:
-      ; name_x, name_lift, name_turn, name_axis, plate_eyes, name_field,
-      ; row_top, row_pitch, row_size, ring_z. GH2's, and the 80s' on it;
-      ; GH1's own (tint), his head tilted, his eyes lower, the black under
-      ; his collar.
+      ; Where each game's poster has its face, as above: name_x, name_lift,
+      ; name_turn, name_axis, plate_eyes, name_field; then its mark_x. GH2's,
+      ; and the 80s' on it; GH1's own (tint), his head tilted, its frame
+      ; further in. All else is the same on both.
       (looks
          (
-            (gh2 0 89 -6 (0.9945 0.1045) (-24.2 43.5) (-114 125 -300 88) -12 -28 0.75 -120)
-            (gh1 -25 92 -24 (0.9135 0.4067) (-32 34) (-105 179 -300 68) -60 -25 0.66 -107)
+            (gh2 0 89 -6 (0.9945 0.1045) (-24.2 43.5) (-114 125 -300 88) -122.5)
+            (gh1 -28 104 -24 (0.9135 0.4067) (-24 25) (-102 182 -300 56) -111.5)
          )
       )
       (open
@@ -527,10 +644,7 @@
             {set [name_axis] {elem $look 4}}
             {set [plate_eyes] {elem $look 5}}
             {set [name_field] {elem $look 6}}
-            {set [row_top] {elem $look 7}}
-            {set [row_pitch] {elem $look 8}}
-            {set [row_size] {elem $look 9}}
-            {set [ring_z] {elem $look 10}}
+            {set [mark_x] {elem $look 7}}
          }
          {{dialog find dialog.view} set_local_scale [poster_size] [poster_size] [poster_size]}
          {{dialog find dialog.view} set_showing TRUE}
@@ -552,9 +666,11 @@
             {{dialog find dl_button1.btn} set_showing FALSE}
             {{dialog find dl_button2.btn} set_showing FALSE}
          }
+         {set [signin_seen] {ghc_profile signin_version}}
+         {set $ghc_hud_seat $seat}
          {$this build_rows}
-         {$this pick_row {if_else [in_song] 1 0}}
          {$this header $seat}
+         {$this turn none -1}
          {{ui current_screen} ghc_help_set ((fret1 help_select) (fret2 help_back) (strum help_updown))}
       )
       ; The name's bar, the name and the rows made, put in the dialog's text
@@ -568,7 +684,7 @@
             {set $labels ()}
             {resize $labels 0}
             {push_back $labels ghc_name.lbl}
-            {foreach_int $i 0 {size [rows]} {push_back $labels {sprint "ghc_row" $i ".lbl"}}}
+            {foreach_int $i 0 5 {push_back $labels {sprint "ghc_row" $i ".lbl"}}}
             ; The bar: a strip of the poster's black (ui/players.cpp's
             ; ghc_poster_black), opaque, neither tested against nor written
             ; to the depth buffer, so the name drawn after it shows over it.
@@ -579,9 +695,17 @@
                {prof_plate.mat set diffuse_tex prof_plate.tex}
                {prof_plate.mat set z_mode 0}
                {ghc_box_color $this prof_plate 1 1 1 1}
+               {ghc_image_make $this prof_mark $group -9 "ui/image/ghc_board_podium.png"}
+               {prof_mark.mat set z_mode 0}
+               {ghc_box_make $this prof_rule $group -10}
+               {prof_rule.mat set z_mode 0}
             }
             {if {!= [rows_group] $group}
-               {$group insert (objects {$group size objects}) {$this find prof_plate_mid.mesh}}
+               {foreach $o
+                  (prof_plate_mid.mesh prof_mark.mesh prof_rule_mid.mesh prof_disc.mesh prof_ring.mesh
+                     prof_title_tag.txt)
+                  {$group insert (objects {$group size objects}) {$this find $o}}
+               }
             }
             {ghc_box_show $this prof_plate FALSE}
             {foreach $name $labels
@@ -600,37 +724,75 @@
             }
             {if {!= [rows_group] $group} {{$this loaded_dir} sync_objects}}
             {set [rows_group] $group}
-            {foreach_int $k 0 {size [rows]}
-               {do
-                  ($l {$this find {sprint "ghc_row" $k ".lbl"}})
-                  {$l set trans_parent {$title get trans_parent}}
-                  {$l set_localized_text {$this row_text $k}}
-                  {$l set_local_pos
-                     {elem [title_was] 0}
-                     {elem [title_was] 1}
-                     {'+' {elem [title_was] 2} {'+' [row_top] {'*' $k [row_pitch]}}}}
-                  {$l set_showing TRUE}
-               }
+            {foreach_int $k 0 5
+               {{$this find {sprint "ghc_row" $k ".lbl"}} set trans_parent $group}
             }
          }
       )
+      ; The rows turned to page $to's, none for the menu's, on row $at or, for
+      ; -1, the first that can be used.
+      (turn
+         ($to $at)
+         {set [page] $to}
+         {set [rows] {$this rows_of $to}}
+         {set [pick] $at}
+         {if {< $at 0} {set [pick] {$this next_row 1}}}
+         {$this show_rows}
+      )
+      ; The rows as they stand, under the title. A page's first is its header, [head_lift] up, at the
+      ; size LEADERBOARDS is [head_wide] across, with a rule that wide under it.
+      (show_rows
+         {foreach_int $k 0 5
+            {do
+               ($l {$this find {sprint "ghc_row" $k ".lbl"}})
+               ($on {< $k {size [rows]}})
+               {$l set_showing $on}
+               {if $on
+                  {$l set_localized_text {$this row_text {elem [rows] $k}}}
+                  {$l set_local_pos
+                     {elem [title_was] 0}
+                     {elem [title_was] 1}
+                     {'+' {elem [title_was] 2}
+                        {'+' [row_top]
+                           {'+' {'*' $k [row_pitch]}
+                              {if_else {$this on_page} {'-' [head_lift] {if_else $k [title_gap] 0}} 0}}}}}
+               }
+            }
+         }
+         {$this pick_row [pick]}
+         {if {$this on_page}
+            {ghc_row0.lbl set text_size
+               {/ {'*' [title_size_was] [head_wide]}
+                  {text_fit label_width {localize ghc_profile_board} ghc_row0.lbl [title_size_was]}}}
+            {prof_rule_mid.mesh set trans_parent {ghc_row0.lbl get trans_parent}}
+            {prof_rule.mat set color [title_ink]}
+            {ghc_box_put $this prof_rule
+               {'-' {elem [title_was] 0} {/ [head_wide] 2.0}} {elem [title_was] 1}
+               {'+' {elem [title_was] 2} {'+' [row_top] {'+' [head_lift] [rule_drop]}}} [head_wide] 4 0 0}
+         }
+         {prof_rule_mid.mesh set_showing {$this on_page}}
+      )
       ; Row $k picked: the dialog's focus colour and a size up, the usable
-      ; others in the seat's, the rest the dialog's disabled colour.
+      ; others in the seat's, the rest the dialog's disabled colour. A page's
+      ; header keeps its size and the title's ink, the name's.
       (pick_row
          ($k)
          {set [pick] $k}
+         {ghc_name.lbl set color [title_ink]}
          {foreach_int $j 0 {size [rows]}
             {do
+               ($head {&& {== $j 0} {$this on_page}})
                ($l {$this find {sprint "ghc_row" $j ".lbl"}})
                ($s {if_else {== $j $k} [row_focus] 1})
                {$l set color
                   {cond
-                     ({! {$this usable $j}} {{dialog loaded_dir} get disabled_color})
                      ({== $j $k} {{dialog loaded_dir} get focus_color})
+                     ($head [title_ink])
+                     ({! {$this usable $j}} {{dialog loaded_dir} get disabled_color})
                      (TRUE [row_ink])
                   }
                }
-               {$l set text_size {'*' [title_size_was] {'*' [row_size] $s}}}
+               {if {! $head} {$l set text_size {'*' [title_size_was] {'*' [row_size] $s}}}}
             }
          }
       )
@@ -680,8 +842,7 @@
                   {{$this find {sprint "ghc_row" $i ".lbl"}} set_showing FALSE}
                }
             }
-            {if {{$this loaded_dir} exists ghc_name.lbl} {ghc_name.lbl set_showing FALSE}}
-            {if {{$this loaded_dir} exists prof_plate_mid.mesh} {ghc_box_show $this prof_plate FALSE}}
+            {$this hide_name}
          }
          {if {dialog loaded_dir}
             {{dialog find dl_poster.mesh} set_mat {dialog find dl_poster.mat}}
@@ -703,8 +864,7 @@
             {foreach_int $i 0 {size [rows]}
                {{$this find {sprint "ghc_row" $i ".lbl"}} set_showing FALSE}
             }
-            {ghc_name.lbl set_showing FALSE}
-            {ghc_box_show $this prof_plate FALSE}
+            {$this hide_name}
          }
       )
       ; A press on the poster from its seat.
@@ -723,33 +883,55 @@
                      }
                   }
                )
+               ({&& {== $button kPad_Tri} {$this on_page}}
+                  {ghc_back}
+                  {$this turn none {switch [page] (ghc_profile_board 1) (ghc_profile_hud 3) 0}}
+               )
                ({|| {== $button kPad_Tri} {ghc_pressed $button profile}}
                   {ghc_back}
                   {$this shut}
                )
-               ({== $button kPad_X}
+               ({!= $button kPad_X} 0)
+               ({find_elem (ghc_profile_page ghc_profile_board ghc_profile_hud) $row}
+                  {ghc_select}
+                  {$this turn $row -1}
+               )
+               ({== $row board_signin}
+                  {ghc_select}
+                  {ghc_profile signin_press [seat]}
+               )
+               ({find_elem (ladder ladder_pin_best hud_mode judgements judgement_ms) $row}
+                  {ghc_toggle}
+                  {ghc_row_step $row next [in_song]}
+                  {$this show_rows}
+               )
+               (TRUE
                   {ghc_select}
                   {do
                      ($seat [seat])
                      ($under {$this under})
                      ($in_song [in_song])
+                     {if {!= $row ghc_profile_drop} {ghc_user_into $seat $under}}
                      ; In a song Highway takes this menu's own place as it
                      ; comes down: going on after a pop leaves the pause menu
                      ; under it, its panels never let go.
-                     {if_else {&& $in_song {find_elem (ghc_profile_frets ghc_profile_hud) $row}}
-                        {do {$this release} {$this paint_badges}}
-                        {$this shut}
+                     {cond
+                        ({&& $in_song {== $row ghc_profile_frets}} {$this release} {$this paint_badges})
+                        ({|| $in_song {== $row ghc_profile_drop}} {$this shut})
+                        (TRUE
+                           {set [going] TRUE}
+                           {if [over] {ghc_turn_over ghc_user_screen $under}})
                      }
                      {cond
-                        ({&& $in_song {== $row ghc_profile_hud}}
-                           {set $ghc_hud_seat $seat}
-                           {ui pop_screen {ghc_pause_screen pause_hud_screen}})
-                        ({== $row ghc_profile_hud}
-                           {set $ghc_hud_seat $seat}
-                           {set $ghc_hud_back $under}
-                           {ui goto_screen ghc_hud_screen})
-                        ({== $row ghc_profile_change}
+                        ({== $row ghc_profile_switch}
                            {ghc_profile_screen show $seat $under $under})
+                        ({== $row ghc_rename}
+                           {ghc_profile_screen set seat $seat}
+                           {ghc_nameprofile_screen show {ghc_profile current $seat} $under})
+                        ({== $row ghc_delete}
+                           {ghc_profile_screen set seat $seat}
+                           {ghc_delete_screen ask profile {ghc_profile current $seat}
+                              {ghc_profile name_of {ghc_profile current $seat}} $under})
                         ; In a song, its pause menu's Highway, this seat's.
                         ({&& $in_song {== $row ghc_profile_frets}}
                            {set $ghc_pauser $seat}
@@ -788,7 +970,8 @@
          {set [seat] $seat}
          {ghc_profile hold 1}
          {ghc_profile seen}
-         {ghc_select}
+         {if {! $ghc_user_quiet} {ghc_select}}
+         {set $ghc_user_quiet FALSE}
          {$this paint_badges}
          {ghc_dim_panel show TRUE}
       )
@@ -900,28 +1083,99 @@
    (splash_screen main_screen multi_screen game_screen practice_game_screen ghc_practice_again_screen
       ghc_user_screen ghc_profile_screen ghc_nameprofile_screen ghc_delete_screen ghc_profile_error_screen
       ghc_fret_colors_screen ghc_controllers_screen ghc_pause_controllers_screen ghc_practice_controllers_screen
-      photo_screen play_bonus_video_screen credits_screen)
+      pause_highway_screen ghc_practice_highway_screen photo_screen play_bonus_video_screen credits_screen)
 }
 {set $ghc_song_menus
    (pause_screen pract_pause_screen pause_settings_screen ghc_practice_settings_screen
-      pause_audio_settings_screen ghc_practice_audio_screen pause_video_settings_screen ghc_practice_video_screen
-      pause_hud_screen ghc_practice_hud_screen pause_highway_screen ghc_practice_highway_screen)
+      pause_audio_settings_screen ghc_practice_audio_screen pause_video_settings_screen ghc_practice_video_screen)
+}
+; The screens the menu's rows go to. However one is left for the screen the
+; menu was over, the menu comes back up there, its full list; Select on one
+; is the menu shut, straight back to that screen. $ghc_user_from is the seat
+; whose menu led there, -1 for none, $ghc_user_under the screen it was over,
+; $ghc_user_in whether a row's screen has come up yet.
+{set $ghc_user_inner
+   (ghc_fret_colors_screen ghc_profile_screen ghc_nameprofile_screen ghc_profile_error_screen ghc_delete_screen
+      pause_highway_screen ghc_practice_highway_screen)
+}
+{set $ghc_user_from -1}
+{set $ghc_user_under 0}
+{set $ghc_user_in FALSE}
+; The menu coming back, red having sounded already.
+{set $ghc_user_quiet FALSE}
+{func ghc_user_into ($seat $under)
+   {set $ghc_user_from $seat}
+   {set $ghc_user_under $under}
+   {set $ghc_user_in FALSE}
+   {ghc_user_watching TRUE}
+}
+; On to a row's screen, from the menu's own where it is pushed over another:
+; the two turn away together.
+{func ghc_user_goto ($screen)
+   {if_else {== {ui current_screen} ghc_user_screen} {ui pop_screen $screen} {ui goto_screen $screen}}
+}
+; Every poll while watching (ui/menus.cpp).
+{func ghc_user_watch
+   {do
+      ($screen {ui current_screen})
+      {cond
+         ({|| {< $ghc_user_from 0} {! $screen}} 0)
+         ; Marked while it still turns in: a press can leave it the moment
+         ; it is there.
+         ({find_elem $ghc_user_inner {$screen name}}
+            {set $ghc_user_in TRUE}
+            {if {! {ui in_transition}} {ghc_profile_panel gone}})
+         ({|| {! $ghc_user_in} {ui in_transition}} 0)
+         ({== $screen $ghc_user_under} {ghc_user_return})
+         ; Gone somewhere else.
+         (TRUE {set $ghc_user_from -1} {ghc_turn_over 0})
+      }
+      {ghc_user_watching {>= $ghc_user_from 0}}
+   }
+}
+; A screen that hosts the menu entering, back from a row's: the menu is up
+; as the camera turns to it.
+{func ghc_user_enter ($screen)
+   {if {&& {>= $ghc_user_from 0} $ghc_user_in {== $screen $ghc_user_under}} {ghc_user_return}}
+}
+{func ghc_user_return
+   {do
+      ($seat $ghc_user_from)
+      {set $ghc_user_from -1}
+      {ghc_profile_panel gone}
+      {set $ghc_user_quiet TRUE}
+      {if_else {find_elem (main_screen multi_screen) {$ghc_user_under name}}
+         {ghc_profile_panel open $seat}
+         {ghc_user_press $seat}
+      }
+   }
 }
 {func ghc_user_press ($player)
    {do
       ($screen {ui current_screen})
-      {if {&& $screen {! {ui in_transition}} {! {find_elem $ghc_no_user_menu {$screen name}}}}
+      {cond
+         ({|| {! $screen} {ui in_transition}} 0)
+         ({&& {== $player $ghc_user_from} {find_elem $ghc_user_inner {$screen name}}
+             {! {find_elem (ghc_profile_error_screen) {$screen name}}}}
+            {set $ghc_user_from -1}
+            {ghc_profile_panel gone}
+            {ghc_turn_over 0}
+            {ghc_back}
+            {if {&& {find_elem (ghc_fret_colors_screen) {$screen name}} {ghc_fret_colors_screen get picking}}
+               {ghc_fret_colors_screen put_back}
+            }
+            {ui goto_screen $ghc_user_under}
+         )
+         ({find_elem $ghc_no_user_menu {$screen name}} 0)
          ; A paused song's opens for a guest too: it is their way to Highway.
          ; A menu's with nobody there takes one in.
-         {if_else {|| {!= {ghc_profile holder $player} ""} {find_elem $ghc_song_menus {$screen name}}}
-            {do
-               {ghc_user_screen set seat $player}
-               {ghc_profile_panel set over $screen}
-               {ghc_profile_panel set in_song {find_elem $ghc_song_menus {$screen name}}}
-               {ui push_screen ghc_user_screen}
-            }
-            {ghc_profile_screen join $player $screen $screen}
-         }
+         ({|| {!= {ghc_profile holder $player} ""} {find_elem $ghc_song_menus {$screen name}}}
+            {ghc_user_screen set seat $player}
+            {ghc_profile_panel set over $screen}
+            {ghc_profile_panel set in_song {find_elem $ghc_song_menus {$screen name}}}
+            {ui push_screen ghc_user_screen}
+         )
+         (TRUE {ghc_profile_screen join $player $screen $screen})
       }
    }
 }
@@ -943,6 +1197,7 @@
       (panels ghc_dim_panel dialog ghc_profile_panel helpbar)
       (focus ghc_profile_panel)
       (allow_back FALSE)
+      ; Only to and from a row's own screen (ghc_turn_over).
       (animate_transition FALSE)
       (seat 0)
       (enter {ghc_profile_panel open [seat]})
@@ -1126,7 +1381,7 @@
          {set [seat] $seat}
          {set [back_screen] $back}
          {set [next_screen] $next}
-         {ui goto_screen $this}
+         {ghc_user_goto $this}
       )
       (join
          ($seat $back $next)
@@ -1189,8 +1444,7 @@
                   {ui goto_screen [next_screen]}
                )
                (TRUE
-                  {ghc_nameprofile_screen set row -1}
-                  {ui goto_screen ghc_nameprofile_screen}
+                  {ghc_nameprofile_screen show -1 $this}
                )
             }
          }
@@ -1213,8 +1467,7 @@
                )
                ({&& $named {ghc_pressed $button rename}}
                   {ghc_select}
-                  {ghc_nameprofile_screen set row $row}
-                  {ui goto_screen ghc_nameprofile_screen}
+                  {ghc_nameprofile_screen show $row $this}
                   TRUE
                )
                ({&& $idle {ghc_pressed $button delete}}
@@ -1229,8 +1482,9 @@
    )
 }
 ; GH2's band naming (manage_bands.dta's nameprof_screen) for a profile: its
-; panel and text entry, naming a new one for ghc_profile_screen's seat, or
-; with (row) a profile's, renaming it.
+; panel and text entry: {ghc_nameprofile_screen show <row> <back>} renames that
+; row's, or for -1 names a new one for ghc_profile_screen's seat; back to
+; <back> on red, or once renamed.
 {if {! {exists ghc_nameprofile_screen}} {new GHScreen ghc_nameprofile_screen}}
 {retype ghc_nameprofile_screen
    (
@@ -1238,6 +1492,13 @@
       (focus nameprof_panel)
       (allow_back FALSE)
       (row -1)
+      (back ghc_profile_screen)
+      (show
+         ($row $back)
+         {set [row] $row}
+         {set [back] $back}
+         {ghc_user_goto $this}
+      )
       (enter
          {ghc_profile hold 1}
          {{nameprof_panel find nameprof.view} set_frame 0}
@@ -1245,7 +1506,8 @@
          {{nameprof_panel find nameprof.view} animate (period 1) (range 0 100)}
          {nameprof_screen set prof_ten {nameprof_panel find profile.ten}}
          {nameprof_screen set zoom_tnm {nameprof_panel find nameprof.tnm}}
-         {{nameprof_panel find profile.ten} set_text {ghc_profile name_of [row]}}
+         ; In capitals, all its font has.
+         {{nameprof_panel find profile.ten} set_text {text_fit upper {ghc_profile name_of [row]}}}
          {{nameprof_panel find nameprof.tnm} set_frame {{nameprof_panel find profile.ten} length}}
          {ghc_nameprof_band FALSE}
       )
@@ -1257,9 +1519,10 @@
                ({== $name ""} {ghc_profile_error_screen show ghc_no_profile})
                ({ghc_profile taken $name [row]} {ghc_profile_error_screen show ghc_duplicate_profile})
                ({>= [row] 0}
-                  {ghc_profile rename [row] $name}
+                  ; Left as it was, it keeps its small letters.
+                  {if {!= $name {text_fit upper {ghc_profile name_of [row]}}} {ghc_profile rename [row] $name}}
                   {ghc_select}
-                  {ui goto_screen ghc_profile_screen}
+                  {ui goto_screen [back]}
                )
                (TRUE
                   {ghc_profile make {ghc_profile_screen get seat} $name}
@@ -1277,7 +1540,7 @@
                ({!= $player_num {ghc_profile_screen get seat}} TRUE)
                ({&& {== $button kPad_Tri} {$ten no_text_entered}}
                   {ghc_back}
-                  {ui goto_screen ghc_profile_screen}
+                  {ui goto_screen [back]}
                   kDataUnhandled
                )
                ({|| {== $button kPad_Tri} {== $button kPad_X}}
@@ -1343,10 +1606,11 @@
          {set [row] $row}
          {set [name] $name}
          {set [back] $back}
-         {ui goto_screen $this}
+         {ghc_user_goto $this}
       )
       (enter
          {if {== [kind] profile} {ghc_profile hold 1}}
+         {ghc_profile_panel gone}
          {ghc_profile_panel plain}
          {foreach $b (button1 button2)
             {do

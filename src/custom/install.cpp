@@ -13,6 +13,7 @@
 #include "custom/text.h"
 #include "disc/ark.h"
 #include "formats/dtb.h"
+#include "save/profiles.h"
 #include "save/results.h"
 #include "save/save.h"
 #include "settings/ini.h"
@@ -100,7 +101,9 @@ namespace gh2
             const auto song = catalog().find(id);
             if (!song)
                 return std::nullopt;
-            return save::NamedSong{"custom." + song->chartMd5, kPartNames[static_cast<int>(played(*song))]};
+            return save::NamedSong{"custom." + song->chartMd5, kPartNames[static_cast<int>(played(*song))],
+                                   kPartNames[static_cast<int>(playedPart(song->parts))],
+                                   [song] { return "custom." + boardName(*song); }};
         }
 
         // Each of GH2's hand maps, wherever its fret parsers list them, again
@@ -239,8 +242,19 @@ namespace gh2
             const auto song = catalog().find(id);
             return song ? castOf(song->tags).venue : std::string("small1");
         };
+        // Each song's percent hit, as its best on the difficulty picked; a
+        // full combo's is the crown (ui/song_crown.h) instead.
+        const auto mark = [](const std::string &id, int difficulty)
+        {
+            constexpr const char *kDifficulties[] = {"easy", "medium", "hard", "expert"};
+            if (difficulty < 0 || difficulty > 3 || save::hasFullCombo(id, difficulty))
+                return std::string();
+            const auto best = save::keptBest(
+                save::playedKey(id, kDifficulties[difficulty], "guitar", save::seatController(0)), save::seatProfile(0));
+            return best ? std::to_string(best->percent) + "%" : std::string();
+        };
         // On GH2's own paper whichever game's menus are up, as it goes on
         // for as long as the list (content/setlist_paper.h).
-        setlists::addLive("custom", "gh2/ui/sel_song_quickplay.milo", {rows, readyEntries, venue, artist});
+        setlists::addLive("custom", "gh2/ui/sel_song_quickplay.milo", {rows, readyEntries, venue, artist, mark});
     }
 }

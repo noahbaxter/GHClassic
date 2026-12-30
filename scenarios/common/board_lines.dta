@@ -1,0 +1,54 @@
+; Every line the newspaper has for a run sent to the board, faked one after
+; another on the results of $ghc_switch's game, a shot each: its rank, why it
+; has none.
+#include board_rush.dta
+(wait 1)
+{func ghc_try ($v $c) {ghc_board_fake wait $ghc_switch} {ghc_board_fake $v $c}}
+{ghc_try accepted none}
+(wait 4)
+(expect {ghc_board_place 0} 14)
+(shot line_01_new_rank)
+{ghc_try none none}
+(wait 4)
+(expect {ghc_board_place 0} -12)
+(shot line_02_no_answer)
+{ghc_try outdated none}
+(wait 4)
+(expect {ghc_board_place 0} -3)
+(shot line_03_update)
+{ghc_try signedout none}
+(wait 4)
+(expect {ghc_board_place 0} -4)
+(shot line_04_sign_in)
+{ghc_try rejected format}
+(wait 4)
+(expect {ghc_board_place 0} -8)
+(shot line_05_rejected)
+{ghc_try paused none}
+(wait 4)
+(expect {ghc_board_place 0} -9)
+(shot line_06_paused)
+{ghc_try untimed none}
+(wait 4)
+(expect {ghc_board_place 0} -10)
+(shot line_07_no_connection)
+{ghc_try untimed pace}
+(wait 4)
+(expect {ghc_board_place 0} -11)
+(shot line_08_lag)
+; Every other answer reads as no answer does.
+{ghc_try busy none}
+(wait 4)
+(expect {ghc_board_place 0} -12)
+{ghc_try rejected settings}
+(wait 4)
+(expect {ghc_board_place 0} -12)
+{ghc_try banned banned}
+(wait 4)
+(expect {ghc_board_place 0} -12)
+{ghc_try toolong run}
+(wait 4)
+(expect {ghc_board_place 0} -12)
+{ghc_try unjudged judge}
+(wait 4)
+(expect {ghc_board_place 0} -12)

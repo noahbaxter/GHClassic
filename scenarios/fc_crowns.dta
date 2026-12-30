@@ -41,13 +41,31 @@
 (expect {player0 gems_passed} 1)
 (expect {ghc_full_combo} 0)
 (expect {{endgame_panel find ghc_fc.mesh} showing} 0)
+(expect {{endgame_panel find ghc_star5.lbl} showing} 0)
 (shot gh2_miss_results)
 {endgame_stats_screen set prev_screen {ui current_screen}}
 {ui goto_screen endgame_stats_screen}
 (wait_screen endgame_stats_screen)
 (wait 1)
 (expect {{endgame_stats_panel find label_fc.lbl} showing} 0)
+; Accuracy is there without judgements.
+(expect {ghc_judgements shown 0} 0)
+(expect {{endgame_stats_panel find ghc_timing_accuracy_value.lbl} showing} 1)
 (shot gh2_miss_breakdown)
+
+; Every gem hit and a strum between two of them: 100% with no crown, and the
+; stars still gold.
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+{ghc_play play 0 {ghc_play gems}}
+{ghc_play strum_only {/ {+ {ghc_play gem 10 ms} {ghc_play gem 11 ms}} 2}}
+(wait_screen endgame_screen 120)
+(wait 1)
+(expect {player0 gems_passed} 0)
+(expect {ghc_full_combo} 0)
+(expect {{endgame_panel find ghc_star5.lbl} showing} 1)
+(shot gh2_all_hit_results)
 
 ; GH1's screens around the song.
 {quickplay in_song_ui gh1}

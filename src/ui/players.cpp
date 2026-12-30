@@ -4,12 +4,14 @@
 #include "content/locale.h"
 #include "disc/ark.h"
 #include "dta.h"
+#include "gh1_poster.h"
 #include "highway/extended/guitar/tap_line.h"
 #include "highway/fret_colors.h"
 #include "highway/note_styles.h"
 #include "highway/preview_frame.h"
 #include "highway/note_speed.h"
 #include "host/input.h"
+#include "online/account.h"
 #include "render/texture_store.h"
 #include "save/profiles.h"
 #include "save/save.h"
@@ -109,39 +111,25 @@ namespace gh2
         // ui/image/gen/ghc_poster_<game>_<seat>.png_ps2 naming it: a player's
         // Start menu (dta/profiles.dta). Drawn from the 360's poster where
         // that disc is, else the PS2's. GH1's menus take GH1's own, its
-        // saving poster, stored on its side: turned upright it is GH2's
-        // shape, stretched onto the same card as GH2's.
+        // saving poster laid out as GH2's (tools/gh1_poster.py).
         void seatPosters()
         {
             textures::Source base{0u, "ui/gen/dialog.milo_ps2", "dl_poster.tex", true};
             if (const auto xbox = games::disc("gh2x"))
                 base = {*xbox, "ui/gen/dialog.milo_xbox", "dl_poster.tex"};
-            const auto gh1 = games::disc("gh1");
+            textures::addBundled("profiles/gh1_poster", kGh1Poster, sizeof kGh1Poster);
             for (const seat_colors::Game &game : seat_colors::kGames)
                 for (size_t seat = 0; seat < game.seats.size(); ++seat)
                 {
                     const std::string name = std::string("ghc_poster_") + game.game + "_" + std::to_string(seat);
-                    const bool upright = gh1 && std::string_view(game.game) == "gh1";
-                    textures::Source source =
-                        upright ? textures::Source{*gh1, "ghui/image/gen/error.png_ps2", "", true} : base;
+                    textures::Source source = std::string_view(game.game) == "gh1"
+                                                  ? textures::Source{textures::kBundled, "profiles/gh1_poster", ""}
+                                                  : base;
                     source.variant = name;
                     const uint32_t id = textures::add(source);
                     textures::addEdit(id,
-                                      [to = game.seats[seat], upright](TextureData &data)
+                                      [to = game.seats[seat]](TextureData &data)
                                       {
-                                          if (upright)
-                                          {
-                                              // A quarter turn left.
-                                              std::vector<uint8_t> turned(data.rgba.size());
-                                              for (uint32_t y = 0; y < data.width; ++y)
-                                                  for (uint32_t x = 0; x < data.height; ++x)
-                                                      std::copy_n(data.rgba.begin() +
-                                                                      ((x * data.width) + (data.width - 1u - y)) * 4u,
-                                                                  4, turned.begin() + (y * data.height + x) * 4u);
-                                              data.rgba = std::move(turned);
-                                              std::swap(data.width, data.height);
-                                              data.mips.clear();
-                                          }
                                           recolor(data.rgba, to);
                                           for (std::vector<uint8_t> &mip : data.mips)
                                               recolor(mip, to);
@@ -174,10 +162,7 @@ namespace gh2
         // not signed in.
         std::string holder(int seat)
         {
-            if (!save::seatSignedIn(seat))
-                return "";
-            const auto profile = save::seatProfile(seat);
-            return profile ? save::profiles().names[static_cast<size_t>(*profile)] : "GUEST";
+            return save::seatSignedIn(seat) ? save::seatName(seat) : "";
         }
 
         // dta/profiles.dta's, a seat by number from 0, a profile by its row
@@ -201,6 +186,11 @@ namespace gh2
         // {ghc_profile hold <0|1>}: a menu is up, so no controller takes,
         //   leaves or trades a seat (host/input.h).
         // {ghc_profile joins <0|1>}: the main menu is up, where Start joins.
+        // {ghc_profile signin_text <seat>}: SIGN IN's row as the seat's profile
+        //   stands (online/account.h); {ghc_profile signin_press <seat>} its
+        //   press; {ghc_profile signin_version} a number that changes when the
+        //   row should be drawn again. {ghc_profile signed_in <seat>}: whether
+        //   it is.
         // {ghc_profile drop <seat>}: its player signs out and drops out.
         // {ghc_profile joined <menu>}: a seat taken by another controller
         //   since the last call, on Multiplayer's screen or, with <menu> 1,
@@ -280,8 +270,28 @@ namespace gh2
             }
             if (op == "delete")
             {
+                account::unlink(n);
                 save::deleteProfile(n);
                 return {};
+            }
+            if (op == "signin_version")
+                return number(static_cast<int>(account::version()));
+            if (op == "signed_in")
+            {
+                const auto mine = save::seatProfile(n);
+                return number(mine && account::linked(*mine) ? 1 : 0);
+            }
+            if (op == "signin_text" || op == "signin_press")
+            {
+                const auto mine = save::seatProfile(n);
+                if (!mine)
+                    return word("");
+                if (op == "signin_press")
+                {
+                    account::press(*mine);
+                    return {};
+                }
+                return word(account::rowText(*mine));
             }
             if (op == "make")
             {
@@ -498,8 +508,10 @@ namespace gh2
         locale::add("ghc_name_profile", "NAME YOUR PROFILE");
         locale::add("ghc_new_profile", "new profile");
         locale::add("ghc_guest", "guest");
-        locale::add("ghc_profile_change", "CHANGE PROFILE");
         locale::add("ghc_profile_drop", "DROP OUT");
+        locale::add("ghc_profile_board", "LEADERBOARDS");
+        locale::add("ghc_profile_page", "PROFILE");
+        locale::add("ghc_profile_switch", "SWITCH PROFILE");
         locale::add("ghc_profile_speed", "NOTE SPEED");
         locale::add("ghc_profile_length", "HWY LENGTH");
         locale::add("ghc_profile_frets", "HIGHWAY");

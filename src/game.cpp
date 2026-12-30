@@ -55,6 +55,7 @@
 #include "ui/controllers.h"
 #include "ui/players.h"
 #include "ui/classic_scene.h"
+#include "ui/leaderboards.h"
 #include "ui/song_crown.h"
 #include "ui/faceoff_hud.h"
 #include "ui/hud_messages.h"
@@ -74,6 +75,7 @@
 #include "ui/menus.h"
 #include "ui/meta_music.h"
 #include "ui/photo_mode.h"
+#include "ui/run_overlay.h"
 #include "ui/song_progress.h"
 #include "ui/slider_scale.h"
 #include "movie/movie.h"
@@ -106,6 +108,7 @@
 #include "dev/scenario.h"
 #include "dev/bot_frame.h"
 #include "dev/bot_live.h"
+#include "dev/judge.h"
 #include "dev/run_log.h"
 #include "script.h"
 #include "dev/seed.h"
@@ -132,6 +135,7 @@ namespace
         gh2::installGuitarCopy();
         // Before GH1's lists, built from GH2's song list and its type.
         gh2::installSongCrown(runtime, gh2::kSlus21447);
+        gh2::installLeaderboards(runtime);
         // Before the 80s, whose setlist reads its song list scene.
         gh2::installZebraWall();
         gh2::installEighties();
@@ -189,6 +193,7 @@ namespace
         gh2::installSongProgress(runtime, gh2::kSlus21447);
         gh2::installFaceoffHud(runtime, gh2::kSlus21447);
         gh2::installHudMessages(runtime, gh2::kSlus21447);
+        gh2::run_overlay::install(runtime, gh2::kSlus21447);
         gh2::installFontBake();
         gh2::installNoteEngine(runtime, gh2::kSlus21447);
         // Under lane_hits' OnMiss, which may still make a miss a hit.
@@ -269,6 +274,9 @@ namespace
 #endif
         gh2::song_log::installClock(runtime, gh2::kSlus21447);
         gh2::run_log::install(runtime, gh2::kSlus21447);
+#ifndef GHC_PLAYER_BUILD
+        gh2::judge::install(runtime, gh2::kSlus21447);
+#endif
         gh2::hit_offset::install(runtime, gh2::kSlus21447);
         gh2::transplant::install(runtime, gh2::kSlus21447);
         gh2::cheats::install(runtime, gh2::kSlus21447);

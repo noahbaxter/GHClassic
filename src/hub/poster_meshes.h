@@ -16,6 +16,10 @@
 
 namespace gh2::poster_meshes
 {
+    // The note engine's mark: its ring's colour, the career poster's title
+    // grey blue, wherever the mark shows.
+    inline constexpr std::array<float, 3> kEngineRing = {0.56f, 0.66f, 0.76f};
+
     struct Mesh
     {
         std::vector<float> verts; // 8 a vert: position, normal, uv

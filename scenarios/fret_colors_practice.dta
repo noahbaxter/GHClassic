@@ -14,6 +14,8 @@
 (press star_power guitar)
 (wait 0.8)
 (press down guitar)
+(wait 0.3)
+(press down guitar)
 (wait 0.4)
 (press green guitar)
 (wait_screen ghc_fret_colors_screen 15)

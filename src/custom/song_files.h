@@ -6,6 +6,7 @@
 // reads them.
 
 #include "custom/library.h"
+#include "online/board_client.h"
 
 #include <cstdint>
 #include <memory>
@@ -27,6 +28,15 @@ namespace gh2::custom
     // base).
     std::string startSong(const std::string &id, std::shared_ptr<const Song> song, Part part);
     std::shared_ptr<const Song> playingSong();
+
+    // Its chart file and song.ini as the online service's judge reads them, a
+    // package's song.ini made from its tags.
+    board_client::Chart sentChart(const Song &song);
+    // Its name on the online boards: its chart's MD5, then what of its
+    // song.ini changes how the chart plays, "-h<HOPO threshold>" where that is
+    // not the engine's own and "-s103" for star power on note 103
+    // (ghc-server's run.js, customSong, makes the same of what it judged).
+    std::string boardName(const Song &song);
 
     // Its files served as the game asks for them (ark::addMaker).
     void installSongFiles();

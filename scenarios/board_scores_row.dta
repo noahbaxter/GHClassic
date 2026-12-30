@@ -1,0 +1,19 @@
+; Start's HIGH SCORES for a player signed in opens the song's online board,
+; not the local table (qp_high_scores.dta is the signed-out one). Against a dev
+; service (GHC_BOARD_URL, its dev sign-in finished beforehand for the poll
+; GHC_SIGNIN_POLL).
+#include common/board_online_signin.dta
+{gamecfg set mode quickplay}
+{{game get_player_config 0} set_difficulty expert}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 2)
+(press start)
+(wait 0.5)
+(press down)
+(wait 0.3)
+(press green)
+(wait_screen leaderboards_screen 10)
+(wait 2)
+(shot board)
+(quit)

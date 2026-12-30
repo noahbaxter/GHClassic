@@ -1,0 +1,27 @@
+; A disc song, $board_song, on its $board_part against a dev service (see
+; board_online_play): played with INSTRUMENT on bass, the run goes up to that
+; part's board, and past the newspaper that board opens with it on. Its local
+; score is on the part's table, guitar's untouched.
+#include board_online_signin.dta
+{custom instrument bass}
+{gamecfg set mode quickplay}
+{game set_song $board_song}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ghc_route_part}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(expect {gamecfg get_track_sym 0} $board_part)
+#include board_online_placed.dta
+(shot placed)
+(press green)
+(wait_screen ghc_board_after_screen 20)
+(wait_until {leaderboards read_done} 20)
+(wait 2)
+(expect {leaderboards label part_name} {text_fit upper {sprint $board_part}})
+(expect {leaderboards user_score} {player0 score})
+(shot board)
+(expect {ghc_scores score $board_song $board_part expert 0} {player0 score})
+{highscores get_highscore 0 $name $score}
+(expect {!= $score {player0 score}} 1)
+(quit)

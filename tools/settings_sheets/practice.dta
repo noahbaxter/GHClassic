@@ -29,11 +29,6 @@
 (wait_screen ghc_practice_video_screen)
 (wait 1.5)
 (shot {sprint "practice-video-" $look})
-{set $ghc_hud_seat 0}
-{ui goto_screen ghc_practice_hud_screen}
-(wait_screen ghc_practice_hud_screen)
-(wait 1.5)
-(shot {sprint "practice-hud-" $look})
 {ui goto_screen ghc_practice_highway_screen}
 (wait_screen ghc_practice_highway_screen)
 (wait 1.5)

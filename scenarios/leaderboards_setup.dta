@@ -1,0 +1,24 @@
+; The board opens at the speed you'd play the song at, then back at 100%.
+#include common/first_boot.dta
+{gamecfg set mode quickplay}
+{{game get_player_config 0} set_difficulty hard}
+{song_speed set 125}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen 30)
+(wait 2)
+{ghc_board_open}
+(wait_until {== {ui current_screen} leaderboards_screen} 30)
+(wait_until {leaderboards read_done} 10)
+(wait 0.8)
+(expect {leaderboards speed} 125)
+(expect {leaderboards label speed} "125%")
+(shot 19_opens_on_your_setup)
+(press red)
+(wait_screen qp_selsong_screen 30)
+{{game get_player_config 0} set_difficulty expert}
+{song_speed set 100}
+{ghc_board_open}
+(wait_until {== {ui current_screen} leaderboards_screen} 30)
+(wait_until {leaderboards read_done} 10)
+(expect {leaderboards speed} 100)
+(quit)

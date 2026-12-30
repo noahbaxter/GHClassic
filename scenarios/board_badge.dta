@@ -1,0 +1,77 @@
+; The board's answer on the save icon over the newspaper: an accepted run
+; and a rejected one on GH2's icon, then accepted on each other theme's
+; icon, the answer faked (ghc_board_fake) a second into the wait. No answer
+; is a cross too. Then two players' icons, a tick and a cross, and Continue,
+; signed in.
+(songs songs)
+#include common/first_boot.dta
+{{game get_player_config 0} set_difficulty expert}
+{gamecfg set mode quickplay}
+{setlist select custom}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+(press green)
+(wait_screen qp_diff_screen)
+(wait 1)
+(press green)
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+{ghc_play play 0 {ghc_play gems}}
+(wait_screen endgame_screen 400)
+(wait 1)
+(record on accepted)
+{ghc_board_fake wait gh2}
+(wait 1.5)
+{ghc_board_fake accepted}
+(wait 4.5)
+(record off)
+(record on rejected)
+{ghc_board_fake wait gh2}
+(wait 1.5)
+{ghc_board_fake rejected}
+(wait 4.5)
+(record off)
+(record on themes)
+{ghc_board_fake wait gh1}
+(wait 1.5)
+{ghc_board_fake accepted}
+(wait 4.5)
+{ghc_board_fake wait gh80s}
+(wait 1.5)
+{ghc_board_fake rejected}
+(wait 4.5)
+{ghc_board_fake wait gh2x}
+(wait 1.5)
+{ghc_board_fake accepted}
+(wait 4.5)
+(record off)
+(record on no_answer)
+{ghc_board_fake wait gh2}
+(wait 1.5)
+{ghc_board_fake none}
+(wait 4)
+(record off)
+(record on two_players)
+{ghc_board_fake wait gh2 0}
+{ghc_board_fake wait gh2 1}
+(wait 1.5)
+{ghc_board_fake accepted none 0}
+(wait 1)
+{ghc_board_fake rejected none 1}
+(wait 1.3)
+(shot two_players)
+(wait 3)
+(record off)
+; Signed in (run_overlay on stands in), Continue goes to the song's online
+; board, and back out of it to the complete screen.
+{run_overlay on}
+(record on continue)
+(press green)
+(wait_screen ghc_board_after_screen 20)
+(wait 3)
+(press red)
+(wait_screen endgame_screen 20)
+(wait 1.5)
+(record off)
+(quit)

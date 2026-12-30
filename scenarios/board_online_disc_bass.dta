@@ -1,0 +1,3 @@
+{set $board_song shoutatthedevil}
+{set $board_part bass}
+#include common/board_online_disc_part.dta

@@ -3,6 +3,8 @@
 // The port's scripts, from src/ui/dta/ and src/gh1/, compiled in by CMake.
 
 inline constexpr const char kLagPanelDta[] = R"dta(@GHC_LAG_PANEL_DTA@)dta";
+inline constexpr const char kLeaderboardsDta[] = R"dta(@GHC_LEADERBOARDS_DTA@)dta";
+inline constexpr const char kRunOverlayDta[] = R"dta(@GHC_RUN_OVERLAY_DTA@)dta";
 inline constexpr const char kMenuRulesDta[] = R"dta(@GHC_MENU_RULES_DTA@)dta";
 inline constexpr const char kSfxDta[] = R"dta(@GHC_SFX_DTA@)dta";
 inline constexpr const char kFretsDta[] = R"dta(@GHC_FRETS_DTA@)dta";

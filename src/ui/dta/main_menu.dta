@@ -263,6 +263,7 @@
          {ghc_profile_panel set badges TRUE}
          {ghc_profile_panel paint_badges}
          {ghc_profile joins 1}
+         {ghc_user_enter $this}
       )
       (exit
          {ghc_profile joins 0}

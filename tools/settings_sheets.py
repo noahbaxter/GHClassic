@@ -24,20 +24,20 @@ HERE = Path(__file__).resolve().parent
 LOOKS = [("gh2", "GH2"), ("gh1", "GH1")]
 # Each group's pages, in the walk's shot names, two to a sheet.
 SONG = [("pause", "Pause menu"), ("settings", "Settings list"), ("audio", "Audio"), ("video", "Video"),
-        ("hud", "HUD"), ("highway", "Highway"), ("controllers", "Controllers"), ("lag", "Calibration")]
+        ("highway", "Highway"), ("controllers", "Controllers"), ("lag", "Calibration")]
 GROUPS = [
     ("main_menu", "Main menu", "main",
      [("options", "Options"), ("settings", "Options, settings list"), ("audio", "Audio"), ("video", "Video"),
-      ("gameplay", "Gameplay"), ("hud", "HUD"), ("highway", "Highway"), ("controllers", "Controllers"),
+      ("gameplay", "Gameplay"), ("hud", "HUD, on the profile menu"), ("highway", "Highway"), ("controllers", "Controllers"),
       ("lag", "Calibration"), ("start_menu", "Select (profile) menu"), ("profiles", "Profile list")]),
     ("quickplay", "Quickplay, in song", "quickplay", SONG),
     ("career", "Career, in song", "career", SONG),
     ("practice", "Practice", "practice",
      [("pause", "Pause menu"), ("settings", "Settings list"), ("audio", "Audio"), ("video", "Video"),
-      ("hud", "HUD"), ("highway", "Highway"), ("page", "Practice page"), ("controllers", "Controllers"),
+      ("highway", "Highway"), ("page", "Practice page"), ("controllers", "Controllers"),
       ("lag", "Calibration")]),
     ("two_players", "Two players, P2 pausing", "two", SONG + [
-        ("hud_menu", "P2's HUD, from the main menu"), ("highway_menu", "P2's Highway, from the main menu"),
+        ("highway_menu", "P2's Highway, from the main menu"),
         ("start_menu", "P2's Start menu")]),
 ]
 MODES = {"main": "main menu", "quickplay": "quickplay", "career": "career", "practice": "practice",
@@ -48,7 +48,7 @@ SECTIONS = [
     ("main_menu", ["main"], GROUPS[0][3]),
     ("in_song", ["quickplay", "career", "practice", "two"],
      [("pause", "Pause menu"), ("settings", "Settings list"), ("audio", "Audio"), ("video", "Video"),
-      ("hud", "HUD"), ("highway", "Highway"), ("page", "Practice page"), ("controllers", "Controllers"),
+      ("highway", "Highway"), ("page", "Practice page"), ("controllers", "Controllers"),
       ("lag", "Calibration"), ("start_menu", "P2's Select menu")]),
 ]
 
@@ -107,7 +107,7 @@ def sheets(shots, out):
                         keys.append((prefix, look, png))
                     else:
                         missing.append(png.stem)
-            for members in looks_alike(shots, keys, page in ("highway", "hud") and slug == "in_song"):
+            for members in looks_alike(shots, keys, page == "highway" and slug == "in_song"):
                 panels.append((name, members))
         for n in range(0, len(panels), 4):
             four = panels[n:n + 4]

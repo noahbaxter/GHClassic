@@ -1,0 +1,27 @@
+; Names past 15 characters cut to fit (Discord allows 32): yours, and your
+; own failed run down among the failed ones.
+#include common/first_boot.dta
+{gamecfg set mode quickplay}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen 30)
+(wait 2)
+{ghc_board_open}
+(wait_until {== {ui current_screen} leaderboards_screen} 30)
+(wait_until {leaderboards read_done} 10)
+{leaderboards stand_in "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW" 0}
+{leaderboards_panel option_changed}
+(wait_until {leaderboards read_done} 10)
+(wait 0.6)
+(shot 22_longest_name_wide)
+{leaderboards stand_in "xX_shredlord_of_the_fretboard_Xx" 0}
+{leaderboards_panel option_changed}
+(wait_until {leaderboards read_done} 10)
+(wait 0.6)
+(shot 23_longest_name_usual)
+{leaderboards stand_in "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW" 62}
+{leaderboards_panel option_changed}
+(wait_until {leaderboards read_done} 10)
+(wait 0.6)
+(expect {leaderboards failed {leaderboards user_index}} 1)
+(shot 24_your_failed_run)
+(quit)

@@ -1,9 +1,7 @@
 #include "ui/judgements.h"
 #include "ui/hud_mode.h"
 
-#include "gameplay/engine/hit_offset.h"
-#include "gameplay/engine/tiers.h"
-#include "guest/beatmatch.h"
+#include "gameplay/engine/tally.h"
 #include "hook.h"
 #include "milo/layout.h"
 #include "ps2_runtime.h"
@@ -58,13 +56,11 @@ namespace gh2::judgements
             uint64_t at = 0;
         };
         Popup s_popups[kPlayers];
-        Tally s_tally[kPlayers];
         float s_last[kPlayers] = {}; // the latest hit's offset
         int s_numPlayers = 1;
         bool s_over = false; // the song won or lost: its message has the screen
         int s_held = -1;     // a label held up for a look, at its largest
         float s_heldMs = 0.0f;
-        int32_t s_ended[kPlayers] = {-1, -1}; // the sustain last judged
         // Whether each player's labels show: their profile's own, a guest's
         // kept apart, else the setting's. Read as a song starts and as the
         // row is changed, not each frame.
@@ -80,26 +76,6 @@ namespace gh2::judgements
             s_shown[seat] = storedShown(seat);
             s_ms[seat] = hud_mode::ms(seat);
         }
-        const Addresses *s_addresses = nullptr;
-
-        // The watcher each player's presses go to (BeatMatcher's): GH2 also
-        // runs the other part's watcher, unplayed, under player 0.
-        uint32_t s_played[kPlayers] = {};
-        int guitarPlayer(const guest::TrackWatcherImpl &watcher)
-        {
-            const int p = watcher.player();
-            return p >= 0 && p < kPlayers && s_played[p] == watcher.address ? p : -1;
-        }
-
-        struct PollTag;
-        void onPoll(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
-        {
-            const guest::BeatMatcher matcher(rdram, GPR_U32(ctx, 4));
-            const guest::TrackWatcherImpl watcher(rdram, matcher.swingWatcher());
-            if (watcher.address && watcher.vtable() == s_addresses->guitarWatcherVtable && watcher.player() >= 0 &&
-                watcher.player() < kPlayers)
-                s_played[watcher.player()] = watcher.address;
-        }
 
         // The game's clock, as menus' repeat is: a recording or a --speed
         // run shows a label as long as a player sees it.
@@ -110,29 +86,12 @@ namespace gh2::judgements
                                              .count());
         }
 
-        void show(int player, Label label)
+        // Each label as it is counted (gameplay/engine/tally.h).
+        void show(int player, Label label, float offset)
         {
-            if (player < 0 || player >= kPlayers)
-                return;
+            if (label <= kJudgement5)
+                s_last[player] = offset;
             s_popups[player] = {label, nowNs()};
-        }
-
-        // A label that is no hit's: a miss or a sustain's end.
-        void count(int player, Label label)
-        {
-            if (player < 0 || player >= kPlayers)
-                return;
-            ++s_tally[player].counts[label];
-            show(player, label);
-        }
-
-        void onHit(int player, float offset)
-        {
-            if (player < 0 || player >= kPlayers)
-                return;
-            s_tally[player].hit(offset);
-            s_last[player] = offset;
-            show(player, of(offset));
         }
 
         // Drawn from the start on a thread of its own, ready well before a song.
@@ -209,12 +168,13 @@ namespace gh2::judgements
                 // label; one's, on top of the label, else just over the tube,
                 // both ending in MS on the tube glass's right edge.
                 const bool held = s_held >= 0;
-                if (s_ms[p] && (held || s_tally[p].hits > 0))
+                const Tally song = tally::of(p);
+                if (s_ms[p] && (held || song.hits > 0))
                 {
                     char last[16], mean[16];
                     std::snprintf(last, sizeof last, "%+d MS", static_cast<int>(std::lround(held ? s_heldMs : s_last[p])));
                     std::snprintf(mean, sizeof mean, "AVG %+.1f MS",
-                                  held ? s_heldMs : s_tally[p].offsets / s_tally[p].hits);
+                                  held ? s_heldMs : song.offsets / song.hits);
                     // Two players': beside the score meter, on its inner side,
                     // where there is room at any width.
                     const float narrow = 16.0f / 9.0f * across - 1.0f; // 0 at 16:9, a third at 4:3
@@ -278,61 +238,13 @@ namespace gh2::judgements
         struct LeftTag;
         void onLeft(uint8_t *, R5900Context *, PS2Runtime *) { s_over = true; }
 
-        // TrackWatcherImpl::OnPass(float ms, int gem): a note gone by unplayed.
-        struct PassTag;
-        void onPass(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
-        {
-            const guest::TrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
-            const int player = guitarPlayer(watcher);
-            count(player, kMissed);
-            if (player >= 0 && !watcher.gems()[static_cast<int32_t>(GPR_U32(ctx, 5))].noSustain())
-                s_tally[player].sustain(0.0);
-        }
-
-        // TrackWatcherImpl::SendReleaseGem(float ms, int gem, float ms left):
-        // a sustain let go, early when more is left than counts as its end.
-        struct ReleaseTag;
-        void onRelease(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
-        {
-            const int player = guitarPlayer(guest::TrackWatcherImpl(rdram, GPR_U32(ctx, 4)));
-            if (player < 0)
-                return;
-            const guest::TrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
-            const auto gem = static_cast<int32_t>(GPR_U32(ctx, 5));
-            if (watcher.gems()[gem].noSustain())
-                return;
-            s_ended[player] = gem;
-            const float left = ctx->f[13], length = watcher.gems()[gem].lengthMs();
-            const bool early = left > static_cast<float>(settings::get(settings::kSustainReleaseMs));
-            s_tally[player].sustain(early && length > 0.0f ? std::clamp(1.0f - left / length, 0.0f, 1.0f) : 1.0f);
-            count(player, early ? kDropped : kHeld);
-        }
-
-        // CheckForSustainedNoteTimeout: a sustain that runs out held ends
-        // here without a release.
-        PS2Runtime::RecompiledFunction s_timeout = nullptr;
-        void timeout(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
-        {
-            const guest::TrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
-            const int32_t held = watcher.sustained();
-            callOriginal(rdram, ctx, runtime, s_addresses->trackWatcherSustainTimeout, s_timeout);
-            const int player = guitarPlayer(watcher);
-            if (held >= 0 && watcher.sustained() != held && player >= 0 && s_ended[player] != held &&
-                !watcher.gems()[held].noSustain())
-            {
-                s_ended[player] = held;
-                s_tally[player].sustain(1.0);
-                count(player, kHeld);
-            }
-        }
-
         // How a full combo still alive stands, while judgements show: 3 every
         // hit judgement 1, 2 every one 2 or better, else 1; sustains all held.
         int run(int player)
         {
             if (player < 0 || player >= kPlayers || !s_shown[player])
                 return 1;
-            return static_cast<int>(s_tally[player].clear());
+            return static_cast<int>(tally::of(player).clear());
         }
 
         // {ghc_judgements start <players>}, {ghc_judgements shown <seat> [on]}
@@ -351,11 +263,10 @@ namespace gh2::judgements
             {
                 s_numPlayers = std::max(1, static_cast<int>(call.number(2)));
                 s_over = false;
+                tally::start();
                 for (int p = 0; p < kPlayers; ++p)
                 {
-                    s_tally[p] = {};
                     s_popups[p] = {};
-                    s_ended[p] = -1;
                     readShown(p);
                 }
                 return {};
@@ -381,10 +292,10 @@ namespace gh2::judgements
             // Player 1's, for the breakdown, whole numbers as its sprintf takes:
             // hundredths of a percent, the mean in tenths of a ms.
             if (call.symbol(1) == "accuracy")
-                return {s_tally[0].accuracy(), script::kInt};
+                return {tally::of(0).accuracy(), script::kInt};
             if (call.symbol(1) == "offset")
             {
-                const Tally &t = s_tally[0];
+                const Tally t = tally::of(0);
                 const long tenths = t.hits > 0 ? std::lround(10.0 * t.offsets / t.hits) : 0l;
                 return {static_cast<uint32_t>(static_cast<int32_t>(tenths)), script::kInt};
             }
@@ -406,40 +317,31 @@ namespace gh2::judgements
                 s_heldMs = call.number(3);
             }
             else if (call.symbol(1) == "show" && call.size() > 3)
-                onHit(0, call.number(3));
+                tally::hit(0, call.number(3));
             else if (call.symbol(1) == "show")
-                count(0, static_cast<Label>(label));
+                tally::count(0, static_cast<Label>(label));
             else if (call.symbol(1) == "count")
             {
                 int n = 0;
                 for (int p = 0; p < kPlayers; ++p)
                     if (call.size() < 4 || p == static_cast<int>(call.number(3)))
-                        n += s_tally[p].counts[label];
+                        n += tally::of(p).counts[label];
                 return script::floatNode(static_cast<float>(n));
             }
             return {};
         }
     }
 
-    tiers::Tally tally(int player)
-    {
-        return player >= 0 && player < kPlayers ? s_tally[player] : tiers::Tally{};
-    }
-
     // After native_rnd's, so it draws before the frame is published.
     void install(PS2Runtime &runtime, const Addresses &addresses)
     {
         s_sheet = std::async(std::launch::async, drawSheet).share();
-        s_addresses = &addresses;
-        hit_offset::onOffset = onHit;
+        tally::onLabel = show;
+        tally::install(runtime, addresses);
         script::addCommand("ghc_judgements", command);
         EntryHook<EndTag>::install(runtime, addresses.psRndEndDrawing, onEndDrawing);
         EntryHook<HudResetTag>::install(runtime, addresses.hudPanelReset, onHudReset);
         EntryHook<GameOverTag>::install(runtime, addresses.hudPanelOnGameOver, onGameOver);
         EntryHook<LeftTag>::install(runtime, addresses.gamePanelExit, onLeft);
-        EntryHook<PollTag>::install(runtime, addresses.beatMatcherPoll, onPoll);
-        EntryHook<PassTag>::install(runtime, addresses.trackWatcherOnPass, onPass);
-        EntryHook<ReleaseTag>::install(runtime, addresses.trackWatcherSendReleaseGem, onRelease);
-        replaceKeeping(runtime, addresses.trackWatcherSustainTimeout, timeout, s_timeout);
     }
 }

@@ -1,0 +1,19 @@
+; Nobody else on the board (150%, past the stand-ins): the ladder only your
+; row, on the meter, and no NEW HIGH SCORE, with no saved best to pass.
+#include common/first_boot.dta
+{run_overlay on}
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{song_speed set 150}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait 4)
+(record on opening)
+(wait 12)
+(record off)
+(expect {run_overlay size} 0)
+(expect {run_overlay place} 0)
+(quit)

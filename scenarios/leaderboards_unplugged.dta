@@ -1,0 +1,18 @@
+; The controller pulled out mid-song and plugged back in, which pauses the
+; song: the run is void, as paused from the menu (leaderboards_ladder).
+#include common/first_boot.dta
+(device pad)
+(press down pad)
+#include common/board_autoplay.dta
+(wait_until {> {player0 score} 1000} 60)
+(expect {run_overlay voided} 0)
+(unplug pad)
+(wait_screen pause_controller_screen 10)
+(wait 1)
+(device pad)
+(wait 0.5)
+(press green pad)
+(wait_screen game_screen 10)
+(wait 1)
+(expect {run_overlay voided} 1)
+(quit)

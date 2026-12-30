@@ -6,6 +6,9 @@
 // the one before it has had its time. Face-Off's players have a place each;
 // one player, and co-op's band, one.
 //
+// A message can have its own colour (setHudMessageColor), put on as it starts
+// and off as the next does: the letters all draw with one Mat.
+//
 // SONG FAILED goes ahead of everything, and what was waiting is dropped. GH2
 // shows it in the band's place, wiping the players'.
 
@@ -20,6 +23,7 @@
 #include <algorithm>
 #include <array>
 #include <deque>
+#include <map>
 
 namespace gh2
 {
@@ -40,6 +44,8 @@ namespace gh2
         constexpr int32_t kBand = -2;       // PlayerSetting kPlayerShared
 
         constexpr float kGap = 0.15f;
+
+        std::map<std::string, std::string> s_colors; // by token
 
         struct Waiting
         {
@@ -112,6 +118,8 @@ namespace gh2
             const uint32_t msg = message(rdram, hud, player);
             if (!msg)
                 return;
+            const auto color = s_colors.find(reinterpret_cast<const char *>(getMemPtr(rdram, symbol)));
+            script::run(rdram, ctx, runtime, color != s_colors.end() ? "{hud_message_tint " + color->second + "}" : "{hud_message_plain}");
             const float until = now(rdram) + lastKey(rdram, msg) * load<float>(rdram, msg + kSeconds) / kFrames + kGap;
             if (symbol == s_songFailed)
                 s_freeAt.fill(until);
@@ -175,13 +183,36 @@ namespace gh2
             for (auto &waiting : s_waiting)
                 waiting.clear();
             s_freeAt.fill(0.0f);
+            script::run(rdram, ctx, runtime, "{hud_message_plain}");
             args.restore(ctx);
         }
     }
 
+    void setHudMessageColor(const std::string &token, const std::string &color) { s_colors[token] = color; }
+
     void installHudMessages(PS2Runtime &runtime, const Addresses &addresses)
     {
         s_addresses = &addresses;
+        script::runWhenUiReady(R"(
+; Every HUD message's letters take rokk.mat, which only they draw with (a
+; Text's own colour doesn't reach them). Its colour kept from before a tint.
+{set $hud_message_tinted FALSE}
+{func hud_message_tint ($r $g $b)
+   {if {hud find rokk.mat FALSE}
+      {do
+         {if {! $hud_message_tinted} {set $hud_message_color {{hud find rokk.mat} get color}}}
+         {set $hud_message_tinted TRUE}
+         {{hud find rokk.mat} set color {pack_color $r $g $b}}
+      }
+   }
+}
+{func hud_message_plain
+   {if $hud_message_tinted
+      {set $hud_message_tinted FALSE}
+      {if {hud find rokk.mat FALSE} {{hud find rokk.mat} set color $hud_message_color}}
+   }
+}
+)");
         replaceKeeping(runtime, addresses.hudPanelShowMessage, &onShowMessage, s_original);
         EntryHook<PollTag>::install(runtime, addresses.hudPanelPoll, onPoll);
         EntryHook<ResetTag>::install(runtime, addresses.hudPanelReset, onReset);

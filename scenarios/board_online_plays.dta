@@ -1,0 +1,44 @@
+; Plays counted against a dev service (see board_online_play): the song played
+; twice at expert, the second beating nothing, then once at hard. Each post
+; takes the counts with it, so the service ends with 2 plays on the expert
+; board and 1 on the hard (its /v1/admin/export?table=plays).
+#include common/board_online_signin.dta
+{gamecfg set mode quickplay}
+{game set_song jessica}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+{ghc_play play 0 {ghc_play gems}}
+(wait_screen endgame_screen 600)
+(wait_until {> {ghc_board_place 0} 0} 90)
+(wait 3)
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(wait 2)
+{gamecfg set mode quickplay}
+{game set_song jessica}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+{ghc_play play 0 {ghc_play gems}}
+(wait_screen endgame_screen 600)
+(wait 3)
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(wait 2)
+{gamecfg set mode quickplay}
+{game set_song jessica}
+{{game get_player_config 0} set_difficulty hard}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+{ghc_play play 0 {ghc_play gems}}
+(wait_screen endgame_screen 600)
+(wait_until {> {ghc_board_place 0} 0} 90)
+(wait 15)
+(quit)

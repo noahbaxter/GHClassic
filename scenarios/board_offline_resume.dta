@@ -1,0 +1,8 @@
+; Phase two (see board_offline_queue.dta): the game starts again, from phase
+; one's saved data, with the run still in its outbox and the service back. The
+; game sends it on its own, once, the save icon up in the menus until the
+; service answers.
+#include common/first_boot.dta
+(shot answered)
+(wait 90)
+(quit)

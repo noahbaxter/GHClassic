@@ -50,6 +50,7 @@
 #include <iostream>
 #include <iterator>
 #include <map>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -904,6 +905,9 @@ namespace gh2::save
         const uint64_t mine = ++s_written;
         const auto write = [mine, state = *s_state, path = statePath()]
         {
+            // One at a time: the worker's older one never lands after ours.
+            static std::mutex s_writing;
+            const std::lock_guard lock(s_writing);
             if (mine != s_written.load())
                 return;
             const auto lines = [&](std::ofstream &out)
@@ -919,10 +923,10 @@ namespace gh2::save
             if (ini::writeReplacing(path, lines))
                 std::cerr << "[save] could not write " << path << std::endl;
         };
-        // The game and engine at once, as a quit straight after must keep
-        // them; the rest off the game thread, as a list scrolled fast
-        // changes it every few frames.
-        if (section == "game")
+        // The game and engine, and a run to send, at once, as a quit straight
+        // after must keep them; the rest off the game thread, as a list
+        // scrolled fast changes it every few frames.
+        if (section == "game" || section == "outbox")
             write();
         else
             worker::run(write);

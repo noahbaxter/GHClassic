@@ -168,6 +168,7 @@ namespace gh2
         uint32_t guitarWatcherVtable;
         uint32_t guitarWatcherCtor;  // GuitarTrackWatcherImpl::GuitarTrackWatcherImpl
         uint32_t guitarWatcherSwing; // GuitarTrackWatcherImpl::Swing
+        uint32_t joypadWatcherVtable;
         uint32_t joypadWatcherSwing; // JoypadTrackWatcherImpl::Swing(int slot, bool isStrum)
         uint32_t joypadButtonToSlot; // BeatMatchController::ButtonToSlot(int button), -1 for none
         uint32_t guitarWatcherFretButtonUp;
@@ -251,6 +252,7 @@ namespace gh2
         uint32_t ghScreenEnter;                  // GHScreen::Enter(UIScreen *from)
         uint32_t ghScreenExit;                   // GHScreen::Exit(UIScreen *to)
         uint32_t ghScreenExiting;                // GHScreen::Exiting
+        uint32_t ghScreenDraw;                   // GHScreen::Draw
         uint32_t ghScreenCheckAnimateTransition; // GHScreen::CheckAnimateTransition
         uint32_t ghScreenAnimateTransition;      // GHScreen::AnimateTransition(bool in)
         uint32_t ghScreenForwards;               // bool: the turn on, not back
@@ -626,6 +628,7 @@ namespace gh2
         .guitarWatcherVtable = 0x3efb10u,
         .guitarWatcherCtor = 0x24d400u,
         .guitarWatcherSwing = 0x24d518u,
+        .joypadWatcherVtable = 0x3efc18u,
         .joypadWatcherSwing = 0x24e008u,
         .joypadButtonToSlot = 0x234818u,
         .guitarWatcherFretButtonUp = 0x24d938u,
@@ -708,6 +711,7 @@ namespace gh2
         .ghScreenEnter = 0x145cf8u,
         .ghScreenExit = 0x145f80u,
         .ghScreenExiting = 0x146088u,
+        .ghScreenDraw = 0x146160u,
         .ghScreenCheckAnimateTransition = 0x145dc8u,
         .ghScreenAnimateTransition = 0x145e18u,
         .ghScreenForwards = 0x3da34cu,

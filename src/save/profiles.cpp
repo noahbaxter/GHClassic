@@ -170,6 +170,13 @@ namespace gh2::save
         return profile;
     }
 
+    std::string seatName(int seat)
+    {
+        const Profiles now = profiles();
+        const auto profile = seatProfile(seat);
+        return now.here(profile) ? now.names[static_cast<size_t>(*profile)] : "GUEST";
+    }
+
     std::optional<std::string> seatPrefText(int seat, const std::string &key)
     {
         if (const auto profile = seatProfile(seat))

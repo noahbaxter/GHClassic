@@ -15,6 +15,10 @@
 {set $shot {symbol {sprint menu_ $look}}}
 (shot $shot)
 (press green guitar)
+(wait 0.4)
+{set $shot {symbol {sprint profile_ $look}}}
+(shot $shot)
+(press green guitar)
 (wait_screen ghc_profile_screen 10)
 (wait 1.5)
 {set $shot {symbol {sprint list_ $look}}}

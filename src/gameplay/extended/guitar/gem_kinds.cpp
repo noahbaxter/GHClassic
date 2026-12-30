@@ -192,6 +192,11 @@ namespace gh2::guitar
         s_songs[midi] = std::make_shared<const Song>(Song{gems, hopoThreshold});
     }
 
+    std::string loadingMidi()
+    {
+        return s_loadingMidi;
+    }
+
     bool playingCustom()
     {
         return s_loading != nullptr;

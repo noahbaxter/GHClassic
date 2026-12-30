@@ -51,6 +51,7 @@
 //                                      (dev/transplant.h), then its frame as a shot and a dump
 //   (needs gh1 gh2x)                   skips the run unless those games' discs
 //                                      are mounted (content/games.h)
+//   (mark) ... (again)                 the steps between, over and over
 //   (quit)                           closes the app
 //   #include common/first_boot.dta     that file's steps, from beside this one
 //

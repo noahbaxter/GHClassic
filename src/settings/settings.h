@@ -74,6 +74,8 @@ namespace gh2::settings
         kBoot,        // a PartLoading: the logos and the intro movie (ui/fast_boot.h)
         kSongLoading, // posters into songs and back to the menus (ui/loading.h)
         kSaving,      // GH2's saving screen, or the card icon in the corner (ui/background_save.h)
+        kLadderPinBest, // the in-song ladder's top row your saved best until you pass it (HUD)
+        kLadder, // Ladder: the in-song leaderboard ladder while signed in (HUD)
         kKeyCount,
     };
 
@@ -120,6 +122,14 @@ namespace gh2::settings
         kShadowsOff,
         kShadowsClassic,
         kShadowsGh2,
+    };
+
+    // kLadder's: the in-song leaderboard ladder.
+    enum Ladder
+    {
+        kLadderOff,
+        kLadderMinimal, // the top 5, then your row alone, your place rising
+        kLadderFull,    // the runs above you and yours
     };
 
     // kTapRope's: the line joining a run of taps.
@@ -206,8 +216,10 @@ namespace gh2::settings
     bool isSet(Key key);
     // Snapped to the entry's step and range; written to settings.ini at once.
     void set(Key key, int value);
-    // Every setting as `name=value`, space separated, for the log.
-    std::string describe();
+    // Every setting as `name=value`, space separated, for the log. With
+    // `withText` false the words settings (folders, which hold paths) are left
+    // out, as in a run sent to the service.
+    std::string describe(bool withText = true);
     // The pickers' three, kHighway and kBand taken again from settings.ini
     // when it has been written since last asked: one edited while the game
     // runs counts from the next thing loaded.

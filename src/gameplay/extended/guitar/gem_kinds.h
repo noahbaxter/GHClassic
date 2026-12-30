@@ -34,6 +34,8 @@ namespace gh2::guitar
     // Whether the song loaded last is a custom song (a Clone Hero chart, read
     // through custom/gh2_chart), in any mode; never a song off a disc.
     bool playingCustom();
+    // The song loaded last's midi_file, as setGems names it.
+    std::string loadingMidi();
 
     // The lane an open is hammered on as, and drawn on.
     constexpr uint32_t kOpenLane = 2u;

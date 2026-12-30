@@ -75,6 +75,9 @@ namespace gh2::run_pack
             const uint8_t *at = nullptr, *end = nullptr;
         };
         uint64_t number(Bytes &from);
+        // A column's next number, kNever past its end.
+        uint64_t next(size_t column);
+        void nextAxes();
         bool block();
 
         static constexpr size_t kColumns = 5;

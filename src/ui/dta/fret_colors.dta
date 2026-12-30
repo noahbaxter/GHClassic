@@ -334,6 +334,7 @@
             {elem [frame] 0} {elem [frame] 1} {elem [frame] 2} {elem [frame] 3} {elem [frame] 4}}
          {BandCrowdMeterDir1 set_showing FALSE}
          {hud1_score_meter0.view set_showing FALSE}
+         {run_overlay_hide}
          {foreach $o (spraypaint.mesh mask1.mesh mask2.mesh) {{$this find $o} set_showing FALSE}}
          ; What in a song stands behind the rock meter, the metal it is
          ; mounted by, the lightning above and below it and the beam that
@@ -457,7 +458,7 @@
          {set $ghc_fret_quiet TRUE}
          {ghc_profile preview_frets $seat}
          {ghc_profile preview_frame {elem [frame] 0} {elem [frame] 1} {elem [frame] 2} {elem [frame] 3}}
-         {ui goto_screen $this}
+         {ghc_user_goto $this}
       )
       ; Practice's sections, that one alone.
       (section_at ($s)

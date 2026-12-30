@@ -1,0 +1,32 @@
+; Your row at each place, forced, with your saved best #2: climbing, #3,
+; #2 and #1 on the podium in their medals' plates, then a pause voiding
+; the run. The whole look in seconds, for ladder=full and ladder=minimal,
+; ladder_pin_best on and off.
+#include common/first_boot.dta
+{run_overlay force_place 10}
+{leaderboards stand_in_percent 25}
+{leaderboards stand_in_best 2}
+#include common/board_autoplay.dta
+(wait 12)
+(shot 1_opening)
+(wait_until {> {player0 score} 0} 60)
+(wait 1.5)
+(shot 2_climbing)
+{run_overlay force_place 2}
+(wait 1)
+(shot 3_third)
+{run_overlay force_place 1}
+(wait 1)
+(shot 4_second)
+{run_overlay force_place 0}
+(wait 1)
+(shot 5_first)
+(press start)
+(wait_screen pause_screen 20)
+(wait 1)
+(press start)
+(wait_screen game_screen 20)
+(wait 1.5)
+(shot 6_void)
+(expect {run_overlay voided} 1)
+(quit)

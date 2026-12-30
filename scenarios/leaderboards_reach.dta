@@ -1,0 +1,10 @@
+; The stand-in board's scores come from what its chart can score
+; (leaderboards reach): autoplay hits every gem and never deploys star
+; power, so it ends the song on the chart's full combo: within a tenth of a
+; percent, sustains scoring as they are held (24 over on this one).
+#include common/first_boot.dta
+#include common/board_autoplay.dta
+(wait_screen endgame_screen 400)
+{set $reach {leaderboards reach full_combo}}
+(expect {&& {> $reach 0} {>= {player0 score} {'*' $reach 0.999}} {<= {player0 score} {'*' $reach 1.001}}} TRUE)
+(quit)

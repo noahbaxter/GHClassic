@@ -172,7 +172,7 @@ def main():
         per_layer, cell, tone = [], None, 1.0
         for config, cfg, color in layers:
             otf = config.parent / f"{cfg['name'].replace(' ', '')}.otf"
-            picked, shape = fonttrace.pick(cfg, args.src / "tex")
+            picked, shape = fonttrace.pick(cfg, args.src / "tex", config.parent)
             if cell is None:
                 cell = (shape[1], shape[0])
                 tone = fontstrip.tone_of(picked)

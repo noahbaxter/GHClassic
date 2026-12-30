@@ -95,6 +95,8 @@ git clone --recurse-submodules https://github.com/noahbaxter/GHClassic.git && cd
 scripts/play.sh "/path/to/Guitar Hero II (USA).iso"   # scripts\play.cmd on Windows
 ```
 
+What it's built from, and what to update when, is in [DEPENDENCIES.md](DEPENDENCIES.md).
+
 <details><summary>Linux packages (Fedora)</summary>
 
 ```sh

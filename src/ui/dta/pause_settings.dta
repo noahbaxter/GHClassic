@@ -74,7 +74,6 @@
       (pause_settings_screen ghc_practice_settings_screen)
       (pause_audio_settings_screen ghc_practice_audio_screen)
       (pause_video_settings_screen ghc_practice_video_screen)
-      (pause_hud_screen ghc_practice_hud_screen)
       (pause_highway_screen ghc_practice_highway_screen)
       (ghc_pause_controllers_screen ghc_practice_controllers_screen)
       (pause_lag_screen ghc_practice_lag_screen)

@@ -1,0 +1,6 @@
+; Phase one of board_online_faceoff.dta: the first player signs in (Discord id
+; 1001).
+#include common/board_online_signin.dta
+; The sign-in is written to disk off the game's thread.
+(wait 5)
+(quit)

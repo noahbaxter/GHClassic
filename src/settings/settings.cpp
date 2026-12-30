@@ -150,6 +150,8 @@ namespace gh2::settings
             {"boot", Type::kChoice, 0, 2, 1, kPartAuto, "auto true false"},
             {"song_loading", Type::kChoice, 0, 2, 1, kPartAuto, "auto true false"},
             {"saving", Type::kChoice, 0, 2, 1, kPartAuto, "auto true false"},
+            {"ladder_pin_best", Type::kBool, 0, 1, 1, 0},
+            {"ladder", Type::kChoice, 0, 2, 1, kLadderOff, "off minimal full"},
         };
 
         const Entry *entryNamed(const std::string &name)
@@ -471,13 +473,15 @@ namespace gh2::settings
         save();
     }
 
-    std::string describe()
+    std::string describe(bool withText)
     {
         std::string out;
         for (int k = 0; k < kKeyCount; ++k)
         {
             const Entry &entry = kEntries[k];
-            out += (k ? " " : "") + std::string(entry.name) + "=" +
+            if (!withText && entry.type == Type::kText)
+                continue;
+            out += (out.empty() ? "" : " ") + std::string(entry.name) + "=" +
                    (entry.type == Type::kText ? "\"" + state().text[k] + "\"" : text(entry, state().value[k]));
         }
         return out;

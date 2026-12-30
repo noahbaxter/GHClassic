@@ -14,6 +14,10 @@
 
 namespace gh2
 {
+    // The full combo crown as a character of text, in every font traced
+    // with one (fonts/rokk/crown.svg): a code no text of the game's uses.
+    constexpr char kCrownGlyph = '\x7f';
+
     // After ark::install, which indexes the discs.
     void installFontBake();
     // Every scene's fonts baked beside the game, so a screen's first open

@@ -1,0 +1,14 @@
+; A board of 3 runs: the ladder 4 rows tall on the meter, you on it from
+; the start, climbing to #1.
+#include common/first_boot.dta
+{leaderboards stand_in_percent 25}
+{leaderboards stand_in_runs 3}
+#include common/board_autoplay.dta
+(wait 11.5)
+(expect {run_overlay size} 3)
+(expect {run_overlay place} 3)
+(shot few_opening)
+(wait_until {== {run_overlay place} 0} 240)
+(wait 1.5)
+(shot few_first)
+(quit)

@@ -122,6 +122,10 @@ namespace gh2
                 state.dstColorBlendFactor = VK_BLEND_FACTOR_ONE;
                 state.colorBlendOp = VK_BLEND_OP_REVERSE_SUBTRACT;
                 break;
+            case milo::mat::kBlendMultiply:
+                state.srcColorBlendFactor = VK_BLEND_FACTOR_DST_COLOR;
+                state.dstColorBlendFactor = VK_BLEND_FACTOR_ZERO;
+                break;
             default: // kBlendSrcAlpha
                 state.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
                 state.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
