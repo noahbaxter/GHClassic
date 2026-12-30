@@ -322,7 +322,7 @@ else()
     endif()
 endif()
 # A run's log packed and back, and requests against a server of its own.
-add_executable(online_test EXCLUDE_FROM_ALL tests/online_test.cpp src/online/run_pack.cpp src/online/http.cpp)
+add_executable(online_test EXCLUDE_FROM_ALL tests/online_test.cpp src/online/run_pack.cpp src/online/http.cpp src/online/loopback.cpp)
 target_include_directories(online_test PRIVATE src)
 target_link_libraries(online_test PRIVATE ghc_curl)
 if(WIN32)
@@ -516,6 +516,7 @@ set(GHC_GAME_SOURCES
     src/online/account.cpp
     src/online/board_client.cpp
     src/online/http.cpp
+    src/online/loopback.cpp
     src/online/run_file.cpp
     src/online/run_pack.cpp
     src/save/profiles.cpp
