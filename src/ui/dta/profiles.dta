@@ -105,6 +105,17 @@
    {{dialog find dialog.view} set_showing $on}
    {{{dialog loaded_dir} find light.mesh} set_showing $on}
 }
+; Shown for GH2's own screens of it, as it stays loaded, hidden, past those
+; that have ghc_profile_panel too, which show it themselves.
+{amend dialog
+   (enter
+      {{ui current_screen} reset_ambient}
+      {if {! {find_elem (main_screen multi_screen ghc_user_screen ghc_signin_screen ghc_delete_screen)
+                {{ui current_screen} name}}}
+         {ghc_dialog_show TRUE}
+      }
+   )
+}
 {if {! {exists ghc_profile_panel}} {new GHPanel ghc_profile_panel}}
 {retype ghc_profile_panel
    (
@@ -1344,13 +1355,14 @@
             ($named {&& {ghc_profile named $row} {! {ui in_transition}}})
             ($idle {&& $named {< {ghc_profile seat_of $row} 0}})
             {cond
-               ({!= $player_num [seat]} TRUE)
+               ; Red from anyone, as the player's controller may have gone.
                ({== $button kPad_Tri}
                   {if [joining] {ghc_profile drop [seat]}}
                   {ghc_back}
                   {ui goto_screen [back_screen]}
                   kDataUnhandled
                )
+               ({!= $player_num [seat]} TRUE)
                ({&& $named {ghc_pressed $button rename}}
                   {ghc_select}
                   {ghc_nameprofile_screen show $row $this}
@@ -1402,7 +1414,7 @@
          {do
             ($name {{nameprof_panel find profile.ten} get_text})
             {cond
-               ({== $name ""} {ghc_profile_error_screen show ghc_no_profile})
+               ({== $name ""} {play_sfx button_error} {{nameprof_panel find profile.ten} resume_input})
                ({ghc_profile taken $name [row]} {ghc_profile_error_screen show ghc_duplicate_profile})
                ({>= [row] 0}
                   ; Left as it was, it keeps its small letters.
@@ -1423,7 +1435,12 @@
          {do
             ($ten {nameprof_panel find profile.ten})
             {cond
-               ({!= $player_num {ghc_profile_screen get seat}} TRUE)
+               ; Red from another player leaves, as this one's controller may
+               ; have gone.
+               ({!= $player_num {ghc_profile_screen get seat}}
+                  {if {== $button kPad_Tri} {ghc_back} {ui goto_screen [back]}}
+                  TRUE
+               )
                ({&& {== $button kPad_Tri} {$ten no_text_entered}}
                   {ghc_back}
                   {ui goto_screen [back]}
@@ -1447,19 +1464,21 @@
       (SCREEN_BACK_MSG {helpbar set_display {nameprof_screen get_help_text ()}} kDataUnhandled)
    )
 }
-; GH2's naming errors (error.dta's), of a profile: {ghc_profile_error_screen
-; show ghc_no_profile} puts up that title over its _msg.
+; GH2's naming error (error.dta's), of a profile: {ghc_profile_error_screen
+; show ghc_duplicate_profile} puts up that title over its _msg.
 {if {! {exists ghc_profile_error_screen}} {new GHScreen ghc_profile_error_screen}}
 {retype ghc_profile_error_screen
    (
-      (panels dialog)
+      (panels dialog helpbar)
       (focus dialog)
       (allow_back FALSE)
       (animate_transition FALSE)
       (helpbar (default ((fret1 help_continue))))
-      (error ghc_no_profile)
+      (error ghc_duplicate_profile)
       (show ($error) {set [error] $error} {ui push_screen $this})
       (enter
+         {{dialog find dl_button1.btn} set_showing TRUE}
+         {{dialog find dl_button1.btn} set_state kNormal}
          {$this set_focus {dialog find dl_button1.btn}}
          {{dialog find dl_button1.btn} set_text CONTINUE}
          {{dialog find dl_button2.btn} set_showing FALSE}
@@ -1701,15 +1720,16 @@
          }
          kDataUnhandled
       )
-      ; A profile's only by the player whose list it came from.
+      ; A profile's only by the player whose list it came from; red leaves
+      ; from anyone, as that one's controller may have gone.
       (BUTTON_DOWN_MSG
          {cond
-            ({&& {== [kind] profile} {!= $player_num {ghc_profile_screen get seat}}} TRUE)
             ({== $button kPad_Tri}
                {ghc_back}
                {ui goto_screen [back]}
                TRUE
             )
+            ({&& {== [kind] profile} {!= $player_num {ghc_profile_screen get seat}}} TRUE)
             (TRUE kDataUnhandled)
          }
       )
