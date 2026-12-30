@@ -162,6 +162,10 @@ namespace gh2::press_time
         {
             s_sameFrame.erase(BeatMatcher(rdram, GPR_U32(ctx, 4)).swingWatcher());
         }
+        // A restart or a practice loop jumps the same watcher back, and the
+        // last press before it would hold every press after it to its time.
+        struct JumpTag;
+        void onJump(uint8_t *, R5900Context *ctx, PS2Runtime *) { s_sameFrame.erase(GPR_U32(ctx, 4)); }
     }
 
     void install(PS2Runtime &runtime, const Addresses &addresses)
@@ -174,5 +178,6 @@ namespace gh2::press_time
         replaceKeeping(runtime, addresses.trackWatcherCheckForPasses, checkForPasses, s_checkForPasses);
         EntryHook<PollTag>::install(runtime, addresses.beatMatcherPoll, onPoll);
         EntryHook<DtorTag>::install(runtime, addresses.beatMatcherDtor, onDtor);
+        EntryHook<JumpTag>::install(runtime, addresses.trackWatcherJump, onJump);
     }
 }
