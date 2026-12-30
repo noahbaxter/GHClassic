@@ -231,6 +231,7 @@ namespace gh2
         uint32_t beatMatchSetPracticeSpeed; // BeatMatch::SetPracticeSpeed(float)
         uint32_t gameConfigGetSongText;     // GameConfig::GetSongText, {game get_song_text}'s
         uint32_t playerMatcherGetSongMs;
+        uint32_t playerMatcherPoll;         // PlayerMatcher::Poll(float, const SongPos &)
         uint32_t ghUtlInit;        // where GH2 registers its DataFuncs
         uint32_t metaInit;
         uint32_t progressiveScanCheck;
@@ -309,6 +310,7 @@ namespace gh2
         uint32_t rndMatLoadMultiPass; // and from reading its multiPass
         uint32_t binStreamRead;     // (void *, int)
         uint32_t binStreamReadEndian; // (void *, int)
+        uint32_t midiReaderReadEvent; // MidiReader::ReadEvent(BinStream &)
         uint32_t charBonesSamplesLoadData; // CharBonesSamples::LoadData(BinStream &)
         uint32_t rndMeshReadVert;          // operator>>(BinStream &, RndMesh::Vert &)
         uint32_t rndMeshRev;               // int: the RndMesh revision being loaded
@@ -687,6 +689,7 @@ namespace gh2
         .beatMatchSetPracticeSpeed = 0x1224f0u,
         .gameConfigGetSongText = 0x126310u,
         .playerMatcherGetSongMs = 0x115738u,
+        .playerMatcherPoll = 0x115758u,
         .ghUtlInit = 0x11fbf0u,
         .metaInit = 0x133f78u,
         .progressiveScanCheck = 0x100058u,
@@ -761,6 +764,7 @@ namespace gh2
         .rndMatLoadMultiPass = 0x1c0270u,
         .binStreamRead = 0x2c8c50u,
         .binStreamReadEndian = 0x2c8e20u,
+        .midiReaderReadEvent = 0x304328u,
         .charBonesSamplesLoadData = 0x194978u,
         .rndMeshReadVert = 0x1c8328u,
         .rndMeshRev = 0x471df8u,

@@ -382,12 +382,14 @@ set(GHC_GAME_SOURCES
     src/gameplay/engine/gh1/watcher.cpp
     src/gameplay/engine/hit_offset.cpp
     src/gameplay/engine/hopo_lock.cpp
+    src/gameplay/engine/long_charts.cpp
     src/gameplay/engine/no_autoplay.cpp
     src/gameplay/engine/press_time.cpp
     src/gameplay/engine/song_time.cpp
     src/gameplay/engine/no_fail.cpp
     src/gameplay/engine/note_engine.cpp
     src/gameplay/engine/star_power_overlap.cpp
+    src/gameplay/engine/stray_strums.cpp
     src/gameplay/engine/strum_limit.cpp
     src/gameplay/engine/sustain_release.cpp
     src/gameplay/engine/track_start.cpp
