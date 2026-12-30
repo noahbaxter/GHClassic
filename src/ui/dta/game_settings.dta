@@ -410,6 +410,7 @@
             ; does.
             {gm_p1.chk toggle}
             {options set_lefty {$this pause_seat} {gm_p1.chk get_check}}
+            {ghc_profile set_pref {$this pause_seat} lefty {gm_p1.chk get_check}}
             {$this retrack}
             {ghc_toggle}
             {$this sync_look}
@@ -434,11 +435,17 @@
       }
    )
 )
-; Practice's stats stand where a page beside the track does: away while one
-; is up.
+; Practice's stats and the song's and section's names stand where a page
+; beside the track does: away while one is up. The stats move off screen, as
+; the scene draws their parts whether or not the group shows.
 {func ghc_stats_show ($on)
    {if {&& {== {gamecfg get mode} practice} {practice_panel find ghc_stats.grp FALSE}}
-      {{practice_panel find ghc_stats.grp} set_showing $on}
+      {do
+         {{practice_panel find ghc_stats.grp} set_local_pos
+            {if_else $on {practice_panel get stats_x} 5000} 0 {practice_panel get stats_z}}
+         {{practice_panel find ghc_song.lbl} set_showing $on}
+         {{practice_panel find section.lbl} set_showing $on}
+      }
    }
 }
 #define PAUSE_HUD_SCREEN (
