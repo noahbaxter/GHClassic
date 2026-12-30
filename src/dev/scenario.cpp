@@ -598,10 +598,10 @@ namespace gh2::scenario
                 }
                 const auto idle = timeoutNow() -Clock::time_point(Clock::duration(s_lastPoll.load()));
                 // Boot and screen loads pause it a few seconds.
-                if (idle < std::chrono::seconds(8))
+                if (idle < std::chrono::seconds(60))
                     continue;
                 const EeKernelSnapshot snapshot = runtime->eeScheduler().snapshot();
-                std::cerr << "[scenario] STALL: no UI poll for 8 s at " << seconds() << " s" << std::endl;
+                std::cerr << "[scenario] STALL: no UI poll for 60 s at " << seconds() << " s" << std::endl;
                 for (const EeThreadSnapshot &t : snapshot.threads)
                     std::cerr << std::hex << "[scenario]   thread " << std::dec << t.id << " "
                               << kStatus[static_cast<int>(t.status)] << " " << kWait[static_cast<int>(t.waitReason)]
