@@ -18,6 +18,7 @@
 // goes on a PCSX2 card: a card's saves are its bands'.
 
 #include <array>
+#include <map>
 #include <optional>
 #include <string>
 
@@ -53,6 +54,15 @@ namespace gh2::save
     // One kept as words (highway/fret_colors.h).
     std::optional<std::string> profilePrefText(int profile, const std::string &key);
     void keepProfilePrefText(int profile, const std::string &key, const std::string &value);
+
+    // All a profile plays with, by key; and as it and the online account
+    // `account` last agreed on, in [profile 1 synced], none for an account it
+    // has not (online/board_client.cpp's syncPrefs).
+    using Prefs = std::map<std::string, std::string>;
+    Prefs profilePrefs(int profile);
+    void keepProfilePrefs(int profile, const Prefs &prefs);
+    std::optional<Prefs> syncedPrefs(int profile, const std::string &account);
+    void keepSyncedPrefs(int profile, const std::string &account, Prefs prefs);
 
     // The same for whoever sits in `seat`: their profile's, or for a guest
     // the seat's own, kept apart in state.ini's [guest] as "<key> p<seat>".

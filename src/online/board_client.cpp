@@ -70,7 +70,9 @@ namespace gh2::board_client
             uint64_t id = 0u;
             std::string pid; // the account it was played on, whichever profile has it now
             std::string key;
+            std::string name; // the profile's as it was last sent
             uint32_t score = 0u, accuracy = 0u;
+            bool fullCombo = false;
             int held = 0; // the number of the judge that could not rule on it, 0 for none
             Clock::time_point due;
             bool inflight = false, notified = false;
@@ -87,10 +89,11 @@ namespace gh2::board_client
             uint32_t score = 0u, stars = 0u;
             bool fullCombo = false;
             uint32_t accuracy = 0u; // their most accurate run's, which may be another
+            bool anyFullCombo = false; // whether any run was one
 
-            bool covers(uint32_t otherScore, uint32_t otherAccuracy) const
+            bool covers(uint32_t otherScore, uint32_t otherAccuracy, bool otherFullCombo) const
             {
-                return otherScore <= score && otherAccuracy <= accuracy;
+                return otherScore <= score && otherAccuracy <= accuracy && (anyFullCombo || !otherFullCombo);
             }
         };
 
@@ -108,6 +111,15 @@ namespace gh2::board_client
             std::vector<std::string> others;
             bool have = false, asking = false, wanted = false;
             Clock::time_point at; // of the last answer, good or not
+        };
+
+        // A session's settings on their way to its account and back.
+        struct PrefsSync
+        {
+            bool pulled = false, sending = false;
+            save::Prefs seen; // the profile's at the last look
+            std::optional<save::Prefs> first; // and as first sent, which the service may have though no answer came
+            Clock::time_point due;
         };
 
         // A thread of its own for requests of a kind, one after another.
@@ -131,6 +143,8 @@ namespace gh2::board_client
             Clock::time_point mineTried;
             std::set<std::string> given;        // boards whose chart was sent
             std::set<std::string> playsSending; // player ids with a batch of plays on its way
+            std::map<std::string, PrefsSync> prefs; // by session
+            Clock::time_point prefsNext;
 
             // Shared with the threads.
             std::mutex lock;
@@ -232,7 +246,8 @@ namespace gh2::board_client
         {
             save::keepState("outbox", "j" + std::to_string(job.id),
                             job.pid + "\t" + job.key + "\t" + std::to_string(job.score) + "\t" +
-                                std::to_string(job.accuracy) + "\t" + std::to_string(job.held));
+                                std::to_string(job.accuracy) + "\t" + std::to_string(job.held) + "\t" +
+                                std::to_string(int(job.fullCombo)));
         }
 
         void dropJob(uint64_t id)
@@ -258,13 +273,14 @@ namespace gh2::board_client
                 std::stringstream fields(value);
                 for (std::string field; std::getline(fields, field, '\t');)
                     parts.push_back(field);
-                if (job.id == 0u || parts.size() != 5u)
+                if (job.id == 0u || parts.size() != 6u)
                     continue;
                 job.pid = parts[0];
                 job.key = parts[1];
                 job.score = static_cast<uint32_t>(std::strtoul(parts[2].c_str(), nullptr, 10));
                 job.accuracy = static_cast<uint32_t>(std::strtoul(parts[3].c_str(), nullptr, 10));
                 job.held = std::atoi(parts[4].c_str());
+                job.fullCombo = parts[5] == "1";
                 job.due = Clock::now();
                 job.left = true;
                 s.nextJob = std::max(s.nextJob, job.id + 1u);
@@ -297,10 +313,25 @@ namespace gh2::board_client
             std::vector<uint64_t> beaten;
             for (const Job &job : S().jobs)
                 if (job.id != by.id && job.score != kUnscored && job.pid == by.pid && job.key == by.key && !job.inflight &&
-                    job.score <= by.score && job.accuracy <= by.accuracy)
+                    job.score <= by.score && job.accuracy <= by.accuracy && (by.fullCombo || !job.fullCombo))
                     beaten.push_back(job.id);
             for (const uint64_t id : beaten)
                 dropJob(id);
+        }
+
+        std::string nameOf(int profile)
+        {
+            const save::Profiles profiles = save::profiles();
+            return profiles.here(profile) ? profiles.names[static_cast<size_t>(profile)] : "";
+        }
+
+        // A profile's name for the service, if it was changed here since the
+        // service last told it: an old one from a machine not used for a while
+        // would undo a newer one.
+        std::string renamed(int profile, const std::string &known)
+        {
+            const std::string name = nameOf(profile);
+            return name == known ? "" : name;
         }
 
         // The profile signed in to the account now.
@@ -389,12 +420,14 @@ namespace gh2::board_client
             State &s = S();
             Mine &mine = s.bests[pid][key];
             const uint32_t accuracy = std::max(mine.accuracy, best.accuracy);
+            const bool anyFullCombo = mine.anyFullCombo || best.anyFullCombo;
             if (best.score > mine.score)
                 mine = best;
             mine.accuracy = accuracy;
+            mine.anyFullCombo = anyFullCombo;
             std::vector<Job> beaten;
             for (const Job &job : s.jobs)
-                if (job.pid == pid && job.key == key && mine.covers(job.score, job.accuracy) && !job.inflight)
+                if (job.pid == pid && job.key == key && mine.covers(job.score, job.accuracy, job.fullCombo) && !job.inflight)
                     beaten.push_back(job);
             for (const Job &job : beaten)
             {
@@ -432,9 +465,10 @@ namespace gh2::board_client
                 dropJob(job.id);
             if (const Json *row = body.get("row"); accepted && row && row->array.size() >= 4u)
                 learn(row->array[0].string, body.text("board"),
-                      {row->array[1].as<uint32_t>(), row->array[2].as<uint32_t>(), row->array[3].boolean, body.num<uint32_t>("accuracy")});
+                      {row->array[1].as<uint32_t>(), row->array[2].as<uint32_t>(), row->array[3].boolean, body.num<uint32_t>("accuracy"),
+                       row->array[3].boolean});
             if (const Json *you = body.get("you"); accepted && you)
-                account::adoptName(you->text("pid"), you->text("name"));
+                account::adoptName(you->text("pid"), told.name, you->text("name"));
             judgeNow(body);
             tell(told, answer);
             if (by)
@@ -626,8 +660,9 @@ namespace gh2::board_client
                     return seal(id, take(folder(id) / "run"), clock);
                 }
                 job.inflight = true;
-                post(s.runs, [id, token = account::linked(*profile)->token,
-                              name = profiles.names[static_cast<size_t>(*profile)], url = account::serviceUrl()]
+                job.name = nameOf(*profile);
+                const auto has = account::linked(*profile);
+                post(s.runs, [id, token = has->token, name = renamed(*profile, has->name), url = account::serviceUrl()]
                      {
                          waitToSend();
                          const std::string chart = chartName(id);
@@ -659,7 +694,7 @@ namespace gh2::board_client
         {
             for (const auto &[key, v] : boards.object)
             {
-                if (v.kind != Json::kArray || v.array.size() < 5u)
+                if (v.kind != Json::kArray || v.array.size() < 7u)
                     continue;
                 save::Best best;
                 best.score = v.array[0].as<uint32_t>();
@@ -667,12 +702,12 @@ namespace gh2::board_client
                 best.stars = v.array[2].as<uint32_t>();
                 const uint32_t hit = v.array[3].as<uint32_t>(), passed = v.array[4].as<uint32_t>();
                 best.percent = hit + passed ? hit * 100u / (hit + passed) : 0u;
-                best.fullCombo = passed == 0u && hit > 0u;
+                const bool itsOwn = passed == 0u && hit > 0u && best.streak == hit;
+                best.fullCombo = v.array[6].boolean; // of any run
                 // The game keeps no best of its own for a board of failed runs.
                 if (!key.ends_with(".failed"))
                     save::keepBest(localKey(key), profile, best);
-                const uint32_t accuracy = v.array.size() > 5u ? v.array[5].as<uint32_t>() : 0u;
-                learn(pid, key, {best.score, best.stars, best.fullCombo, accuracy});
+                learn(pid, key, {best.score, best.stars, itsOwn, v.array[5].as<uint32_t>(), best.fullCombo});
             }
         }
 
@@ -690,12 +725,11 @@ namespace gh2::board_client
                 if (!has || s.minePulled.count(has->pid))
                     continue;
                 s.mineTried = now;
-                const save::Profiles profiles = save::profiles();
-                const std::string name = profiles.here(profile) ? profiles.names[static_cast<size_t>(profile)] : "";
-                post(s.reads, [profile, token = has->token, pid = has->pid, url = account::serviceUrl() + "/v1/mine?name=" + online::escaped(name)]
+                post(s.reads, [profile, token = has->token, pid = has->pid, name = nameOf(profile),
+                               url = account::serviceUrl() + "/v1/mine?name=" + online::escaped(renamed(profile, has->name))]
                      {
                          const online::Reply reply = online::get(url, token, 20);
-                         finish([profile, token, pid, reply]
+                         finish([profile, token, pid, name, reply]
                                 {
                                     const auto body = json::parse(reply.body);
                                     // The profile may have signed out, or in as another, meanwhile.
@@ -713,7 +747,7 @@ namespace gh2::board_client
                                     if (const Json *boards = body->get("boards"))
                                         bringHome(profile, pid, *boards);
                                     if (const Json *you = body->get("you"))
-                                        account::adoptName(pid, you->text("name"));
+                                        account::adoptName(pid, name, you->text("name"));
                                     judgeNow(*body);
                                     S().minePulled.insert(pid);
                                     S().mineTried = {};
@@ -721,6 +755,99 @@ namespace gh2::board_client
                                     sendPlays(profile);
                                 }); });
                 return;
+            }
+        }
+
+        // ---- settings ----
+
+        std::string jsonOf(const save::Prefs &prefs)
+        {
+            std::string out;
+            for (const auto &[key, value] : prefs)
+            {
+                out += (out.empty() ? "\"" : ",\"") + key + "\":\"";
+                for (const char c : value)
+                    out += c == '"' || c == '\\' ? std::string{'\\', c} : std::string{c};
+                out += '"';
+            }
+            return "{" + out + "}";
+        }
+
+        // The account's settings, as they came, for the profile: in place of
+        // its own but where those were changed since `sent`.
+        void takePrefs(int profile, const std::string &pid, const save::Prefs &sent, const Json &theirs)
+        {
+            save::Prefs prefs;
+            for (const auto &[key, value] : theirs.object)
+                if (value.kind == Json::kString)
+                    prefs[key] = value.string;
+            save::keepSyncedPrefs(profile, pid, prefs);
+            const save::Prefs now = save::profilePrefs(profile);
+            for (const auto &[key, value] : now)
+                if (const auto was = sent.find(key); was == sent.end() || was->second != value)
+                    prefs[key] = value;
+            if (prefs != now)
+                save::keepProfilePrefs(profile, prefs);
+        }
+
+        // Each signed-in profile's settings kept with its account's: only what
+        // was changed here since they last agreed is sent, and the account's
+        // are taken back, so an old machine undoes nothing. One new to the
+        // account takes the account's, or gives it its first. Once a sign-in
+        // or launch, then as they are changed.
+        void syncPrefs()
+        {
+            State &s = S();
+            const auto now = Clock::now();
+            if (now < s.prefsNext)
+                return;
+            s.prefsNext = now + std::chrono::seconds(1);
+            for (int profile = 0; profile < save::kProfiles; ++profile)
+            {
+                const auto has = account::linked(profile);
+                if (!has || !save::profiles().here(profile))
+                    continue;
+                PrefsSync &sync = s.prefs[has->token];
+                if (sync.sending || now < sync.due)
+                    continue;
+                const save::Prefs prefs = save::profilePrefs(profile);
+                const auto synced = save::syncedPrefs(profile, has->pid);
+                // A change goes once the next look finds no other.
+                const bool still = std::exchange(sync.seen, prefs) == prefs;
+                if (sync.pulled && synced && (prefs == *synced || !still))
+                    continue;
+                save::Prefs changed;
+                for (const auto &[key, value] : prefs)
+                    if (const auto was = synced ? synced->find(key) : save::Prefs::const_iterator{};
+                        !synced || was == synced->end() || was->second != value)
+                        changed[key] = value;
+                sync.sending = true;
+                if (!synced && !sync.first)
+                    sync.first = prefs;
+                post(s.reads, [profile, sent = synced ? prefs : *sync.first, token = has->token, pid = has->pid, url = account::serviceUrl(),
+                               body = std::string(synced ? "{\"set\":" : "{\"first\":") + jsonOf(changed) + "}"]
+                     {
+                         const online::Reply reply = online::post(url + "/v1/settings", "application/json", body, token, 15);
+                         finish([profile, sent, token, pid, reply]
+                                {
+                                    PrefsSync &sync = S().prefs[token];
+                                    sync.sending = false;
+                                    const auto body = json::parse(reply.body);
+                                    // The profile may have signed out, or in as another, meanwhile.
+                                    const auto has = account::linked(profile);
+                                    if (!has || has->pid != pid)
+                                        return;
+                                    if ((reply.status == 401 || reply.status == 403) && refused(body))
+                                        return signOut(token);
+                                    std::cerr << "[board] settings HTTP " << reply.status << std::endl;
+                                    const Json *theirs = body ? body->get("settings") : nullptr;
+                                    if (reply.status != 200 || !theirs)
+                                    {
+                                        sync.due = Clock::now() + std::chrono::seconds(60);
+                                        return;
+                                    }
+                                    takePrefs(profile, pid, sent, *theirs);
+                                    sync.pulled = true; }); });
             }
         }
 
@@ -837,8 +964,8 @@ namespace gh2::board_client
         return !s.anyLeft ? Left::kNone : failed ? Left::kFailed : Left::kSent;
     }
 
-    bool submit(int profile, const std::string &key, uint32_t score, uint32_t accuracy, const std::string &run,
-                const Chart &chart, const std::shared_ptr<SongClock> &clock,
+    bool submit(int profile, const std::string &key, uint32_t score, uint32_t accuracy, bool fullCombo,
+                const std::string &run, const Chart &chart, const std::shared_ptr<SongClock> &clock,
                 std::function<void(const Answer &answer)> answered)
     {
         State &s = S();
@@ -848,11 +975,11 @@ namespace gh2::board_client
         if (!has)
             return false;
         const bool scored = score != kUnscored;
-        if (const auto &mine = s.bests[has->pid]; scored && mine.count(key) && mine.at(key).covers(score, accuracy))
+        if (const auto &mine = s.bests[has->pid]; scored && mine.count(key) && mine.at(key).covers(score, accuracy, fullCombo))
             return false;
         for (const Job &job : s.jobs)
             if (scored && job.score != kUnscored && job.pid == has->pid && job.key == key && score <= job.score &&
-                accuracy <= job.accuracy)
+                accuracy <= job.accuracy && (job.fullCombo || !fullCombo))
                 return false;
         Job job;
         job.id = s.nextJob++;
@@ -860,6 +987,7 @@ namespace gh2::board_client
         job.key = key;
         job.score = score;
         job.accuracy = accuracy;
+        job.fullCombo = fullCombo;
         job.due = Clock::now();
         job.sealing = true;
         job.answered = std::move(answered);
@@ -1019,5 +1147,6 @@ namespace gh2::board_client
             }
         sendDue();
         pullMine();
+        syncPrefs();
     }
 }

@@ -338,15 +338,15 @@ namespace gh2::run_log
         }
 
         // The run's file sent to the board `key`, if it beats what is there;
-        // `path` where a local build keeps it. One sent for its accuracy alone
-        // is not shown.
-        void submit(const std::string &run, const std::string &key, uint32_t score, uint32_t accuracy,
+        // `path` where a local build keeps it. One sent for its accuracy or
+        // full combo alone is not shown.
+        void submit(const std::string &run, const std::string &key, uint32_t score, uint32_t accuracy, bool fullCombo,
                     const board_client::Chart &chart, const std::shared_ptr<board_client::SongClock> &clock,
                     const std::string &path, int profile, const Shown &shown)
         {
             const bool best = !board_client::beaten(profile, key, score);
             const bool sent = board_client::submit(
-                profile, key, score, accuracy, run, chart, clock, [path, best, shown, song = s_songs](const board_client::Answer &answer)
+                profile, key, score, accuracy, fullCombo, run, chart, clock, [path, best, shown, song = s_songs](const board_client::Answer &answer)
                 {
                     keepAnswer(path, answer);
                     if (best && song == s_songs)
@@ -579,7 +579,8 @@ namespace gh2::run_log
             const uint32_t score = mode == "multi_fo" ? board_client::kUnscored : static_cast<uint32_t>(call.number(7));
             const auto board = [&](const std::string &of) { return save::onlineKey(song, of, part, controller) + (failed ? ".failed" : ""); };
             shown.ranked = !board_client::beaten(*profile, board(board_client::kAll), score);
-            submit(*run, board(difficulty), score, timing.accuracy(), chart, recorder.clock, path, *profile, shown);
+            const int streak = int(call.number(8)), hit = int(call.number(10)), passed = int(call.number(11));
+            submit(*run, board(difficulty), score, timing.accuracy(), hit > 0 && passed == 0 && streak == hit, chart, recorder.clock, path, *profile, shown);
             return {};
         }
     }

@@ -182,7 +182,7 @@ namespace gh2::account
         return false;
     }
 
-    void adoptName(const std::string &pid, const std::string &name)
+    void adoptName(const std::string &pid, const std::string &was, const std::string &name)
     {
         if (name.empty())
             return;
@@ -193,7 +193,7 @@ namespace gh2::account
                 continue;
             save::keepState("online", key(profile, "name"), name);
             const save::Profiles profiles = save::profiles();
-            if (profiles.here(profile) && profiles.names[static_cast<size_t>(profile)] != name)
+            if (profiles.here(profile) && was != name && profiles.names[static_cast<size_t>(profile)] == was)
             {
                 save::nameProfile(profile, name);
                 ++s_version;

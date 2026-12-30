@@ -30,8 +30,9 @@ namespace gh2::account
     // Signed out of the service on this profile (its session is forgotten).
     void unlink(int profile);
     bool anySignedIn();
-    // The service's name for this player, which its profile takes.
-    void adoptName(const std::string &pid, const std::string &name);
+    // The service's name for this player, which its profile takes unless it is
+    // no longer called `was`, as it was when the service was asked.
+    void adoptName(const std::string &pid, const std::string &was, const std::string &name);
 
     // The service's address: GHC_BOARD_URL, else the real one.
     std::string serviceUrl();

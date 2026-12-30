@@ -437,6 +437,8 @@ namespace gh2
                     else
                         keepOwn(now);
                 }
+                else if (profile) // changed by its account's settings
+                    out = save::profilePref(*profile, "lefty").value_or(now) != 0;
                 s_leftyWas[n] = out;
                 return number(out ? 1 : 0);
             }

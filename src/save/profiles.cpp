@@ -140,6 +140,43 @@ namespace gh2::save
 
     namespace
     {
+        constexpr const char *kAccount = "@account"; // no preference's key
+
+        Prefs sectionPrefs(int profile, const std::string &name)
+        {
+            if (!profiles().here(profile))
+                return {};
+            const Section *section = keptSection("profile " + std::to_string(profile + 1) + name);
+            return section ? Prefs(section->values.begin(), section->values.end()) : Prefs{};
+        }
+
+        void keepSectionPrefs(int profile, const std::string &name, const Prefs &prefs)
+        {
+            if (profiles().here(profile))
+                keepSection("profile " + std::to_string(profile + 1) + name,
+                            [&](Section &section) { section.values.assign(prefs.begin(), prefs.end()); });
+        }
+    }
+
+    Prefs profilePrefs(int profile) { return sectionPrefs(profile, " prefs"); }
+
+    void keepProfilePrefs(int profile, const Prefs &prefs) { keepSectionPrefs(profile, " prefs", prefs); }
+
+    std::optional<Prefs> syncedPrefs(int profile, const std::string &account)
+    {
+        Prefs prefs = sectionPrefs(profile, " synced");
+        const auto its = prefs.extract(kAccount);
+        return its && its.mapped() == account ? std::optional(std::move(prefs)) : std::nullopt;
+    }
+
+    void keepSyncedPrefs(int profile, const std::string &account, Prefs prefs)
+    {
+        prefs[kAccount] = account;
+        keepSectionPrefs(profile, " synced", prefs);
+    }
+
+    namespace
+    {
         // A seat's player moved to another device in it (host/input.h's
         // takeHandovers) is still who they were: the device takes their
         // sign-in, profile or guest, and the one left lets it go. One not
