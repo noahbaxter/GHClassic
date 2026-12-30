@@ -65,7 +65,7 @@
       (gh1_band_shadows {elem ("OFF" "CLASSIC" "GH2") {video gh1_band_shadows}})
       (engine {if_else {== gh1 {note_engine}} "GH1" "GH2"})
       (fail_mode {elem ("NO FAIL" "NORMAL" "FC ONLY") {fail_mode}})
-      (hud_mode {elem ("MINIMAL" "NORMAL" "EXTENDED") {ghc_profile pref $ghc_hud_seat hud}})
+      (hud_mode {elem ("MINIMAL" "STOCK" "EXTENDED") {ghc_profile pref $ghc_hud_seat hud}})
       (loading {if_else {video loading} "AUTHENTIC" "FAST"})
       (ladder {elem ("OFF" "MINIMAL" "FULL") {video ladder}})
       ""
