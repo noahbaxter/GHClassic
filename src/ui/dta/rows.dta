@@ -19,13 +19,11 @@
 ; placed by its right end.
 {set $ghc_look_game (31 17 188 -121 99 108 0 6 -6 33 -6)}
 {set $ghc_look_game_gh1 (29 18 50 -250 -70 -58 0 7 -150 33 -150)}
+; HUD's in a song, on its box beside the track.
+{set $ghc_look_hud_side (34 14.7 56 -88 -5 72 0 6 0 33 0)}
 ; In a pause frame, names and boxes balanced about its middle: Practice's few
 ; rows, larger.
 {set $ghc_look_practice (40 23 76 46 62 74 0 6 0 36 0)}
-; A HUD page's: on its poster, in GH1's, and in a column beside the track.
-{set $ghc_look_hud (31 17 188 -121 40 108 0 6 -6 33 -6)}
-{set $ghc_look_hud_gh1 (29 18 50 -250 -110 -58 0 7 -150 33 -150)}
-{set $ghc_look_hud_side (34 14.7 56 -88 -5 72 0 6 0 33 0)}
 ; Highway's column beside the track: a slider under each name, the slider and
 ; its number together under the name's middle. GH1's number is wider.
 {set $ghc_look_highway (70 16 63 22 0 38 -100 6 0 36 0)}

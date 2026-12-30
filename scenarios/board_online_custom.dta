@@ -1,0 +1,20 @@
+; A custom song's run against a dev service (GHC_BOARD_URL, its dev sign-in
+; finished beforehand for the poll GHC_SIGNIN_POLL): the test song is picked
+; from the list, played on expert by the scripted guitarist through the pad
+; (GHC_PAD_PLAY), and the run goes up with its chart. The service holds the
+; score and keeps the chart.
+(songs songs)
+#include common/board_online_signin.dta
+{{game get_player_config 0} set_difficulty expert}
+{gamecfg set mode quickplay}
+{setlist select custom}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+(press green)
+(wait_screen qp_diff_screen)
+(wait 1)
+(press green)
+(wait_screen game_screen 60)
+#include common/board_online_placed.dta
+(quit)

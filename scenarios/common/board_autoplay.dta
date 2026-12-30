@@ -1,0 +1,10 @@
+; Shout at the Devil on Expert by autoplay, signed in, over the stand-in
+; board: the in-song ladder's own song.
+{run_overlay on}
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)

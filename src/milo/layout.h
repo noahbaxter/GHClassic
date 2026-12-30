@@ -112,6 +112,7 @@ namespace milo
             kBlendSrcAlpha,      // (Cs - Cd) * As + Cd
             kBlendSrcAlphaAdd,   // Cs * As + Cd
             kBlendSubtract,      // Cd - Cs
+            kBlendMultiply,      // Cs * Cd, only the 360's Mats
             kBlendCount,
         };
 

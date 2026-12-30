@@ -1,0 +1,83 @@
+; Pro Face-Off posts each signed-in player's score on their own boards, at any
+; difficulty. Run on board_online_faceoff_signin.dta's saves (GHC_KEEP_RUN=1,
+; its folder copied to this one's), against a dev service whose sign-in is
+; finished again for GHC_SIGNIN_POLL as Discord id 1002: a second profile
+; signs in on the second guitar, then a bot per player plays a whole song.
+#include common/first_boot.dta
+(device guitar)
+(device guitar2)
+(press green guitar)
+(wait 0.5)
+{ghc_profile pick 0 0}
+(expect {ghc_profile current 0} 0)
+{ui goto_screen multi_screen}
+(wait_screen multi_screen)
+(press start guitar2)
+(wait 0.5)
+(press red guitar2)
+(wait 0.5)
+{ghc_profile make 1 "Beta"}
+(expect {ghc_profile current 1} 1)
+{ui goto_screen multi_screen}
+(wait_screen multi_screen)
+(wait 1.5)
+(press star_power guitar2)
+(wait 0.8)
+(press down guitar2)
+(wait 0.3)
+(press green guitar2)
+(wait 0.3)
+; The sign-in alone for player 2 with only player 1 signed in.
+(expect {size {ghc_profile_panel get rows}} 2)
+(press green guitar2)
+(wait_until {!= {ghc_profile signin_text 1} "SIGNING IN..."} 30)
+(expect {ghc_profile signed_in 1} 1)
+(press red guitar2)
+(wait 0.3)
+(press red guitar2)
+(wait 0.8)
+{gamecfg set mode multi_fo}
+{game set_num_players 2}
+{game set_song shoutatthedevil}
+{game set_quickplay}
+; Each picks their own difficulty on the screen: player 1 Expert, player 2
+; left on Medium.
+{ui goto_screen {ghc_multi_screen seldiff}}
+(wait_screen multi_vs_seldiff_screen)
+(wait 1.5)
+(press down guitar)
+(wait 0.4)
+(press down guitar)
+(wait 0.4)
+(press green guitar)
+(wait 0.7)
+(press green guitar2)
+(wait_screen game_screen 120)
+(expect {game get_difficulty 0} 3)
+(expect {game get_difficulty 1} 1)
+(wait_until {> {taskmgr seconds} 1} 60)
+{ghc_bot_live guitar 0}
+{ghc_bot_live guitar2 1}
+; Both try star power every so often: it goes off when enough is banked.
+(wait 30)
+(press star_power guitar)
+(press star_power guitar2)
+(wait 30)
+(press star_power guitar)
+(press star_power guitar2)
+(wait 30)
+(press star_power guitar)
+(press star_power guitar2)
+(wait 30)
+(press star_power guitar)
+(press star_power guitar2)
+(wait 30)
+(press star_power guitar)
+(press star_power guitar2)
+(wait_screen multi_compete_fo_screen 600)
+(print faceoff {player0 score} {player1 score})
+; The service takes a few seconds to judge both, a tick each.
+(record on newspaper)
+(wait 45)
+(record off)
+(quit)

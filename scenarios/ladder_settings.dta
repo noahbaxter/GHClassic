@@ -1,0 +1,21 @@
+; LADDER stepped in a song: gone at once and back. It is up on full, as a new
+; settings file has it. Its rows are on the profile's menu, LEADERBOARDS
+; (profile_signin_discord.dta).
+#include common/first_boot.dta
+{run_overlay on}
+{leaderboards stand_in_percent 25}
+#include common/board_autoplay.dta
+(wait_until {> {player0 score} 5000} 180)
+(expect {video ladder} 2)
+(expect {{hud find ro_name8.lbl} showing} 1)
+{ghc_row_step ladder next TRUE}
+(expect {video ladder} 0)
+(wait 1)
+(expect {{hud find ro_name8.lbl} showing} 0)
+(shot ladder_off)
+{ghc_row_step ladder prev TRUE}
+(expect {video ladder} 2)
+(wait 1)
+(expect {{hud find ro_name8.lbl} showing} 1)
+(shot ladder_back)
+(quit)

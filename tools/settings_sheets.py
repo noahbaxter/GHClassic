@@ -28,7 +28,7 @@ SONG = [("pause", "Pause menu"), ("settings", "Settings list"), ("audio", "Audio
 GROUPS = [
     ("main_menu", "Main menu", "main",
      [("options", "Options"), ("settings", "Options, settings list"), ("audio", "Audio"), ("video", "Video"),
-      ("gameplay", "Gameplay"), ("hud", "HUD"), ("highway", "Highway"), ("controllers", "Controllers"),
+      ("gameplay", "Gameplay"), ("hud", "HUD, on the profile menu"), ("highway", "Highway"), ("controllers", "Controllers"),
       ("lag", "Calibration"), ("start_menu", "Select (profile) menu"), ("profiles", "Profile list")]),
     ("quickplay", "Quickplay, in song", "quickplay", SONG),
     ("career", "Career, in song", "career", SONG),
@@ -37,7 +37,7 @@ GROUPS = [
       ("hud", "HUD"), ("highway", "Highway"), ("page", "Practice page"), ("controllers", "Controllers"),
       ("lag", "Calibration")]),
     ("two_players", "Two players, P2 pausing", "two", SONG + [
-        ("hud_menu", "P2's HUD, from the main menu"), ("highway_menu", "P2's Highway, from the main menu"),
+        ("highway_menu", "P2's Highway, from the main menu"),
         ("start_menu", "P2's Start menu")]),
 ]
 MODES = {"main": "main menu", "quickplay": "quickplay", "career": "career", "practice": "practice",

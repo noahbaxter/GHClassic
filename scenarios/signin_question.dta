@@ -1,0 +1,74 @@
+; A new profile is asked once whether to sign in to the leaderboards, on its
+; way to the main menu; red ends a sign-in under way, NOT NOW goes on there, and
+; it is not asked again, nor is a guest ever. Its name along the top has
+; no light. No service is needed: nobody finishes the sign-in.
+#include common/first_boot.dta
+(device guitar)
+(wait 1)
+(press start guitar)
+(wait_screen ghc_profile_screen 10)
+(wait 1)
+(press green guitar)
+(wait_screen ghc_nameprofile_screen 10)
+{{nameprof_panel find profile.ten} set_text "Alpha"}
+(press start guitar)
+(wait_screen ghc_signin_screen 10)
+(wait 1.5)
+(expect {ghc_profile signin_ask 0} 0)
+(shot ask_first)
+; SIGN IN waits for the browser there, alone on the poster: strum and green do
+; nothing, red is back to the question.
+(press up guitar)
+(wait 0.3)
+(press green guitar)
+(wait 0.5)
+(expect {ghc_profile signin_text 0} "SIGNING IN...")
+(expect {{ui current_screen} name} ghc_signin_screen)
+(expect {{dialog find dl_button2.btn} showing} 0)
+(shot ask_waiting)
+(press down guitar)
+(wait 0.3)
+(press green guitar)
+(wait 0.5)
+(expect {ghc_profile signin_text 0} "SIGNING IN...")
+(press red guitar)
+(wait 0.5)
+(expect {ghc_profile signin_text 0} "SIGN IN")
+(expect {{ui current_screen} name} ghc_signin_screen)
+(expect {{dialog find dl_button2.btn} showing} 1)
+(shot ask_again)
+(press down guitar)
+(wait 0.3)
+(press green guitar)
+(wait_screen main_screen 10)
+(wait 1)
+(expect {ghc_profile signin_text 0} "SIGN IN")
+(expect {{dialog find dialog.view} showing} 0)
+(shot main_menu)
+{main_panel set_focus {main_panel find main_quickspin.btn}}
+(wait 0.2)
+(press green guitar)
+(wait_screen ghc_qp_setup_screen 10)
+(wait 2)
+(expect {ghc_players_panel get drawn} "000Alpha|0||0")
+(expect {{ghc_players_panel find seat_light0_left.mesh} showing} 0)
+(shot hub_off)
+(press red guitar)
+(wait_screen main_screen 10)
+(wait 1)
+; Picked again, not asked again; its name kept from the list's first row.
+{ghc_profile_screen show 0 main_screen main_screen}
+(wait_screen ghc_profile_screen 10)
+(wait 1)
+(press green guitar)
+(wait_screen main_screen 10)
+(wait 1)
+(expect {ghc_profile name 0} "Alpha")
+; A guest.
+{ghc_profile pick 0 -1}
+(expect {ghc_profile signin_ask 0} 0)
+; One made where a deleted one was is asked for itself.
+{ghc_profile delete 0}
+{ghc_profile make 0 "Beta"}
+(expect {ghc_profile signin_ask 0} 1)
+(quit)

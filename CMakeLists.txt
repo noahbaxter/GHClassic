@@ -49,8 +49,10 @@ set(PS2X_ENABLE_IOP_RPC_TRACE OFF CACHE BOOL "")
 
 # A dev unit's 128MB rather than retail's 32MB. GH2 sizes its own heaps and
 # leaves the rest to libc, so the extra room keeps later additions out of
-# the out-of-memory paths retail runs close to.
-set(PS2X_EE_RAM_MB 128 CACHE STRING "" FORCE)
+# the out-of-memory paths retail runs close to. 64 is the online judge's,
+# whose snapshots must fit a Cloudflare Durable Object (src/content/heaps.cpp).
+set(GHC_EE_RAM_MB 128 CACHE STRING "Guest RAM in MB: 128, or 64 for judge snapshots")
+set(PS2X_EE_RAM_MB ${GHC_EE_RAM_MB} CACHE STRING "" FORCE)
 
 # The runtime reads .chd images when chdr-static exists, so libchdr comes
 # first. EXCLUDE_FROM_ALL builds only the static library it links.
@@ -278,6 +280,55 @@ FetchContent_Declare(signalsmith-stretch
     GIT_TAG 88061fd4eda56a2353c5d65c74aa3f4ccf76f9da) # 1.4.0, on Linear 0.6.6
 FetchContent_MakeAvailable(signalsmith-linear signalsmith-stretch)
 
+# libcurl, for the online service's requests (src/online/http.cpp): macOS's and
+# Linux's own, so TLS and its certificates are kept up to date by the system.
+# Windows has none to link: curl's is built in, on Windows' own TLS (Schannel)
+# and certificates. Linux's is opened as the game runs, and needs only headers.
+add_library(ghc_curl INTERFACE)
+if(APPLE)
+    target_link_libraries(ghc_curl INTERFACE -lcurl)
+else()
+    if(NOT WIN32)
+        set(GHC_CURL_SUBDIR SOURCE_SUBDIR none)
+    endif()
+    FetchContent_Declare(curl
+        URL https://github.com/curl/curl/releases/download/curl-8_24_0/curl-8.24.0.tar.xz
+        URL_HASH SHA256=fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174
+        ${GHC_CURL_SUBDIR}
+        SYSTEM)
+    set(BUILD_CURL_EXE OFF CACHE BOOL "" FORCE)
+    set(BUILD_LIBCURL_DOCS OFF CACHE BOOL "" FORCE)
+    set(BUILD_MISC_DOCS OFF CACHE BOOL "" FORCE)
+    set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(CURL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
+    set(CURL_USE_SCHANNEL ON CACHE BOOL "" FORCE)
+    set(HTTP_ONLY ON CACHE BOOL "" FORCE)
+    set(CURL_ZLIB OFF CACHE BOOL "" FORCE)
+    set(CURL_BROTLI OFF CACHE BOOL "" FORCE)
+    set(CURL_ZSTD OFF CACHE BOOL "" FORCE)
+    set(CURL_USE_LIBPSL OFF CACHE BOOL "" FORCE)
+    set(CURL_USE_LIBSSH2 OFF CACHE BOOL "" FORCE)
+    set(USE_NGHTTP2 OFF CACHE BOOL "" FORCE)
+    set(USE_LIBIDN2 OFF CACHE BOOL "" FORCE)
+    # Off for curl alone: others' defaults follow it too.
+    set(BUILD_SHARED_LIBS OFF)
+    FetchContent_MakeAvailable(curl)
+    unset(BUILD_SHARED_LIBS)
+    if(WIN32)
+        target_link_libraries(ghc_curl INTERFACE libcurl_static)
+    else()
+        target_include_directories(ghc_curl SYSTEM INTERFACE "${curl_SOURCE_DIR}/include")
+        target_link_libraries(ghc_curl INTERFACE ${CMAKE_DL_LIBS})
+    endif()
+endif()
+# A run's log packed and back, and requests against a server of its own.
+add_executable(online_test EXCLUDE_FROM_ALL tests/online_test.cpp src/online/run_pack.cpp src/online/http.cpp)
+target_include_directories(online_test PRIVATE src)
+target_link_libraries(online_test PRIVATE ghc_curl)
+if(WIN32)
+    target_link_libraries(online_test PRIVATE ws2_32)
+endif()
+
 # Without a disc's generated code, everything above still builds: what CI
 # checks (tools/ghc.py ci).
 file(GLOB GHC_GENERATED_SOURCES CONFIGURE_DEPENDS
@@ -353,10 +404,10 @@ set(GHC_GAME_SOURCES
     src/custom/text.cpp
     src/dev/cheats.cpp
     src/dev/draw_dump.cpp
+    src/dev/judge.cpp
     src/dev/mesh_packet.cpp
     src/dev/null_rnd.cpp
     src/dev/run_log.cpp
-    src/online/run_pack.cpp
     src/dev/scenario.cpp
     src/dev/bot_frame.cpp
     src/dev/seed.cpp
@@ -377,19 +428,23 @@ set(GHC_GAME_SOURCES
     src/formats/md5.cpp
     src/formats/midi.cpp
     src/formats/sng.cpp
+    src/gameplay/engine/all_notes_stars.cpp
     src/gameplay/engine/gh1/scoring.cpp
     src/gameplay/engine/gh1/star_power.cpp
     src/gameplay/engine/gh1/watcher.cpp
     src/gameplay/engine/hit_offset.cpp
     src/gameplay/engine/hopo_lock.cpp
+    src/gameplay/engine/long_charts.cpp
     src/gameplay/engine/no_autoplay.cpp
     src/gameplay/engine/press_time.cpp
     src/gameplay/engine/song_time.cpp
     src/gameplay/engine/no_fail.cpp
     src/gameplay/engine/note_engine.cpp
     src/gameplay/engine/star_power_overlap.cpp
+    src/gameplay/engine/stray_strums.cpp
     src/gameplay/engine/strum_limit.cpp
     src/gameplay/engine/sustain_release.cpp
+    src/gameplay/engine/tally.cpp
     src/gameplay/engine/track_start.cpp
     src/gameplay/engine/whammy_hold.cpp
     src/gameplay/extended/guitar/gem_kinds.cpp
@@ -458,6 +513,11 @@ set(GHC_GAME_SOURCES
     src/movie/movie.cpp
     src/movie/pss.cpp
     src/movie/screen.cpp
+    src/online/account.cpp
+    src/online/board_client.cpp
+    src/online/http.cpp
+    src/online/run_file.cpp
+    src/online/run_pack.cpp
     src/save/profiles.cpp
     src/save/best.cpp
     src/save/card.cpp
@@ -500,6 +560,8 @@ set(GHC_GAME_SOURCES
     src/ui/photo_mode.cpp
     src/ui/slider_scale.cpp
     src/ui/song_crown.cpp
+    src/ui/leaderboards.cpp
+    src/ui/run_overlay.cpp
     src/ui/song_progress.cpp
     src/ui/hud_mode.cpp
     src/ui/faceoff_hud.cpp
@@ -599,6 +661,8 @@ target_include_directories(GHClassic PRIVATE "${GHC_SHADER_DIR}")
 # reconfigures.
 set(GHC_DTA_DIR "${CMAKE_CURRENT_BINARY_DIR}/dta")
 file(READ src/ui/dta/lag_panel.dta GHC_LAG_PANEL_DTA)
+file(READ src/ui/dta/leaderboards.dta GHC_LEADERBOARDS_DTA)
+file(READ src/ui/dta/run_overlay.dta GHC_RUN_OVERLAY_DTA)
 file(READ src/ui/dta/highscore_panel.dta GHC_HIGHSCORE_PANEL_DTA)
 file(READ src/ui/dta/main_menu.dta GHC_MAIN_MENU_DTA)
 file(READ src/ui/dta/fast_boot.dta GHC_FAST_BOOT_DTA)
@@ -636,7 +700,7 @@ file(READ src/ui/dta/preshow_guitarist.dta GHC_PRESHOW_GUITARIST_DTA)
 file(READ src/ui/dta/in_song.dta GHC_IN_SONG_DTA)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     src/ui/dta/shared/sfx.dta src/ui/dta/shared/frets.dta src/ui/dta/shared/picker.dta src/ui/dta/shared/box.dta
-    src/ui/dta/lag_panel.dta src/ui/dta/highscore_panel.dta src/ui/dta/main_menu.dta src/ui/dta/fast_boot.dta
+    src/ui/dta/lag_panel.dta src/ui/dta/leaderboards.dta src/ui/dta/run_overlay.dta src/ui/dta/highscore_panel.dta src/ui/dta/main_menu.dta src/ui/dta/fast_boot.dta
     src/ui/dta/locale.dta src/ui/dta/crowd.dta src/ui/dta/sel_character.dta src/ui/dta/quickplay.dta
     src/ui/dta/campaigns.dta src/gh1/menus.dta src/gh1/scripts.dta src/ui/dta/quickplay_pickers.dta
     src/ui/dta/quickplay_setup.dta src/ui/dta/multiplayer.dta src/ui/dta/preshow_guitarist.dta src/ui/dta/in_song.dta
@@ -691,6 +755,11 @@ file(READ assets/controllers_poster.bin GHC_CONTROLLERS_POSTER HEX)
 string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," GHC_CONTROLLERS_POSTER "${GHC_CONTROLLERS_POSTER}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/controllers_poster.bin)
 configure_file(src/ui/controllers_poster.h.in "${GHC_DTA_DIR}/controllers_poster.h" @ONLY)
+# A player's Start menu poster under GH1's menus (ui/players.cpp), a 360 bitmap.
+file(READ assets/gh1_poster.bin GHC_GH1_POSTER HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," GHC_GH1_POSTER "${GHC_GH1_POSTER}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/gh1_poster.bin)
+configure_file(src/ui/gh1_poster.h.in "${GHC_DTA_DIR}/gh1_poster.h" @ONLY)
 # The faces the pre-show's venue posters are lettered in (hub/venue_posters.h).
 foreach(GHC_FACE rokk/Rokk helveticablackcondensed/Helveticablackcondensed)
     get_filename_component(GHC_FACE_NAME "${GHC_FACE}" NAME)
@@ -717,6 +786,9 @@ configure_file(src/ui/zebra_wall_bitmap.h.in "${GHC_DTA_DIR}/zebra_wall_bitmap.h
 file(READ assets/crown/crown.bin GHC_CROWN HEX)
 string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," GHC_CROWN "${GHC_CROWN}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/crown/crown.bin)
+file(READ assets/crown/crown_outlined.bin GHC_CROWN_OUTLINED HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," GHC_CROWN_OUTLINED "${GHC_CROWN_OUTLINED}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/crown/crown_outlined.bin)
 configure_file(src/ui/crown_bitmap.h.in "${GHC_DTA_DIR}/crown_bitmap.h" @ONLY)
 # A settings page's marks for more rows (ui/help_bar.cpp), tools/procedural/chevron.py's bitmaps.
 foreach(GHC_WAY up down)
@@ -740,6 +812,13 @@ foreach(GHC_PART guitar bass drums vocals)
     file(READ assets/instruments/${GHC_PART}.bin GHC_ICON_${GHC_PART_UPPER} HEX)
     string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," GHC_ICON_${GHC_PART_UPPER} "${GHC_ICON_${GHC_PART_UPPER}}")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/instruments/${GHC_PART}.bin)
+endforeach()
+# The online board's controllers and checkbox, and the poster's podium, the same tool's.
+foreach(GHC_MARK guitar gamepad keyboard box box_on podium)
+    string(TOUPPER "${GHC_MARK}" GHC_MARK_UPPER)
+    file(READ assets/board/${GHC_MARK}.bin GHC_BOARD_${GHC_MARK_UPPER} HEX)
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," GHC_BOARD_${GHC_MARK_UPPER} "${GHC_BOARD_${GHC_MARK_UPPER}}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/board/${GHC_MARK}.bin)
 endforeach()
 # The high score wall's instrument stickers, tools/procedural/instrument_stickers.py's bitmaps.
 foreach(GHC_PART guitar rhythm bass drums vocals)
@@ -769,9 +848,9 @@ string(TIMESTAMP GHC_BUILT "%Y-%m-%d %H:%M")
 # play, and GH2's own autoplay held off (gameplay/engine/no_autoplay.h).
 option(GHC_DEV_TOOLS "Scenarios, scripted play and autoplay, for local testing" ON)
 if(NOT GHC_DEV_TOOLS)
-    set_source_files_properties(src/dev/scenario.cpp src/dev/bot_frame.cpp src/dev/bot_live.cpp
+    set_source_files_properties(src/dev/scenario.cpp src/dev/bot_frame.cpp src/dev/bot_live.cpp src/dev/judge.cpp
                                 PROPERTIES HEADER_FILE_ONLY ON)
-    set_source_files_properties(src/main.cpp src/game.cpp src/dev/run_log.cpp
+    set_source_files_properties(src/main.cpp src/game.cpp src/dev/run_log.cpp src/ui/leaderboards.cpp
                                 PROPERTIES COMPILE_DEFINITIONS GHC_PLAYER_BUILD)
 endif()
 option(GHC_EXPERIMENTAL "The experimental track: its own name, saves and settings" OFF)
@@ -825,6 +904,10 @@ if(APPLE)
     # MoltenVK rides in the bundle, where vulkan_frontend.cpp points SDL.
     set(GHC_MOLTENVK "${moltenvk_SOURCE_DIR}/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib")
     target_sources(GHClassic PRIVATE assets/icon.icns assets/icon_macos.png "${GHC_MOLTENVK}")
+    # Apart, as the game's precompiled headers are C++.
+    add_library(ghc_macos STATIC src/host/no_window_restore.m)
+    target_link_libraries(ghc_macos PUBLIC "-framework Foundation")
+    target_link_libraries(GHClassic PRIVATE ghc_macos)
     set_source_files_properties(assets/icon.icns assets/icon_macos.png
         PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     set_source_files_properties("${GHC_MOLTENVK}" PROPERTIES MACOSX_PACKAGE_LOCATION Frameworks)
@@ -856,7 +939,8 @@ target_link_libraries(GHClassic PRIVATE
     vorbisfile
     opusfile
     signalsmith-stretch
-    miniz # libchdr's, for save.bin
+    ghc_curl
+    miniz #libchdr's, for save.bin
 )
 # Calls go through volk's pointers, never a linked loader.
 target_compile_definitions(GHClassic PRIVATE VK_NO_PROTOTYPES)

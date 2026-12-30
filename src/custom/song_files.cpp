@@ -249,6 +249,43 @@ namespace gh2::custom
 
     std::shared_ptr<const Song> playingSong() { return s_playing; }
 
+    board_client::Chart sentChart(const Song &song)
+    {
+        board_client::Chart out;
+        out.name = lower(song.chart).ends_with(".mid") ? "notes.mid" : "notes.chart";
+        out.bytes = songFile(songPath(song, song.chart));
+        out.ini = songFile(songPath(song, "song.ini"));
+        if (out.ini.empty())
+        {
+            out.ini = "[song]\n";
+            for (const auto &[key, value] : song.tags)
+                out.ini += key + " = " + value + "\n";
+        }
+        return out;
+    }
+
+    std::string boardName(const Song &song)
+    {
+        const Options said = options(song.tags);
+        std::string name = song.chartMd5;
+        if (said.hopoFrequency || said.eighthNoteHopo)
+        {
+            // In the chart's own ticks, so the chart is read for it, once.
+            static std::map<std::string, std::string> s_names;
+            const std::string key = name + " " + std::to_string(said.hopoFrequency.value_or(0u)) + (said.eighthNoteHopo ? "e" : "");
+            const auto [known, added] = s_names.try_emplace(key, name);
+            if (added)
+            {
+                std::string why;
+                const auto chart = parseSongChart(song.chart, songFile(songPath(song, song.chart)), said, why);
+                if (chart && chart->hopoThreshold)
+                    known->second += "-h" + std::to_string(*chart->hopoThreshold);
+            }
+            name = known->second;
+        }
+        return name + (said.starPowerOn103 && lower(song.chart).ends_with(".mid") ? "-s103" : "");
+    }
+
     void installSongFiles()
     {
         ark::addMaker(kFiles, fileOf);

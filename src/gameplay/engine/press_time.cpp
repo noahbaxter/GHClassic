@@ -46,8 +46,8 @@ namespace gh2::press_time
             return std::fabs(ms - now) <= kFarMs;
         }
 
-        void judged(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, PS2Runtime::RecompiledFunction original,
-                    bool strum)
+        void judged(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, uint32_t address,
+                    PS2Runtime::RecompiledFunction original, bool strum)
         {
             const uint32_t matcher = GPR_U32(ctx, 4);
             const int slot = static_cast<int>(GPR_U32(ctx, 5));
@@ -103,7 +103,7 @@ namespace gh2::press_time
                 args.restore(ctx);
                 SET_GPR_U32(ctx, 31, returnTo);
             }
-            original(rdram, ctx, runtime);
+            callOriginal(rdram, ctx, runtime, address, original);
             store<float>(rdram, matcher + kNow, now);
 
             if (guitar)
@@ -120,15 +120,16 @@ namespace gh2::press_time
         {
             static void install(PS2Runtime &runtime, uint32_t address)
             {
-                s_original = runtime.lookupFunction(address);
-                runtime.replaceFunction(address, &run);
+                s_address = address;
+                replaceKeeping(runtime, address, &run, s_original);
             }
 
         private:
             static void run(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
             {
-                judged(rdram, ctx, runtime, s_original, Strum);
+                judged(rdram, ctx, runtime, s_address, s_original, Strum);
             }
+            inline static uint32_t s_address = 0u;
             inline static PS2Runtime::RecompiledFunction s_original = nullptr;
         };
 

@@ -168,6 +168,7 @@ namespace gh2
         uint32_t guitarWatcherVtable;
         uint32_t guitarWatcherCtor;  // GuitarTrackWatcherImpl::GuitarTrackWatcherImpl
         uint32_t guitarWatcherSwing; // GuitarTrackWatcherImpl::Swing
+        uint32_t joypadWatcherVtable;
         uint32_t joypadWatcherSwing; // JoypadTrackWatcherImpl::Swing(int slot, bool isStrum)
         uint32_t joypadButtonToSlot; // BeatMatchController::ButtonToSlot(int button), -1 for none
         uint32_t guitarWatcherFretButtonUp;
@@ -196,6 +197,10 @@ namespace gh2
         uint32_t enterAsksPracticeBounds;     // where GamePanel::Enter's GetPracticeBounds returns to
         uint32_t enterAsksBarAhead;           // and its MeasureBeatTickToTick, of the bar before the start's
         uint32_t measureBeatTickToTick;       // MeasureMap::MeasureBeatTickToTick(int, int, int)
+        uint32_t playerGetNumStars;      // Player::GetNumStars() const
+        uint32_t playerGetPercentHit;    // Player::GetPercentHit() const, 0 to 100
+        uint32_t performerGetNumStars;   // Performer::GetNumStars() const, a co-op band's
+        uint32_t performerGetPercentHit; // Performer::GetPercentHit() const, over every player's notes
         uint32_t performerGetMultiplier; // Performer::GetMultiplier
         uint32_t starPowerHit;           // StarPower::Hit
         uint32_t starPowerMissOrPass;    // StarPower::MissOrPass
@@ -231,6 +236,7 @@ namespace gh2
         uint32_t beatMatchSetPracticeSpeed; // BeatMatch::SetPracticeSpeed(float)
         uint32_t gameConfigGetSongText;     // GameConfig::GetSongText, {game get_song_text}'s
         uint32_t playerMatcherGetSongMs;
+        uint32_t playerMatcherPoll;         // PlayerMatcher::Poll(float, const SongPos &)
         uint32_t ghUtlInit;        // where GH2 registers its DataFuncs
         uint32_t metaInit;
         uint32_t progressiveScanCheck;
@@ -250,6 +256,7 @@ namespace gh2
         uint32_t ghScreenEnter;                  // GHScreen::Enter(UIScreen *from)
         uint32_t ghScreenExit;                   // GHScreen::Exit(UIScreen *to)
         uint32_t ghScreenExiting;                // GHScreen::Exiting
+        uint32_t ghScreenDraw;                   // GHScreen::Draw
         uint32_t ghScreenCheckAnimateTransition; // GHScreen::CheckAnimateTransition
         uint32_t ghScreenAnimateTransition;      // GHScreen::AnimateTransition(bool in)
         uint32_t ghScreenForwards;               // bool: the turn on, not back
@@ -309,6 +316,7 @@ namespace gh2
         uint32_t rndMatLoadMultiPass; // and from reading its multiPass
         uint32_t binStreamRead;     // (void *, int)
         uint32_t binStreamReadEndian; // (void *, int)
+        uint32_t midiReaderReadEvent; // MidiReader::ReadEvent(BinStream &)
         uint32_t charBonesSamplesLoadData; // CharBonesSamples::LoadData(BinStream &)
         uint32_t rndMeshReadVert;          // operator>>(BinStream &, RndMesh::Vert &)
         uint32_t rndMeshRev;               // int: the RndMesh revision being loaded
@@ -624,6 +632,7 @@ namespace gh2
         .guitarWatcherVtable = 0x3efb10u,
         .guitarWatcherCtor = 0x24d400u,
         .guitarWatcherSwing = 0x24d518u,
+        .joypadWatcherVtable = 0x3efc18u,
         .joypadWatcherSwing = 0x24e008u,
         .joypadButtonToSlot = 0x234818u,
         .guitarWatcherFretButtonUp = 0x24d938u,
@@ -652,6 +661,10 @@ namespace gh2
         .enterAsksPracticeBounds = 0x106938u,
         .enterAsksBarAhead = 0x1069c0u,
         .measureBeatTickToTick = 0x2cd258u,
+        .playerGetNumStars = 0x112a28u,
+        .playerGetPercentHit = 0x1129a0u,
+        .performerGetNumStars = 0x10f480u,
+        .performerGetPercentHit = 0x10f0a8u,
         .performerGetMultiplier = 0x10f1a0u,
         .starPowerHit = 0x11e2b8u,
         .starPowerMissOrPass = 0x11e6a8u,
@@ -687,6 +700,7 @@ namespace gh2
         .beatMatchSetPracticeSpeed = 0x1224f0u,
         .gameConfigGetSongText = 0x126310u,
         .playerMatcherGetSongMs = 0x115738u,
+        .playerMatcherPoll = 0x115758u,
         .ghUtlInit = 0x11fbf0u,
         .metaInit = 0x133f78u,
         .progressiveScanCheck = 0x100058u,
@@ -705,6 +719,7 @@ namespace gh2
         .ghScreenEnter = 0x145cf8u,
         .ghScreenExit = 0x145f80u,
         .ghScreenExiting = 0x146088u,
+        .ghScreenDraw = 0x146160u,
         .ghScreenCheckAnimateTransition = 0x145dc8u,
         .ghScreenAnimateTransition = 0x145e18u,
         .ghScreenForwards = 0x3da34cu,
@@ -761,6 +776,7 @@ namespace gh2
         .rndMatLoadMultiPass = 0x1c0270u,
         .binStreamRead = 0x2c8c50u,
         .binStreamReadEndian = 0x2c8e20u,
+        .midiReaderReadEvent = 0x304328u,
         .charBonesSamplesLoadData = 0x194978u,
         .rndMeshReadVert = 0x1c8328u,
         .rndMeshRev = 0x471df8u,

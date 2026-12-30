@@ -4,37 +4,180 @@
    {&& {! {gamecfg multiplayer}} {> {player0 gems_hit} 0} {== {player0 gems_passed} 0}
       {== {player0 longest_streak} {player0 gems_hit}}}
 }
+; The newspaper's streak line while the board's answer is waited on (one,
+; two, three dots, round), and once a run is placed (run_log.cpp), its place.
+{func ghc_board_dots
+   {do
+      ($step {mod {int {'*' {taskmgr ui_seconds} 3}} 3})
+      {cond ({== $step 0} ".") ({== $step 1} "..") (TRUE "...")}
+   }
+}
+{func ghc_place_text ($n)
+   {sprintf "New rank: %d%s!" $n
+      {cond
+         ({&& {>= {mod $n 100} 11} {<= {mod $n 100} 13}} "th")
+         ({== {mod $n 10} 1} "st")
+         ({== {mod $n 10} 2} "nd")
+         ({== {mod $n 10} 3} "rd")
+         (TRUE "th")
+      }
+   }
+}
 ; The results' Notes Hit says FC for a full combo, the crown after it on its
 ; bar. The rest is the game's own (endgame.dta).
 {amend endgame_panel
+   (poll
+      {do
+         ($place {ghc_board_place {taskmgr ui_seconds}})
+         ; Below -1 the board did not place it: run_log.cpp has the words.
+         ($text
+            {cond
+               ({== $place -1} "")
+               ({< $place -1} {ghc_board_line $place})
+               ({== $place 0} {ghc_board_dots})
+               (TRUE {ghc_place_text $place})
+            })
+         {cond
+            ({&& {!= $text ""} {!= $text [ghc_line]}}
+               {set [ghc_line] $text}
+               {endgame_streak_data.lbl set_localized_text $text}
+            )
+            ; Not placed after all (refused, or no answer): the streak.
+            ({&& {== $text ""} {!= [ghc_line] ""}}
+               {set [ghc_line] ""}
+               {endgame_streak_data.lbl set_localized_text {sprintf {localize eg_streak_format} {player0 longest_streak}}}
+            )
+         }
+      }
+   )
    (enter
+      {set [ghc_line] ""}
+      ; GH1's label wraps a long line into the print: shrunk to its column, as
+      ; GH2's own is.
+      {if {== {endgame_streak_data.lbl get fit_text} 0}
+         {endgame_streak_data.lbl set width 200}
+         {endgame_streak_data.lbl set wrap_width 4000}
+         {endgame_streak_data.lbl set fit_text 2}
+      }
       {endgame_song_data.lbl set_localized_text {game get_song_text}}
       {endgame_diff_data.lbl set_text {game get_difficulty_sym 0}}
       {endgame_score_data.lbl set_localized_text {sprint {player0 score}}}
       {endgame_percent_data.lbl set_localized_text
          {if_else {ghc_full_combo} "FC" {sprintf {localize eg_percent_format} {player0 percent_hit}}}}
       {endgame_streak_data.lbl set_localized_text {sprintf {localize eg_streak_format} {player0 longest_streak}}}
-      {endgame_review_data.lbl set_text {player0 star_rating}}
       ; Full for a full combo, so the crown is on the bar's black.
       {percentbar_p1.mesh set_local_scale {if_else {ghc_full_combo} 1 {/ {player0 percent_hit} 100.0}} 1 1}
       {$this set_headline endgame_headline.lbl}
       {if {! {{$this loaded_dir} exists ghc_fc.mesh}}
+         ; Gold stars over the paper's own, on black ones a little out each way
+         ; for a thin edge. After all the scene has, the gold last.
+         {foreach $star ((1 -1 -1) (2 -1 1) (3 1 -1) (4 1 1) (5 0 0))
+            {do
+               ($lbl {new {endgame_review_data.lbl class_name} {sprint "ghc_star" {elem $star 0} ".lbl"}})
+               ($x 0) ($y 0) ($z 0)
+               {$lbl copy endgame_review_data.lbl 0}
+               {$lbl set trans_parent {endgame_review_data.lbl get trans_parent}}
+               {endgame_review_data.lbl get_local_pos $x $y $z}
+               {$lbl set_local_pos {'+' $x {'*' 0.7 {elem $star 1}}} $y {'+' $z {'*' 0.7 {elem $star 2}}}}
+               {$lbl set draw_order {'+' 95 {elem $star 0}}}
+               {if {== {elem $star 0} 5} {$lbl set color {pack_color 1 0.8 0}}}
+               {{$this loaded_dir} insert (draws {{$this loaded_dir} size (draws)}) $lbl}
+            }
+         }
+         {{$this loaded_dir} sync_objects}
          {ghc_crown_make $this ghc_fc endgame_percent_data.lbl 100}
-         ; GH1's, black on the paper, has its Notes Hit right after it: the
-         ; crown goes before it.
          {if_else {== {campaigns look} gh1}
-            {do {ghc_fc.mesh set_local_pos -24 0 -20} {ghc_fc.mesh set_local_scale 1.6 1 1.6}}
-            {do {ghc_fc.mesh set_local_pos 46 0 0} {ghc_fc.mesh set_local_scale 2.4 1 2.4}}
+            ; The one with a black edge, on the bare paper.
+            {do
+               {{$this find ghc_fc.tex} set_bitmap "ui/image/ghc_crown_outlined.png"}
+               {ghc_fc.mesh set_local_pos 84 0 -21}
+               {ghc_fc.mesh set_local_scale 2.02 1 2.02}
+            }
+            {do {ghc_fc.mesh set_local_pos 66.5 0 1} {ghc_fc.mesh set_local_scale 1.71 1 1.71}}
          }
       }
+      ; GH1's Notes Hit is beside the number: the crown takes its place.
+      {if {== {campaigns look} gh1} {endgame_percent.lbl set_showing {! {ghc_full_combo}}}}
       {ghc_fc.mesh set_showing {ghc_full_combo}}
+      {endgame_review_data.lbl set_text {player0 star_rating}}
+      ; Gold for every note hit, the streak whole or not.
+      {foreach_int $i 1 6
+         {do
+            ($lbl {$this find {sprint "ghc_star" $i ".lbl"}})
+            {$lbl set_text {player0 star_rating}}
+            {$lbl set_showing {&& {! {gamecfg multiplayer}} {> {player0 gems_hit} 0} {== {player0 gems_passed} 0}}}
+         }
+      }
    )
 }
-; The breakdown, while judgements show: Accuracy (notes hit of all) under
-; Notes Hit, the average offset after the multiplier and Full Combo, then
-; under a header of its own the judgement score and each tier's count and
-; share. Full Combo, with the crown, shows for one either way. The section
-; stats go down for whatever is there.
+; Pro Face-Off's players each pick a difficulty (multiplayer.dta): each one's
+; over their own column, where the game has one line for both, and their
+; profile's name for PLAYER 1 or 2, there and in the headline. The rest is the
+; game's own.
+{amend multi_compete_fo_panel
+   (enter
+      {crowd_audio turn_off}
+      {script_task (delay 0.3) (script {play_sfx postshow_loop})}
+      {$this update_common_info}
+      {$this update_winner_info}
+      ; The one difficulty line's own label.
+      {me_diff.lbl set_showing FALSE}
+      {foreach_int $i 0 2
+         {do
+            ($name {ghc_profile name $i})
+            ($won {if_else {== $i 0} {> {player0 score} {player1 score}} {> {player1 score} {player0 score}}})
+            {if {!= $name ""}
+               {{$this find {sprint "me_player" {'+' $i 1} ".lbl"}} set fit_text 2}
+               {{$this find {sprint "me_player" {'+' $i 1} ".lbl"}} set_localized_text $name}
+               {if $won
+                  {do
+                     ($spread {$this get_versus_spread {player0 score} {player1 score}})
+                     {me_winner.lbl set_localized_text
+                        {sprint $name " " {localize {random_elem {elem WIN_VS_VERB $spread}}} " "
+                           {localize {random_elem {elem WIN_VS_NOUN $spread}}}}}
+                  }
+               }
+            }
+         }
+      }
+      {$this set_focus me_continue.btn}
+      {do
+         ($one {$this find me_diff_data0.lbl})
+         ($x 0) ($y 0) ($z 0) ($column 0) ($unused 0)
+         {if {! {{$this loaded_dir} exists ghc_diff1.lbl}}
+            {foreach_int $i 0 2
+               {do
+                  ($lbl {new {$one class_name} {sprint "ghc_diff" $i ".lbl"}})
+                  {$lbl copy $one 0}
+                  {$lbl set trans_parent {$one get trans_parent}}
+                  ; One each, or only the last is drawn.
+                  {$lbl set draw_order {'+' 95 $i}}
+                  {{$this loaded_dir} insert (draws {{$this loaded_dir} size (draws)}) $lbl}
+               }
+            }
+            {{$this loaded_dir} sync_objects}
+         }
+         {$one get_local_pos $x $y $z}
+         {foreach_int $i 0 2
+            {do
+               ($lbl {$this find {sprint "ghc_diff" $i ".lbl"}})
+               ($score {$this find {sprint "me_score_data" {'+' $i 1} ".lbl"}})
+               {$score get_local_pos $column $unused $unused}
+               {$lbl set_local_pos $column $y $z}
+               {$lbl set alignment {$score get alignment}}
+               {$lbl set width {$score get width}}
+               {$lbl set fit_text 2}
+               {$lbl set_text {game get_difficulty_sym $i}}
+               {$lbl set_showing TRUE}
+            }
+         }
+         {$one set_showing FALSE}
+      }
+   )
+}
+; The breakdown: Accuracy (notes hit of all) under Notes Hit, Full Combo, with
+; the crown, for one, and the average offset. While judgements show, under a
+; header of their own, the judgement score and each tier's count. The section stats go down for whatever is there.
 ;
 ; A new row is a copy of Avg Multiplier's, $down below where that one was as
 ; the scene has it: each moved row's height is kept once a scene load.
@@ -59,19 +202,18 @@
       {do
          ($fc {ghc_full_combo})
          ($shown {ghc_judgements shown 0})
-         ($shift 0)
+         ($shift 30)
          ($last 0)
          {if {! {{$this loaded_dir} exists label_fc.lbl}}
             {new BandLabel label_fc.lbl}
             {label_fc.lbl copy label_avg_multi.lbl 0}
             {label_fc.lbl set_localized_text "FULL COMBO"}
             {ghc_crown_make $this ghc_fc label_fc.lbl 100}
-            {ghc_fc.mesh set_local_pos 412 0 4}
-            {ghc_fc.mesh set_local_scale 2.4 1 2.4}
+            {ghc_fc.mesh set_local_pos 428.5 0 2}
+            {ghc_fc.mesh set_local_scale 1.49 1 1.49}
             {$this ghc_keep_heights}
          }
          ; SP Phrases and Avg Multiplier a row down, for Accuracy above them.
-         {if $shown {set $shift 30}}
          {ghc_move_z label_sp_phrases.lbl {'-' [ghc_sp_z] $shift}}
          {ghc_move_z player0_sp_phrases.lbl {'-' [ghc_sp_value_z] $shift}}
          {ghc_move_z label_avg_multi.lbl {'-' [ghc_avg_z] $shift}}
@@ -90,7 +232,11 @@
                ($size {if_else {< $tenths 0} {'-' 0 $tenths} $tenths})
                {sprintf "%s%d.%d MS" {if_else {< $tenths 0} "-" "+"} {int {/ $size 10}} {int {mod $size 10}}}
             }}
-         {if $shown {set $last {'+' $last 30}}}
+         {set $last {'+' $last 30}}
+         ; These two whether judgements show or not.
+         {foreach $o (ghc_timing_accuracy.lbl ghc_timing_accuracy_value.lbl ghc_timing_offset.lbl ghc_timing_offset_value.lbl)
+            {$o set_showing TRUE}
+         }
          ; A header as the section stats', as far under the rows as that is.
          {if {! {{$this loaded_dir} exists ghc_timing_head.lbl}}
             {new BandLabel ghc_timing_head.lbl}
@@ -100,10 +246,11 @@
          {ghc_move_z ghc_timing_head.lbl {'-' [ghc_section_z] $last}}
          {ghc_timing_head.lbl set_showing $shown}
          {ghc_timing_head.lbl set draw_order 20}
-         {$this ghc_row score "JUDGEMENT SCORE" {'+' $last 90}
+         {$this ghc_row score "OVERALL" {'+' $last 90}
             {ghc_hundredths {ghc_judgements accuracy}}}
          {do
-            ($down {'+' $last 120})
+            ; Half a row's gap under Overall.
+            ($down {'+' $last 135})
             ($i 0)
             {foreach $key (judgement_1 judgement_2 judgement_3 judgement_4 judgement_5 judgement_miss)
                {$this ghc_row $key {ghc_judgements name $key} {'+' $down {'*' 30 $i}}
@@ -117,7 +264,7 @@
                   {int {'+' {ghc_judgements count judgement_held 0} {ghc_judgements count judgement_dropped 0}}}}}
          }
          ; To the last row, with its header's gap under it.
-         {if $shown {set $last {'+' $last 300}}}
+         {if $shown {set $last {'+' $last 315}}}
          {ghc_move_z section_stats.lbl {'-' [ghc_section_z] $last}}
          {ghc_move_z stats_sections.lst {'-' [ghc_list_z] $last}}
          {set [ghc_extra] $last}

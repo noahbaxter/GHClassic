@@ -4,12 +4,14 @@
 #include "content/locale.h"
 #include "disc/ark.h"
 #include "dta.h"
+#include "gh1_poster.h"
 #include "highway/extended/guitar/tap_line.h"
 #include "highway/fret_colors.h"
 #include "highway/note_styles.h"
 #include "highway/preview_frame.h"
 #include "highway/note_speed.h"
 #include "host/input.h"
+#include "online/account.h"
 #include "render/texture_store.h"
 #include "save/profiles.h"
 #include "save/save.h"
@@ -22,6 +24,7 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -29,8 +32,6 @@ namespace gh2
 {
     namespace
     {
-        // What the panel last drew from.
-        std::string s_drawn[kPlayers];
         bool s_step = false; // Multiplayer's screen is up
 
         // Each seat's controller as `joined` last saw it.
@@ -109,39 +110,25 @@ namespace gh2
         // ui/image/gen/ghc_poster_<game>_<seat>.png_ps2 naming it: a player's
         // Start menu (dta/profiles.dta). Drawn from the 360's poster where
         // that disc is, else the PS2's. GH1's menus take GH1's own, its
-        // saving poster, stored on its side: turned upright it is GH2's
-        // shape, stretched onto the same card as GH2's.
+        // saving poster laid out as GH2's (tools/gh1_poster.py).
         void seatPosters()
         {
             textures::Source base{0u, "ui/gen/dialog.milo_ps2", "dl_poster.tex", true};
             if (const auto xbox = games::disc("gh2x"))
                 base = {*xbox, "ui/gen/dialog.milo_xbox", "dl_poster.tex"};
-            const auto gh1 = games::disc("gh1");
+            textures::addBundled("profiles/gh1_poster", kGh1Poster, sizeof kGh1Poster);
             for (const seat_colors::Game &game : seat_colors::kGames)
                 for (size_t seat = 0; seat < game.seats.size(); ++seat)
                 {
                     const std::string name = std::string("ghc_poster_") + game.game + "_" + std::to_string(seat);
-                    const bool upright = gh1 && std::string_view(game.game) == "gh1";
-                    textures::Source source =
-                        upright ? textures::Source{*gh1, "ghui/image/gen/error.png_ps2", "", true} : base;
+                    textures::Source source = std::string_view(game.game) == "gh1"
+                                                  ? textures::Source{textures::kBundled, "profiles/gh1_poster", ""}
+                                                  : base;
                     source.variant = name;
                     const uint32_t id = textures::add(source);
                     textures::addEdit(id,
-                                      [to = game.seats[seat], upright](TextureData &data)
+                                      [to = game.seats[seat]](TextureData &data)
                                       {
-                                          if (upright)
-                                          {
-                                              // A quarter turn left.
-                                              std::vector<uint8_t> turned(data.rgba.size());
-                                              for (uint32_t y = 0; y < data.width; ++y)
-                                                  for (uint32_t x = 0; x < data.height; ++x)
-                                                      std::copy_n(data.rgba.begin() +
-                                                                      ((x * data.width) + (data.width - 1u - y)) * 4u,
-                                                                  4, turned.begin() + (y * data.height + x) * 4u);
-                                              data.rgba = std::move(turned);
-                                              std::swap(data.width, data.height);
-                                              data.mips.clear();
-                                          }
                                           recolor(data.rgba, to);
                                           for (std::vector<uint8_t> &mip : data.mips)
                                               recolor(mip, to);
@@ -174,10 +161,7 @@ namespace gh2
         // not signed in.
         std::string holder(int seat)
         {
-            if (!save::seatSignedIn(seat))
-                return "";
-            const auto profile = save::seatProfile(seat);
-            return profile ? save::profiles().names[static_cast<size_t>(*profile)] : "GUEST";
+            return save::seatSignedIn(seat) ? save::seatName(seat) : "";
         }
 
         // dta/profiles.dta's, a seat by number from 0, a profile by its row
@@ -201,6 +185,14 @@ namespace gh2
         // {ghc_profile hold <0|1>}: a menu is up, so no controller takes,
         //   leaves or trades a seat (host/input.h).
         // {ghc_profile joins <0|1>}: the main menu is up, where Start joins.
+        // {ghc_profile signin_text <seat>}: SIGN IN's row as the seat's profile
+        //   stands (online/account.h); {ghc_profile signin_press <seat>} its
+        //   press; {ghc_profile signin_version} a number that changes when the
+        //   row should be drawn again. {ghc_profile signed_in <seat>}: whether
+        //   it is.
+        // {ghc_profile signin_ask <seat>}: 1 if it is to be asked to sign in
+        //   (online/account.h), 0 for a guest; {ghc_profile signin_asked
+        //   <seat>}: it has been.
         // {ghc_profile drop <seat>}: its player signs out and drops out.
         // {ghc_profile joined <menu>}: a seat taken by another controller
         //   since the last call, on Multiplayer's screen or, with <menu> 1,
@@ -280,13 +272,46 @@ namespace gh2
             }
             if (op == "delete")
             {
+                account::unlink(n);
                 save::deleteProfile(n);
                 return {};
+            }
+            if (op == "signin_version")
+                return number(static_cast<int>(account::version()));
+            if (op == "signed_in")
+            {
+                const auto mine = save::seatProfile(n);
+                return number(mine && account::linked(*mine) ? 1 : 0);
+            }
+            if (op == "signin_ask" || op == "signin_asked")
+            {
+                const auto mine = save::seatProfile(n);
+                if (op == "signin_ask")
+                    return number(mine && account::ask(*mine) ? 1 : 0);
+                if (mine)
+                    account::setAsk(*mine, false);
+                return {};
+            }
+            if (op == "signin_text" || op == "signin_press")
+            {
+                const auto mine = save::seatProfile(n);
+                if (!mine)
+                    return word("");
+                if (op == "signin_press")
+                {
+                    account::press(*mine);
+                    return {};
+                }
+                return word(account::rowText(*mine));
             }
             if (op == "make")
             {
                 if (const auto row = profiles.free())
                 {
+                    // Nothing of the one there before, deleted or lost with its save.
+                    if (account::linked(*row))
+                        account::unlink(*row);
+                    account::setAsk(*row, true);
                     save::nameProfile(*row, call.text(3));
                     save::keepSeatProfile(n, row);
                 }
@@ -316,6 +341,27 @@ namespace gh2
                 if (key == "judgement_ms")
                     return number(save::seatPref(n, key).value_or(settings::get(settings::kJudgementMs)));
                 return number(key == "speed" ? seatSpeed(n) : key == "rope" ? guitar::seatTapRope(n) : seatLength(n));
+            }
+            // The difficulty a seat last played on, 0 easy to 3 expert, from
+            // its profile or, for a guest, the one before it (medium where
+            // none): where quickplay's picker starts and what the song list
+            // marks.
+            if (op == "difficulty")
+            {
+                const auto profile = save::seatProfile(n);
+                const auto own = profile ? save::profilePref(*profile, "difficulty") : std::nullopt;
+                const std::string guest = save::state("guest", "difficulty");
+                const int kept = own ? *own : guest.empty() ? 1 : std::atoi(guest.c_str());
+                return number(std::clamp(kept, 0, 3));
+            }
+            if (op == "set_difficulty")
+            {
+                const int difficulty = std::clamp(static_cast<int>(call.number(3)), 0, 3);
+                if (const auto profile = save::seatProfile(n))
+                    save::keepProfilePref(*profile, "difficulty", difficulty);
+                else
+                    save::keepState("guest", "difficulty", std::to_string(difficulty));
+                return {};
             }
             if (op == "set_pref")
             {
@@ -405,6 +451,8 @@ namespace gh2
                     else
                         keepOwn(now);
                 }
+                else if (profile) // changed by its account's settings
+                    out = save::profilePref(*profile, "lefty").value_or(now) != 0;
                 s_leftyWas[n] = out;
                 return number(out ? 1 : 0);
             }
@@ -438,9 +486,7 @@ namespace gh2
         }
 
         // {ghc_players step <0|1>}: Multiplayer's screen came up or went.
-        // {ghc_players changed}: 1 once each time a seat's player changes.
-        // {ghc_players row <seat>}: that seat's line. {ghc_players trades}:
-        // how many times P1 and P2 have traded places.
+        // {ghc_players trades}: how many times P1 and P2 have traded places.
         script::Node command(const script::Call &call)
         {
             const std::string op = call.symbol(1);
@@ -453,26 +499,8 @@ namespace gh2
                 setPlayersStep(on);
                 return {};
             }
-            if (op == "changed")
-            {
-                bool changed = false;
-                for (int seat = 0; seat < kPlayers; ++seat)
-                {
-                    const std::string label = holder(seat);
-                    changed = changed || label != s_drawn[seat];
-                    s_drawn[seat] = label;
-                }
-                return {changed ? 1u : 0u, script::kInt};
-            }
             if (op == "trades")
                 return {seatTrades(), script::kInt};
-            const int seat = static_cast<int>(call.number(2));
-            if (op == "row" && seat >= 0 && seat < kPlayers)
-            {
-                const std::string text =
-                    seatTag(seat) + (s_drawn[seat].empty() ? std::string("press START to join") : s_drawn[seat]);
-                return {script::symbol(call.rdram, call.ctx, call.runtime, text), script::kSymbol};
-            }
             return {};
         }
     }
@@ -490,7 +518,7 @@ namespace gh2
         // Profiles' (dta/profiles.dta, patched with the menus, which hold it).
         // The splash takes only Start, which picks a profile (main_menu.dta).
         locale::add("ghc_press_start", "PRESS START");
-        locale::add("ghc_join", "press START");
+        locale::add("ghc_join", "START");
         locale::add("ghc_profile_help", "PROFILE");
         locale::add("ghc_choose_profile", "CHOOSE PROFILE");
         locale::add("ghc_profile_p0", "P1 PROFILE");
@@ -498,8 +526,10 @@ namespace gh2
         locale::add("ghc_name_profile", "NAME YOUR PROFILE");
         locale::add("ghc_new_profile", "new profile");
         locale::add("ghc_guest", "guest");
-        locale::add("ghc_profile_change", "CHANGE PROFILE");
         locale::add("ghc_profile_drop", "DROP OUT");
+        locale::add("ghc_profile_board", "LEADERBOARDS");
+        locale::add("ghc_profile_page", "PROFILE");
+        locale::add("ghc_profile_switch", "SWITCH PROFILE");
         locale::add("ghc_profile_speed", "NOTE SPEED");
         locale::add("ghc_profile_length", "HWY LENGTH");
         locale::add("ghc_profile_frets", "HIGHWAY");
@@ -514,6 +544,9 @@ namespace gh2
         locale::add("ghc_delete_profile_msg", "Are you sure you want to delete this profile?");
         locale::add("ghc_delete_band", "DELETE BAND");
         locale::add("ghc_delete_band_msg", "Are you sure you want to delete this band?");
+        locale::add("ghc_signin_ask", "Sign in to the online leaderboards?");
+        locale::add("ghc_signin_waiting", "Continue in your browser.");
+        locale::add("ghc_signin_no", "NOT NOW");
         // GH2's own (locale.dta's no_profile and duplicate_profile), of profiles.
         locale::add("ghc_no_profile", "NO PROFILE");
         locale::add("ghc_no_profile_msg", "Please enter a PROFILE NAME.");

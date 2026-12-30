@@ -5,6 +5,7 @@
 #include "guest/song_db.h"
 #include "guest/star_power.h"
 #include "hook.h"
+#include "host/pad.h"
 #include "script.h"
 
 #include "ps2_runtime_macros.h"
@@ -12,6 +13,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -158,9 +160,31 @@ namespace gh2::bot_frame
             }
         };
 
+        // GHC_PAD_PLAY: strums and releases go in as pad buttons on P1's port,
+        // read by GH2's controller as a player's would be.
+        const bool s_padPlay = std::getenv("GHC_PAD_PLAY") != nullptr;
+        uint16_t s_padFrets = 0u;
+        bool s_padStrum = false;
+
+        uint16_t padFrets(uint32_t slots)
+        {
+            uint16_t bits = 0u;
+            for (int slot = 0; slot < 5; ++slot)
+                if ((slots >> slot) & 1u)
+                    bits |= padButton("fret" + std::to_string(slot + 1));
+            return bits;
+        }
+
         void fire(const Pad &pad, const Action &action, float now)
         {
             const char *what = "";
+            if (s_padPlay && (action.kind == Kind::kStrum || action.kind == Kind::kRelease))
+            {
+                s_padFrets = padFrets(action.slots); // none for a release
+                s_padStrum = action.kind == Kind::kStrum;
+                setScriptedPad(static_cast<uint16_t>(s_padFrets | (s_padStrum ? padButton("down") : 0u)));
+                return;
+            }
             switch (action.kind)
             {
             case Kind::kStrum:
@@ -254,6 +278,11 @@ namespace gh2::bot_frame
                 if (on != s_starOn)
                     std::cerr << "[play] star " << (on ? "on" : "off") << " at " << matcher.now() << " ms" << std::endl;
                 s_starOn = on;
+            }
+            if (s_padStrum)
+            {
+                s_padStrum = false;
+                setScriptedPad(s_padFrets);
             }
             if (s_queue.empty() || s_queue.front().at > now + s_frame / 2.0f)
                 return;

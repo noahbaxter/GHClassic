@@ -31,7 +31,8 @@ namespace gh2::setlist_look
     std::optional<std::string> addTwoLineLook(const std::string &name, const std::string &look);
 
     // A two-line row's text for TextSlot element `element` (0 its tier's
-    // header, 1 the song's name, 6 the line under it) in Text `text`: in
+    // header, 1 the song's name, 4 the percent at its left, where the score
+    // is, 6 the line under it) in Text `text`: in
     // capitals and cut where it would run under the printout.
     std::string rowText(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, uint32_t text, const std::string &line,
                         uint32_t element);

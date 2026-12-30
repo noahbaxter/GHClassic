@@ -1,6 +1,7 @@
 #include "online/run_pack.h"
 
 #include <algorithm>
+#include <bit>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -13,19 +14,6 @@ namespace gh2::run_pack
         constexpr uint32_t kBlock = 4096u;
         constexpr uint64_t kNever = UINT64_MAX;
 
-        float floatOf(uint32_t bits)
-        {
-            float f;
-            std::memcpy(&f, &bits, 4);
-            return f;
-        }
-        uint32_t bitsOf(float f)
-        {
-            uint32_t bits;
-            std::memcpy(&bits, &f, 4);
-            return bits;
-        }
-
         void put(std::string &out, uint64_t n)
         {
             for (; n > 127u; n >>= 7u)
@@ -36,7 +24,7 @@ namespace gh2::run_pack
         // A poll's time as if it came the usual time after the last.
         uint32_t expected(bool polled, uint32_t last, float period)
         {
-            return polled ? bitsOf(floatOf(last) + period) : 0u;
+            return polled ? std::bit_cast<uint32_t>(std::bit_cast<float>(last) + period) : 0u;
         }
 
         uint64_t zigzag(int64_t n) { return n < 0 ? uint64_t(-n) * 2u - 1u : uint64_t(n) * 2u; }
@@ -64,86 +52,104 @@ namespace gh2::run_pack
                 out += text;
             }
         }
-    }
 
-    std::optional<std::string> pack(const std::string &text)
-    {
-        size_t at = 0u;
-        while (at < text.size() && text[at] == '#')
+        // The log's lines past its header, which ends at `from`; none where
+        // one is not a log's.
+        std::optional<std::vector<Entry>> read(const std::string &text, size_t from)
         {
-            const size_t end = text.find('\n', at);
-            if (end == std::string::npos)
-                return std::nullopt;
-            at = end + 1u;
-        }
-        std::vector<Entry> entries;
-        std::vector<float> gaps;
-        float last = -1.0f;
-        bool unreadHeld = false;
-        uint32_t unreadBits = 0u;
-        for (size_t from = at; from < text.size();)
-        {
-            const size_t end = text.find('\n', from);
-            if (end == std::string::npos)
-                return std::nullopt;
-            const std::string one = text.substr(from, end - from);
-            from = end + 1u;
-            Entry e;
-            unsigned p, a[4];
-            uint32_t bits;
-            if (std::sscanf(one.c_str(), "P %x", &e.ms) == 1)
+            std::vector<Entry> entries;
+            bool unreadHeld = false;
+            uint32_t unreadBits = 0u;
+            while (from < text.size())
             {
-                if (unreadHeld)
+                const size_t end = text.find('\n', from);
+                if (end == std::string::npos)
                     return std::nullopt;
-                e.poll = true;
-                const float ms = floatOf(e.ms);
+                const std::string one = text.substr(from, end - from);
+                from = end + 1u;
+                Entry e;
+                unsigned p, a[4];
+                uint32_t bits;
+                if (std::sscanf(one.c_str(), "P %x", &e.ms) == 1)
+                {
+                    if (unreadHeld)
+                        return std::nullopt;
+                    e.poll = true;
+                }
+                else if (std::sscanf(one.c_str(), "U %x", &bits) == 1)
+                {
+                    if (unreadHeld)
+                        return std::nullopt;
+                    unreadHeld = true;
+                    unreadBits = bits;
+                    continue;
+                }
+                else if (std::sscanf(one.c_str(), "C %u %x", &p, &bits) == 2)
+                {
+                    // After its read, in order, at most one a bit.
+                    if (entries.empty() || entries.back().poll || entries.back().presses >= 16u || p >= 16u)
+                        return std::nullopt;
+                    Entry &last = entries.back();
+                    last.press[last.presses++] = {static_cast<uint8_t>(p), bits};
+                    continue;
+                }
+                else if (std::sscanf(one.c_str(), "R %x %u %u %u %u", &p, &a[0], &a[1], &a[2], &a[3]) == 5)
+                {
+                    e.pressed = static_cast<uint16_t>(p);
+                    for (size_t i = 0; i < 4u; ++i)
+                        e.axes[i] = static_cast<uint8_t>(a[i]);
+                    e.hasUnread = unreadHeld;
+                    e.unread = unreadBits;
+                    unreadHeld = false;
+                }
+                else
+                    return std::nullopt;
+                entries.push_back(e);
+            }
+            return unreadHeld ? std::nullopt : std::optional(std::move(entries));
+        }
+
+        // The usual time between polls: the middle one.
+        float usualGap(const std::vector<Entry> &entries)
+        {
+            std::vector<float> gaps;
+            float last = -1.0f;
+            for (const Entry &e : entries)
+            {
+                if (!e.poll)
+                    continue;
+                const float ms = std::bit_cast<float>(e.ms);
                 if (last >= 0.0f)
                     gaps.push_back(ms - last);
                 last = ms;
             }
-            else if (std::sscanf(one.c_str(), "U %x", &bits) == 1)
-            {
-                if (unreadHeld)
-                    return std::nullopt;
-                unreadHeld = true;
-                unreadBits = bits;
-                continue;
-            }
-            else if (std::sscanf(one.c_str(), "C %u %x", &p, &bits) == 2)
-            {
-                // After its read, in order, at most one a bit.
-                if (entries.empty() || entries.back().poll || entries.back().presses >= 16u || p >= 16u)
-                    return std::nullopt;
-                Entry &read = entries.back();
-                read.press[read.presses++] = {static_cast<uint8_t>(p), bits};
-                continue;
-            }
-            else if (std::sscanf(one.c_str(), "R %x %u %u %u %u", &p, &a[0], &a[1], &a[2], &a[3]) == 5)
-            {
-                e.pressed = static_cast<uint16_t>(p);
-                for (size_t i = 0; i < 4u; ++i)
-                    e.axes[i] = static_cast<uint8_t>(a[i]);
-                e.hasUnread = unreadHeld;
-                e.unread = unreadBits;
-                unreadHeld = false;
-            }
-            else
-                return std::nullopt;
-            entries.push_back(e);
-        }
-        if (unreadHeld)
-            return std::nullopt;
-        float period = 16.667f;
-        if (!gaps.empty())
-        {
+            if (gaps.empty())
+                return 16.667f;
             const auto middle = gaps.begin() + static_cast<std::ptrdiff_t>(gaps.size() / 2u);
             std::nth_element(gaps.begin(), middle, gaps.end());
-            period = *middle;
+            return *middle;
         }
+    }
+
+    std::optional<std::string> pack(const std::string &text)
+    {
+        size_t header = 0u;
+        while (header < text.size() && text[header] == '#')
+        {
+            const size_t end = text.find('\n', header);
+            if (end == std::string::npos)
+                return std::nullopt;
+            header = end + 1u;
+        }
+        const auto parsed = read(text, header);
+        if (!parsed)
+            return std::nullopt;
+        const std::vector<Entry> &entries = *parsed;
+        const float period = usualGap(entries);
 
         std::string out(kMagic, sizeof kMagic);
-        put(out, at);
-        out.append(text, 0u, at);
+        put(out, header);
+        out.append(text, 0u, header);
         out.append(reinterpret_cast<const char *>(&period), 4u);
         put(out, entries.size());
         bool lastPoll = false, polled = false;
@@ -277,15 +283,25 @@ namespace gh2::run_pack
         }
         if (m_bad)
             return false;
-        const auto first = [this](size_t c) { return m_columns[c].at < m_columns[c].end ? number(m_columns[c]) : kNever; };
         m_blockLeft = kBlock;
-        m_turns = first(0);
-        m_toButtons = first(2);
-        const uint64_t axes = first(3);
+        m_turns = next(0u);
+        m_toButtons = next(2u);
+        nextAxes();
+        m_toPresses = next(4u);
+        return true;
+    }
+
+    uint64_t Reader::next(size_t column)
+    {
+        Bytes &from = m_columns[column];
+        return from.at < from.end ? number(from) : kNever;
+    }
+
+    void Reader::nextAxes()
+    {
+        const uint64_t axes = next(3u);
         m_toAxes = axes == kNever ? kNever : axes >> 4u;
         m_axesChanged = axes & 15u;
-        m_toPresses = first(4);
-        return true;
     }
 
     bool Reader::next(Entry &out)
@@ -294,12 +310,11 @@ namespace gh2::run_pack
             return false;
         ++m_read;
         --m_blockLeft;
-        const auto more = [this](size_t c) { return m_columns[c].at < m_columns[c].end ? number(m_columns[c]) : kNever; };
         bool poll = !m_lastPoll;
         if (m_turns == 0u)
         {
             poll = m_lastPoll;
-            m_turns = more(0);
+            m_turns = next(0u);
         }
         else if (m_turns != kNever)
             --m_turns;
@@ -315,7 +330,7 @@ namespace gh2::run_pack
         if (m_toButtons != kNever && --m_toButtons == 0u)
         {
             m_pad.pressed ^= static_cast<uint16_t>(number(m_columns[2]));
-            m_toButtons = more(2);
+            m_toButtons = next(2u);
         }
         if (m_toAxes != kNever && --m_toAxes == 0u)
         {
@@ -327,9 +342,7 @@ namespace gh2::run_pack
                     else
                         m_pad.axes[a] = static_cast<uint8_t>(m_pad.axes[a] + *m_columns[3].at++);
                 }
-            const uint64_t axes = more(3);
-            m_toAxes = axes == kNever ? kNever : axes >> 4u;
-            m_axesChanged = axes & 15u;
+            nextAxes();
         }
         out = m_pad;
         if (m_toPresses != kNever && --m_toPresses == 0u)
@@ -348,7 +361,7 @@ namespace gh2::run_pack
                     out.press[i].ms = relative();
                     ++out.presses;
                 }
-            m_toPresses = more(4);
+            m_toPresses = next(4u);
         }
         return !m_bad;
     }

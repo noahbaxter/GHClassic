@@ -157,11 +157,16 @@
    }
 }
 
-{func streak_counter_enter
-   {streak_counter_room}
+; No streak, and a full combo still possible: a song from its start.
+{func streak_counter_clear
    {set $streak_counter_band 0}
    {set $streak_counter_broken0 FALSE}
    {set $streak_counter_broken1 FALSE}
+}
+
+{func streak_counter_enter
+   {streak_counter_room}
+   {streak_counter_clear}
    {set $streak_counter_display1 {hud find streak_counter1}}
    ; A second only in Face-Off and Pro Face-Off, whatever else the HUD holds.
    {set $streak_counter_display2 {if_else {ghc_multi_mode} {hud find streak_counter2} 0}}

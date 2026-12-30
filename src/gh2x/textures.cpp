@@ -90,8 +90,8 @@ namespace gh2
             std::vector<Added> cells;
         };
 
-        // The letters and digits our Font has and theirs lacks (the 360 HUD's
-        // rokk has no 0 or 3 to 9) added to theirs from the traced font, in
+        // The letters, digits and crown our Font has and theirs lacks (the 360
+        // HUD's rokk has no 0 or 3 to 9) added to theirs from the traced font, in
         // free cells of its grid, each measured as Harmonix's tool measured
         // the rest (SetCharInfo 0x1f9c88: the inked columns, width and advance
         // alike). A full grid grows both ways, its old cells keeping the top
@@ -106,8 +106,8 @@ namespace gh2
             for (const char c : own->chars)
             {
                 const bool alnum = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
-                if (alnum && their->chars.find(c) == std::string::npos && missing.find(c) == std::string::npos &&
-                    vector_fonts::glyph(name, static_cast<uint8_t>(c)))
+                if ((alnum || c == kCrownGlyph) && their->chars.find(c) == std::string::npos &&
+                    missing.find(c) == std::string::npos && vector_fonts::glyph(name, static_cast<uint8_t>(c)))
                     missing += c;
             }
             if (missing.empty())

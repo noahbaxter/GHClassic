@@ -1,0 +1,33 @@
+; A career song entered after quickplay was set to bass, No Fail and 150%:
+; it plays and is filed as the career's own guitar at full speed.
+#include common/first_boot.dta
+(device guitar)
+(press green guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{gamecfg set mode quickplay}
+{custom instrument bass}
+{no_fail 1}
+{song_speed set 150}
+{game set_song shoutatthedevil}
+{ghc_route_part}
+(expect {gamecfg get_track_sym 0} bass)
+{gamecfg set mode career}
+{campaign set_profile_slot 0}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(expect {gamecfg get_track_sym 0} guitar)
+(expect {song_speed playing} 100)
+(wait_until {> {taskmgr seconds} 5} 60)
+; The song stands after a jump until it is paused and let go.
+{beatmatch jump 190000}
+{game set_paused TRUE}
+(wait 0.5)
+{game set_paused FALSE}
+(wait_screen endgame_screen 120)
+(expect {> {best score shoutatthedevil expert 0 career guitar} 0} 1)
+(expect {best score shoutatthedevil expert 0 career bass} 0)
+(quit)

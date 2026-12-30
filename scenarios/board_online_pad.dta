@@ -1,0 +1,35 @@
+; A gamepad's run against a dev service (see board_online_play): a few real
+; button presses on expert, then nobody plays and No Fail lets the song run to
+; its end, so the run is on the gamepad's board of failed runs. The service
+; judges it with the pad's auto strum and accepts it, a place of its own.
+; (A clean run takes pad_play.dta's 600 lines of presses; this tests the
+; controller's path, the score is not the point.)
+#include common/board_online_signin_pad.dta
+{no_fail 1}
+{gamecfg set mode quickplay}
+{game set_song jessica}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait 1)
+(hold pad green down)
+(wait 0.08)
+(hold pad green)
+(wait 0.42)
+(hold pad red down)
+(wait 0.08)
+(hold pad red)
+(wait 0.42)
+(hold pad yellow down)
+(wait 0.08)
+(hold pad yellow)
+(wait 0.42)
+(hold pad green red down)
+(wait 0.08)
+(hold pad green red)
+(wait 0.42)
+(wait_screen endgame_screen 600)
+(wait_until {> {ghc_board_place 0} 0} 120)
+(expect {ghc_board_place 0} 1)
+(quit)

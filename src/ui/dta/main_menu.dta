@@ -39,16 +39,8 @@
       ; in the 80s': right under Options' right end, as GH1's, but in GH2's
       ; drawn in from the monster at its right.
       (quit_place ((gh1 (-4 -14)) (gh2 (44 -14)) (gh2x (44 -14)) (gh80s (35 -26))))
-      ; The build's version ($ghc_version, menus.cpp): a copy of the help
-      ; bar's text, drawn with the menu but placed from the help bar's group,
-      ; which gives it the help bar's size and faces it to the menu's light
-      ; (placed from the poster it comes out dim and narrow). Its right end
-      ; at the top right corner, above the poster's tape.
-      (version_x 290)
-      (version_z 245)
       (enter
          {$this add_quit}
-         {$this add_version}
          ; Out of quickplay (quickplay_pickers.dta), whose venue may be another
          ; game's: GH2's again.
          {campaigns venues_from {campaigns live}}
@@ -119,23 +111,6 @@
             }
          }
       )
-      (add_version
-         {if {! {exists version.txt}}
-            {do
-               ($group {main_options.btn get trans_parent})
-               ($help {{helpbar loaded_dir} find help_bar.txt})
-               {new Text version.txt}
-               {version.txt copy $help 0}
-               {version.txt set trans_parent {$help get trans_parent}}
-               {version.txt set_local_pos [version_x] 0 [version_z]}
-               {version.txt set_align 20} ; kTopRight
-               {version.txt set_wrap_width 10000} ; one line, however long
-               {version.txt set_text $ghc_version}
-               {$group insert (objects {$group size objects}) version.txt}
-               {{$this loaded_dir} sync_objects}
-            }
-         }
-      )
       (SELECT_START_MSG
          {switch $component
             (main_career.btn
@@ -158,7 +133,7 @@
             (main_quickspin.btn
                {gamecfg set mode quickplay}
                {set $ghc_qp_row ghc_play.btn}
-               {ui goto_screen ghc_qp_setup_screen}
+               {ui goto_screen {ghc_signin_then ghc_qp_setup_screen}}
             )
             (main_multiplayer.btn {ui goto_screen multi_screen})
             (main_tutorial.btn {ui goto_screen training_screen})
@@ -185,7 +160,8 @@
          }
       )
       (reset_player_settings
-         {{game get_player_config 0} set_difficulty kDifficultyMedium}
+         ; The last played, the profile's (players.cpp).
+         {{game get_player_config 0} set_difficulty {ghc_profile difficulty 0}}
          {game set_venue small2}
          {game set_song_index 0}
          {game set_character {campaigns first_character} TRUE}
@@ -237,10 +213,11 @@
 ; A screen takes its panels as it is typed: the hub's guitarist's
 ; (preshow_guitarist.dta, read later) made first.
 {if {! {exists ghc_preshow_char}} {new CharsysPanel ghc_preshow_char}}
+{if {! {exists ghc_players_panel}} {new GHPanel ghc_players_panel}}
 {retype main_screen
    (
       ; The hub's guitarist loading behind it (ghc_preshow_preload).
-      (panels meta main_panel ghc_dim_panel dialog ghc_profile_panel helpbar ghc_pick_panel fade_panel
+      (panels meta main_panel ghc_dim_panel dialog ghc_profile_panel ghc_players_panel helpbar ghc_pick_panel fade_panel
          ghc_preshow_char)
       (focus main_panel)
       (access_all {main_panel reset_player_settings})
@@ -258,17 +235,13 @@
          ; Song speed is quickplay's and practice's alone.
          {song_speed set 100}
          {$this ghc_help}
-         ; Who holds each seat, in the corner (profiles.dta), where a
-         ; controller's Start joins.
-         {ghc_profile_panel set badges TRUE}
-         {ghc_profile_panel paint_badges}
+         ; A controller's Start joins (profiles.dta).
          {ghc_profile joins 1}
+         {ghc_user_enter $this}
       )
       (exit
          {ghc_profile joins 0}
          {ghc_profile_panel leave}
-         {ghc_profile_panel set badges FALSE}
-         {ghc_profile_panel paint_badges}
       )
       ; A player's menu puts up its own help bar (profiles.dta).
       (ghc_help_set ($array) {helpbar set_display $array})

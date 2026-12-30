@@ -44,6 +44,10 @@
 #include <thread>
 #include <vector>
 
+#ifdef __APPLE__
+extern "C" void ghc_no_window_restore(void); // no_window_restore.m
+#endif
+
 namespace gh2
 {
     namespace
@@ -802,6 +806,7 @@ namespace gh2
         // features it lists as information at every start. One set in the
         // environment stays.
         setenv("MVK_CONFIG_LOG_LEVEL", "2", 0);
+        ghc_no_window_restore();
 #endif
         if (!SDL_Init(SDL_INIT_VIDEO))
         {

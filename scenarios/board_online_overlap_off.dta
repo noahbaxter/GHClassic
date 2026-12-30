@@ -1,0 +1,22 @@
+; A signed-in player's song with SP OVERLAP off, against a dev service (see
+; board_online_play): the boards are played with it on, so the run is not sent,
+; and neither the save icon nor the newspaper says anything of a board.
+(setting star_power_overlap false)
+#include common/board_online_signin.dta
+{run_overlay on}
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{song_speed set 200}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {>= {player0 score} 24000} 180)
+(expect {run_overlay voided} 0)
+(wait_screen endgame_screen 600)
+(wait 1.5)
+; -1: nothing to say (run_log.cpp's s_place).
+(expect {ghc_board_place 0} -1)
+(shot online_overlap_off)
+(quit)

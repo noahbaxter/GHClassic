@@ -154,6 +154,18 @@ namespace gh2::guitar
             }
         }
 
+        // PlayerMatcher::Poll sends the message of the lane Hit (0x115c40)
+        // left at +0x48, while +0x4c counts down, from a table of five a
+        // player. An open's lane is -1, off the table's front for the first
+        // player: no message.
+        struct MatcherPollTag;
+        void onMatcherPoll(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
+        {
+            const uint32_t matcher = GPR_U32(ctx, 4);
+            if (load<int32_t>(rdram, matcher + 0x48u) < 0)
+                store<uint32_t>(rdram, matcher + 0x4cu, 0u);
+        }
+
         // GameGemList::WillBeNoStrum(const MultiGemInfo &), 0x24d360, GH1's
         // in its place under GH1's engine (gameplay/engine/gh1/watcher.cpp).
         PS2Runtime::RecompiledFunction s_willBeNoStrum = nullptr;
@@ -168,7 +180,7 @@ namespace gh2::guitar
             }
             if (s_loading && s_loading->hopoThreshold)
                 guest::GameGemList(rdram, GPR_U32(ctx, 4)).setHopoThreshold(static_cast<int32_t>(*s_loading->hopoThreshold));
-            s_willBeNoStrum(rdram, ctx, runtime);
+            callOriginal(rdram, ctx, runtime, s_addresses->willBeNoStrum, s_willBeNoStrum);
             if (decided & kFlip)
                 SET_GPR_U32(ctx, 2, GPR_U32(ctx, 2) ^ 1u);
         }
@@ -178,6 +190,11 @@ namespace gh2::guitar
                  std::optional<uint32_t> hopoThreshold)
     {
         s_songs[midi] = std::make_shared<const Song>(Song{gems, hopoThreshold});
+    }
+
+    std::string loadingMidi()
+    {
+        return s_loadingMidi;
     }
 
     bool playingCustom()
@@ -257,6 +274,7 @@ namespace gh2::guitar
         EntryHook<LoadTag>::install(runtime, addresses.songDataLoad, onLoad);
         EntryHook<OnGemEndTag>::install(runtime, addresses.songParserOnGemEnd, onGemEnd);
         EntryHook<AddMultiGemTag>::install(runtime, addresses.songDataAddMultiGem, onAddMultiGem);
+        EntryHook<MatcherPollTag>::install(runtime, addresses.playerMatcherPoll, onMatcherPoll);
         replaceKeeping(runtime, addresses.willBeNoStrum, &willBeNoStrum, s_willBeNoStrum);
     }
 }

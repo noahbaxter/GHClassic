@@ -11,6 +11,16 @@
 ; unformatted one cannot come up; they are reworded all the same, so none
 ; can ever name a card.
 
+; The 360's leaderboard screen's, as its disc has them (ui/leaderboards.h).
+(lb_charts_alltime "High Scores")
+(lb_gotolist "GO TO LIST")
+(lb_move_to_top "GO TO TOP")
+(lb_my_position "GO TO MY SCORE")
+(help_tolisting "TO LEADERBOARD")
+(help_onoff "ON/OFF")
+(lb_options "OPTIONS")
+(lb_change "CHANGE")
+
 ; "memory card error"
 (mc_title_error "save file error")
 

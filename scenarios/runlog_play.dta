@@ -1,6 +1,6 @@
 ; A quickplay song on expert played by the scripted guitarist, for
-; run_log to record (GHC_RUNLOG_RECORD) or to replay (GHC_RUNLOG_REPLAY, no
-; guitarist queued). Prints the result either way.
+; run_log to record (GHC_RUNLOG_RECORD, GHC_PAD_PLAY) or to replay
+; (GHC_RUNLOG_REPLAY, no guitarist queued). Prints the result either way.
 #include common/first_boot.dta
 {gamecfg set mode quickplay}
 {game set_song shoutatthedevil}
