@@ -121,9 +121,9 @@
 (expect {lose_panel focus_name} lose_quit_normal.btn)
 (press green)
 
-; Settings: the audio screen's sliders and tick box, the memory card
-; screen's three rows, and a band's two. Out of the career these are the
-; theme's, GH1's.
+; Settings: the audio screen's sliders and tick box, Options without Data
+; Settings, and a band's two rows. Out of the career these are the theme's,
+; GH1's.
 (wait_screen main_screen 60)
 {set $ghc_switch gh1}
 {set $ghc_switch_next main_screen}
@@ -136,11 +136,11 @@
 (wait 2)
 (shot audio_settings)
 (expect {{audio_settings_panel find gs_left_p1.btn} showing} 0)
-{ui goto_screen mem_card_screen}
-(wait_screen mem_card_screen 20)
+{ui goto_screen options_screen}
+(wait_screen options_screen 20)
 (wait 2)
-(shot data_settings)
-(expect {{mem_card_panel find ds_rename.btn} showing} 0)
+(shot options)
+(expect {{options_panel find memory_card.btn} showing} 0)
 {ui goto_screen options_chooseprof_screen}
 (wait_screen options_chooseprof_screen 20)
 (wait 1)

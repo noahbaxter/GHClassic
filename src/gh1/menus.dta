@@ -278,15 +278,6 @@
    (SELECT_START_MSG {ghc_gh1_audio_miss $this $component} kDataUnhandled)
    (update_help_display {ghc_gh1_audio_miss $this none} kDataUnhandled))
 
-; GH1's data settings have rows for a band's name, a new band and deleting
-; one, which are GH2's band screen's.
-(mem_card_panel
-   (needs mem_card)
-   (enter
-      {foreach $o (ds_rename.btn ds_newprof.btn ds_delprof.btn)
-         {{$this find $o} set_showing FALSE}
-         {$this disable {$this find $o}}}))
-
 ; GH1's poster for deleting a band lists eight: the first two are GH2's rows
 ; for one band, named so, and the rest go.
 (manage_band_panel
