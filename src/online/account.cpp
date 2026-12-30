@@ -135,6 +135,7 @@ namespace gh2::account
             save::keepState("online", key(profile, "pid"), got->pid);
             save::keepState("online", key(profile, "number"), std::to_string(got->number));
             save::keepState("online", key(profile, "name"), got->name);
+            setAsk(profile, false);
             // A first sign-in sent this profile's name; one signing in again
             // gets whatever it has had since.
             if (!got->name.empty() && profiles.names[static_cast<size_t>(profile)] != got->name)
@@ -172,6 +173,16 @@ namespace gh2::account
         if (s_attempt.profile == profile)
             cancel();
         ++s_version;
+    }
+
+    bool ask(int profile)
+    {
+        return !linked(profile) && save::state("online", key(profile, "ask")) != "no";
+    }
+
+    void setAsk(int profile, bool ask)
+    {
+        save::keepState("online", key(profile, "ask"), ask ? "" : "no");
     }
 
     bool anySignedIn()
@@ -240,6 +251,7 @@ namespace gh2::account
             {
                 s_confirmProfile = -1;
                 unlink(profile);
+                setAsk(profile, false);
             }
             else
             {

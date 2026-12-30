@@ -483,13 +483,16 @@ namespace gh2::board_client
         }
 
         // The profile on this session signed out, the service having turned it
-        // away: the row offers SIGN IN again, and its runs wait for it. One
-        // that has signed in anew since is on another.
+        // away: the row offers SIGN IN again, the menus ask about it, and its
+        // runs wait for it. One that has signed in anew since is on another.
         void signOut(const std::string &token)
         {
             for (int profile = 0; profile < save::kProfiles; ++profile)
                 if (const auto has = account::linked(profile); has && has->token == token)
+                {
                     account::unlink(profile);
+                    account::setAsk(profile, true);
+                }
         }
 
         // Up to `most`, another on every machine: what spreads their retries.

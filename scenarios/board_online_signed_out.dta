@@ -26,4 +26,20 @@
 (expect {ghc_board_place 0} -4)
 (expect {ghc_profile signed_in 0} 0)
 (shot newspaper)
+; Quickplay asks it to sign in on the way in, once.
+(expect {ghc_profile signin_ask 0} 1)
+{ui goto_screen main_screen}
+(wait_screen main_screen 20)
+(wait 1)
+{main_panel set_focus {main_panel find main_quickspin.btn}}
+(wait 0.2)
+(press green guitar)
+(wait_screen ghc_signin_screen 10)
+(wait 1.5)
+(shot ask_signed_out)
+(expect {ghc_profile signin_ask 0} 0)
+(press red guitar)
+(wait_screen ghc_qp_setup_screen 10)
+(wait 2)
+(expect {{ghc_players_panel find seat_light0_left.mesh} showing} 0)
 (quit)

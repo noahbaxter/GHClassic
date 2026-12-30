@@ -133,7 +133,7 @@
             (main_quickspin.btn
                {gamecfg set mode quickplay}
                {set $ghc_qp_row ghc_play.btn}
-               {ui goto_screen ghc_qp_setup_screen}
+               {ui goto_screen {ghc_signin_then ghc_qp_setup_screen}}
             )
             (main_multiplayer.btn {ui goto_screen multi_screen})
             (main_tutorial.btn {ui goto_screen training_screen})

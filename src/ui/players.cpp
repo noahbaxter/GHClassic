@@ -190,6 +190,9 @@ namespace gh2
         //   press; {ghc_profile signin_version} a number that changes when the
         //   row should be drawn again. {ghc_profile signed_in <seat>}: whether
         //   it is.
+        // {ghc_profile signin_ask <seat>}: 1 if it is to be asked to sign in
+        //   (online/account.h), 0 for a guest; {ghc_profile signin_asked
+        //   <seat>}: it has been.
         // {ghc_profile drop <seat>}: its player signs out and drops out.
         // {ghc_profile joined <menu>}: a seat taken by another controller
         //   since the last call, on Multiplayer's screen or, with <menu> 1,
@@ -280,6 +283,15 @@ namespace gh2
                 const auto mine = save::seatProfile(n);
                 return number(mine && account::linked(*mine) ? 1 : 0);
             }
+            if (op == "signin_ask" || op == "signin_asked")
+            {
+                const auto mine = save::seatProfile(n);
+                if (op == "signin_ask")
+                    return number(mine && account::ask(*mine) ? 1 : 0);
+                if (mine)
+                    account::setAsk(*mine, false);
+                return {};
+            }
             if (op == "signin_text" || op == "signin_press")
             {
                 const auto mine = save::seatProfile(n);
@@ -296,6 +308,10 @@ namespace gh2
             {
                 if (const auto row = profiles.free())
                 {
+                    // Nothing of the one there before, deleted or lost with its save.
+                    if (account::linked(*row))
+                        account::unlink(*row);
+                    account::setAsk(*row, true);
                     save::nameProfile(*row, call.text(3));
                     save::keepSeatProfile(n, row);
                 }
@@ -528,6 +544,9 @@ namespace gh2
         locale::add("ghc_delete_profile_msg", "Are you sure you want to delete this profile?");
         locale::add("ghc_delete_band", "DELETE BAND");
         locale::add("ghc_delete_band_msg", "Are you sure you want to delete this band?");
+        locale::add("ghc_signin_ask", "Sign in to the online leaderboards?");
+        locale::add("ghc_signin_waiting", "Continue in your browser.");
+        locale::add("ghc_signin_no", "NOT NOW");
         // GH2's own (locale.dta's no_profile and duplicate_profile), of profiles.
         locale::add("ghc_no_profile", "NO PROFILE");
         locale::add("ghc_no_profile_msg", "Please enter a PROFILE NAME.");

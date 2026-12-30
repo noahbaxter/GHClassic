@@ -29,6 +29,11 @@ namespace gh2::account
     std::optional<Linked> linked(int profile);
     // Signed out of the service on this profile (its session is forgotten).
     void unlink(int profile);
+
+    // Whether to ask this profile to sign in: once ever, and once more each
+    // time the service, not the player, signs it out.
+    bool ask(int profile);
+    void setAsk(int profile, bool ask);
     bool anySignedIn();
     // The service's name for this player, which its profile takes unless it is
     // no longer called `was`, as it was when the service was asked.

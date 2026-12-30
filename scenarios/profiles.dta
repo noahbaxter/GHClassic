@@ -47,6 +47,10 @@
 (shot name)
 {{nameprof_panel find profile.ten} set_text "Alpha"}
 (press start guitar)
+; Each new one's asked about the leaderboards (signin_question.dta): not now.
+(wait_screen ghc_signin_screen 10)
+(wait 1)
+(press red guitar)
 (wait_screen main_screen 10)
 (wait 1)
 (expect {ghc_profile named 0} 1)
@@ -126,6 +130,9 @@
 (wait_screen ghc_nameprofile_screen 10)
 {{nameprof_panel find profile.ten} set_text "Beta"}
 (press start guitar)
+(wait_screen ghc_signin_screen 10)
+(wait 1)
+(press red guitar)
 (wait_screen main_screen 10)
 (wait 0.5)
 (expect {ghc_profile name 0} Beta)
@@ -220,6 +227,9 @@
 (expect {{nameprof_panel find profile.ten} get_text} "")
 {{nameprof_panel find profile.ten} set_text "Beta"}
 (press start guitar)
+(wait_screen ghc_signin_screen 10)
+(wait 1)
+(press red guitar)
 (wait_screen main_screen 10)
 (wait 0.5)
 (expect {ghc_profile name_of 1} Beta)

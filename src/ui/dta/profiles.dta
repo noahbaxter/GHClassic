@@ -404,6 +404,7 @@
             }
          }
          {if {< [seat] 0} {$this join}}
+         {if {ghc_on_screen ghc_signin_screen} {ghc_signin_screen watch}}
          ; A sign-in moving on: its row and the ladder's under it, the podium
          ; and the name, which the service can change.
          {if {&& [poster] {>= [seat] 0} {!= {ghc_profile signin_version} [signin_seen]}}
@@ -964,6 +965,7 @@
 {set $ghc_no_user_menu
    (splash_screen main_screen multi_screen game_screen practice_game_screen ghc_practice_again_screen
       ghc_user_screen ghc_profile_screen ghc_nameprofile_screen ghc_delete_screen ghc_profile_error_screen
+      ghc_signin_screen
       ghc_fret_colors_screen ghc_controllers_screen ghc_pause_controllers_screen ghc_practice_controllers_screen
       pause_screen pract_pause_screen pause_settings_screen ghc_practice_settings_screen
       pause_audio_settings_screen ghc_practice_audio_screen pause_video_settings_screen ghc_practice_video_screen
@@ -977,7 +979,8 @@
 ; whose menu led there, -1 for none, $ghc_user_under the screen it was over,
 ; $ghc_user_in whether a row's screen has come up yet.
 {set $ghc_user_inner
-   (ghc_fret_colors_screen ghc_profile_screen ghc_nameprofile_screen ghc_profile_error_screen ghc_delete_screen)
+   (ghc_fret_colors_screen ghc_profile_screen ghc_nameprofile_screen ghc_profile_error_screen ghc_delete_screen
+      ghc_signin_screen)
 }
 {set $ghc_user_from -1}
 {set $ghc_user_under 0}
@@ -1264,6 +1267,8 @@
          {$this show $seat $back $next}
          {set [joining] TRUE}
       )
+      ; A profile picked or named: P1's asked first about signing in.
+      (go_on {ui goto_screen {if_else {== [seat] 0} {ghc_signin_then [next_screen]} [next_screen]}})
       (enter
          {ghc_profile hold 1}
          ; Whose it is, where another plays.
@@ -1317,7 +1322,7 @@
                )
                ({ghc_profile named $row}
                   {ghc_profile pick [seat] $row}
-                  {ui goto_screen [next_screen]}
+                  {$this go_on}
                )
                (TRUE
                   {ghc_nameprofile_screen show -1 $this}
@@ -1403,7 +1408,7 @@
                (TRUE
                   {ghc_profile make {ghc_profile_screen get seat} $name}
                   {ghc_select}
-                  {ui goto_screen {ghc_profile_screen get next_screen}}
+                  {ghc_profile_screen go_on}
                )
             }
          }
@@ -1460,6 +1465,197 @@
       (SELECT_START_MSG {if {== $component {dialog find dl_button1.btn}} {ui pop_screen}})
    )
 }
+; A question on GH2's popup poster, put up and taken down as its screen (which
+; lists dialog and ghc_profile_panel) enters and exits: <no> picked first, <yes>
+; lifted off it, the dialog's own height kept to put back.
+{set $ghc_ask_lift 10}
+{set $ghc_ask_z none}
+{func ghc_ask_up ($title $message $yes $no)
+   {ghc_profile_panel gone}
+   {ghc_profile_panel plain}
+   {foreach $b (dl_button1.btn dl_button2.btn)
+      {do
+         ($btn {dialog find $b})
+         {$btn set_showing TRUE}
+         {$btn set_state kNormal}
+         {$btn set_text {if_else {== $b dl_button1.btn} $yes $no}}
+      }
+   }
+   {do
+      ($x 0) ($y 0) ($z 0)
+      ($btn {dialog find dl_button1.btn})
+      {$btn get_local_pos $x $y $z}
+      {if {== $ghc_ask_z none} {set $ghc_ask_z $z}}
+      {$btn set_local_pos $x $y {'+' $ghc_ask_z $ghc_ask_lift}}
+   }
+   {dialog set_focus {dialog find dl_button2.btn}}
+   {{dialog find dl_button2.btn} set_state kFocused}
+   {{dialog find dl_title.lbl} set_text $title}
+   {{dialog find dl_message.lbl} set_text $message}
+   {helpbar set_display ((fret1 help_select) (fret2 help_back) (strum help_updown))}
+}
+{func ghc_ask_down
+   {ghc_profile_panel hide}
+   {do
+      ($x 0) ($y 0) ($z 0)
+      ($btn {dialog find dl_button1.btn})
+      {$btn get_local_pos $x $y $z}
+      {$btn set_local_pos $x $y $ghc_ask_z}
+   }
+}
+; P1's profile asked to sign in to the leaderboards (online/account.h): once
+; ever, as it is first picked, and once more each time the service signs it
+; out, on the way in to quickplay. {ghc_signin_then <screen>} is where to go
+; for <screen>: this, leading on there, if it is to be asked, else <screen>.
+; SIGN IN is the poster's row (ghc_profile signin_text), and signed in it
+; goes on by itself.
+{func ghc_signin_then ($next)
+   {if_else {ghc_profile signin_ask 0}
+      {do {ghc_signin_screen set next $next} ghc_signin_screen}
+      $next
+   }
+}
+{if {! {exists ghc_signin_screen}} {new GHScreen ghc_signin_screen}}
+{retype ghc_signin_screen
+   (
+      (panels meta dialog ghc_profile_panel helpbar)
+      (focus dialog)
+      (allow_back FALSE)
+      (animate_transition FALSE)
+      (next main_screen)
+      (said "")
+      (enter
+         {ghc_profile hold 1}
+         {ghc_ask_up ghc_profile_board ghc_signin_ask yes ghc_signin_no}
+         {set [stock] ()}
+         {resize [stock] 0}
+         {foreach $l [layout] {push_back [stock] {$this height {elem $l 0} {elem $l 1}}}}
+         {do
+            ($m {dialog find dl_message.lbl})
+            {set [stock_size] {$m get text_size}}
+            {set [stock_wrap] {$m get wrap_width}}
+            {$m set wrap_width [wrap]}
+            {$m set text_size [size]}
+         }
+         {$this lay_out}
+         {ghc_profile signin_asked 0}
+         {set [said] "SIGN IN"}
+         {{dialog find dl_button1.btn} set text_token [said]}
+      )
+      ; The whole poster in view, no title, the message under
+      ; the face and the rows close under it: each one's height and the
+      ; message's size, and the dialog's own, put back as it goes.
+      (layout ((dl_message.lbl 32) (dl_button1.btn -118) (dl_button2.btn -154)))
+      (size 26)
+      (wrap 270)
+      (stock ())
+      (stock_size 0)
+      (stock_wrap 0)
+      (height
+         ($label $z)
+         {do
+            ($o {dialog find $label})
+            ($x 0) ($y 0) ($was 0)
+            {$o get_local_pos $x $y $was}
+            {$o set_local_pos $x $y $z}
+            $was
+         }
+      )
+      (lay_out
+         {foreach $l [layout] {$this height {elem $l 0} {elem $l 1}}}
+         {{dialog find dl_title.lbl} set_showing FALSE}
+         {{dialog find dialog.view} set_local_scale 0.8 0.8 0.8}
+      )
+      (TRANSITION_COMPLETE_MSG
+         {ghc_profile_panel plain}
+         {$this lay_out}
+         {{dialog find dl_button2.btn} set_showing {! [waiting]}}
+      )
+      (exit
+         {ghc_profile hold 0}
+         {foreach_int $i 0 {size [layout]} {$this height {elem {elem [layout] $i} 0} {elem [stock] $i}}}
+         {{dialog find dl_message.lbl} set wrap_width [stock_wrap]}
+         {{dialog find dl_message.lbl} set text_size [stock_size]}
+         {$this across 0}
+         {ghc_ask_down}
+         ; The main menu has the dialog too, down till Start, and a panel
+         ; both screens have is not entered again.
+         {ghc_dialog_show FALSE}
+      )
+      ; Each poll of ghc_profile_panel.
+      (watch
+         {do
+            ($now {ghc_profile signin_text 0})
+            {cond
+               ({ui in_transition} 0)
+               ({ghc_profile signed_in 0} {ui goto_screen [next]})
+               ({!= $now [said]}
+                  {set [said] $now}
+                  {{dialog find dl_button1.btn} set text_token $now}
+                  {$this wait_up [waiting]}
+                  {if [waiting] {$this count}}
+               )
+               ([waiting] {$this count})
+            }
+         }
+      )
+      (waiting {== {ghc_profile signin_text 0} "SIGNING IN..."})
+      ; One to three dots, one more each half second, the first held where it
+      ; is with all three: half a dot's width for each one short.
+      (dot 6)
+      (count
+         {do
+            ($more {mod {int {* 2 {taskmgr ui_seconds}}} 3})
+            {{dialog find dl_button1.btn} set text_token {elem ("." ".." "...") $more}}
+            {$this across {* [dot] {'-' $more 2}}}
+         }
+      )
+      ; The first row $x from the poster's middle.
+      (across
+         ($x)
+         {do
+            ($btn {dialog find dl_button1.btn})
+            ($was 0) ($y 0) ($z 0)
+            {$btn get_local_pos $was $y $z}
+            {$btn set_local_pos $x $y $z}
+         }
+      )
+      ; While the browser has it, the dots alone, red the way back to the
+      ; question.
+      (wait_up
+         ($on)
+         {do
+            ($no {dialog find dl_button2.btn})
+            {{dialog find dl_message.lbl} set_text {if_else $on ghc_signin_waiting ghc_signin_ask}}
+            {$no set_showing {! $on}}
+            {$no set_state {if_else $on kDisabled kNormal}}
+         }
+         {if {! $on} {$this across 0}}
+         {if_else $on
+            {helpbar set_display ((fret2 help_back))}
+            {helpbar set_display ((fret1 help_select) (fret2 help_back) (strum help_updown))}
+         }
+      )
+      (SELECT_START_MSG
+         {cond
+            ({!= $component {dialog find dl_button1.btn}} {ui goto_screen [next]})
+            ({! [waiting]} {ghc_profile signin_press 0})
+         }
+         kDataUnhandled
+      )
+      (BUTTON_DOWN_MSG
+         {cond
+            ({!= $player_num 0} TRUE)
+            ({== $button kPad_Tri}
+               {ghc_back}
+               {if_else [waiting] {ghc_profile signin_press 0} {ui goto_screen [next]}}
+               TRUE
+            )
+            (TRUE kDataUnhandled)
+         }
+      )
+   )
+}
 ; Deleting a profile or a band, yes or no, no first: {ghc_delete_screen ask
 ; <profile|band> <row> <name> <back>}, back to <back> either way.
 {if {! {exists ghc_delete_screen}} {new GHScreen ghc_delete_screen}}
@@ -1473,9 +1669,6 @@
       (row 0)
       (name "")
       (back ghc_profile_screen)
-      ; YES lifted off NO by this, the dialog's own height kept to put back.
-      (yes_lift 10)
-      (yes_z none)
       (ask
          ($kind $row $name $back)
          {set [kind] $kind}
@@ -1486,41 +1679,14 @@
       )
       (enter
          {if {== [kind] profile} {ghc_profile hold 1}}
-         {ghc_profile_panel gone}
-         {ghc_profile_panel plain}
-         {foreach $b (button1 button2)
-            {do
-               ($btn {dialog find {sprint "dl_" $b ".btn"}})
-               {$btn set_showing TRUE}
-               {$btn set_state kNormal}
-               {$btn set_text {if_else {== $b button1} yes no}}
-            }
-         }
-         {do
-            ($x 0) ($y 0) ($z 0)
-            ($yes {dialog find dl_button1.btn})
-            {$yes get_local_pos $x $y $z}
-            {if {== [yes_z] none} {set [yes_z] $z}}
-            {$yes set_local_pos $x $y {'+' [yes_z] [yes_lift]}}
-         }
-         {dialog set_focus {dialog find dl_button2.btn}}
-         {{dialog find dl_button2.btn} set_state kFocused}
-         {{dialog find dl_title.lbl} set_text {symbol {sprint ghc_delete_ [kind]}}}
-         {{dialog find dl_message.lbl} set_text {symbol {sprint ghc_delete_ [kind] _msg}}}
+         {ghc_ask_up {symbol {sprint ghc_delete_ [kind]}} {symbol {sprint ghc_delete_ [kind] _msg}} yes no}
          {ghc_profile_panel show_name [name]}
-         {helpbar set_display ((fret1 help_select) (fret2 help_back) (strum help_updown))}
       )
       ; Again once its panels are all in, whichever entered last.
       (TRANSITION_COMPLETE_MSG {ghc_profile_panel plain})
       (exit
          {if {== [kind] profile} {ghc_profile hold 0}}
-         {ghc_profile_panel hide}
-         {do
-            ($x 0) ($y 0) ($z 0)
-            ($yes {dialog find dl_button1.btn})
-            {$yes get_local_pos $x $y $z}
-            {$yes set_local_pos $x $y [yes_z]}
-         }
+         {ghc_ask_down}
       )
       (SELECT_START_MSG
          {cond
