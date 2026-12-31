@@ -105,6 +105,14 @@
    {{dialog find dialog.view} set_showing $on}
    {{{dialog loaded_dir} find light.mesh} set_showing $on}
 }
+; Its poster $size of its own, and the tape that holds it up, which its view
+; does not hold either.
+{func ghc_dialog_scale ($size)
+   {{dialog find dialog.view} set_local_scale $size $size $size}
+   {if {{dialog loaded_dir} exists dl_tape.view}
+      {{dialog find dl_tape.view} set_local_scale $size $size $size}
+   }
+}
 ; Shown for GH2's own screens of it, as it stays loaded, hidden, past those
 ; that have ghc_profile_panel too, which show it themselves.
 {amend dialog
@@ -557,7 +565,7 @@
             {set [name_field] {elem $look 6}}
             {set [mark_x] {elem $look 7}}
          }
-         {{dialog find dialog.view} set_local_scale [poster_size] [poster_size] [poster_size]}
+         {ghc_dialog_scale [poster_size]}
          {ghc_dialog_show TRUE}
          {do
             ($lbl {dialog find dl_title.lbl})
@@ -761,7 +769,7 @@
             {foreach $o (dl_title.lbl dl_message.lbl dl_button1.btn dl_button2.btn)
                {{dialog find $o} set_showing TRUE}
             }
-            {{dialog find dialog.view} set_local_scale 1 1 1}
+            {ghc_dialog_scale 1}
             {ghc_dialog_show TRUE}
          }
       )
@@ -1588,7 +1596,7 @@
       (lay_out
          {foreach $l [layout] {$this height {elem $l 0} {elem $l 1}}}
          {{dialog find dl_title.lbl} set_showing FALSE}
-         {{dialog find dialog.view} set_local_scale 0.8 0.8 0.8}
+         {ghc_dialog_scale 0.8}
       )
       (TRANSITION_COMPLETE_MSG
          {ghc_profile_panel plain}
