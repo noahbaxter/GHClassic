@@ -144,9 +144,11 @@
             ; second; then a moment on black. The music fades on its own
             ; (MetaMusic::Stop ramps it down over a second), not through the
             ; fade's fade_synth, which would take the select sound with it.
-            ; The help bar draws over the fade, so it goes.
+            ; The help bar draws over the fade, so it goes, and the players'
+            ; bar along the top with it.
             (quit.btn
                {helpbar set_display ()}
+               {ghc_players_panel set_showing FALSE}
                {fade_panel start_fade 1 (color 0 0 0) (fade_synth FALSE) (fade_out TRUE)}
                {meta_music stop}
                {script_task (units kTaskUISeconds) (delay 1.2) (script {quit_app})}
