@@ -14,11 +14,13 @@
 #include "milo/objects.h"
 #include "online/board_client.h"
 #include "render/font_bake.h"
+#include "render/vector_fonts.h"
 #include "save/profiles.h"
 #include "script.h"
 #include "settings/settings.h"
 #include "ui/hud_messages.h"
 #include "ui/leaderboards.h"
+#include "ui/text_fit.h"
 
 #include "ps2_runtime_macros.h"
 #include "runtime/host_clock.h"
@@ -179,13 +181,18 @@ namespace gh2::run_overlay
         }
 
         // run_overlay_row's arguments: the name in capitals, and last its text
-        // size, `biggest` or smaller past 11 characters so it ends before the rank.
+        // size, `biggest` or smaller past 11 characters so it ends before the
+        // rank, and its font: rokk, or helveticablack for a name with a
+        // character rokk was never drawn (_, Ö).
         std::string rowText(std::string name, const std::string &score, int rank, int kind, int medal, float biggest = 13.0f)
         {
-            std::transform(name.begin(), name.end(), name.begin(), ::toupper);
-            char size[16];
-            std::snprintf(size, sizeof size, "%.1f",
-                          std::min(biggest, biggest * 11.0f / static_cast<float>(std::max<size_t>(1u, name.size()))));
+            name = text_fit::upper(std::move(name));
+            const bool rokk = std::all_of(name.begin(), name.end(), [](char c)
+                                          { return c == ' ' || vector_fonts::glyph("rokk", static_cast<uint8_t>(c)); });
+            char size[32];
+            std::snprintf(size, sizeof size, "%.1f %s",
+                          std::min(biggest, biggest * 11.0f / static_cast<float>(std::max<size_t>(1u, name.size()))),
+                          rokk ? "rokk" : "helveticablack");
             return "\"" + name + "\" \"" + score + "\" " + std::to_string(rank) + " " + std::to_string(kind) + " " +
                    std::to_string(medal) + " " + size;
         }

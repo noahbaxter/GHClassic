@@ -95,9 +95,8 @@
    {set $ro_joined {'+' $ro_joined 1}}
 }
 
-; A label hung from root $l_root, in font $l_font. The labels' rokk
-; (ui/gen/rokk.milo) lists only 0 to 4 of the digits: numbers are
-; helveticablack.
+; A label hung from root $l_root, in font $l_font: names are rokk
+; (run_overlay_row's $r_font), scores and ranks helveticablack.
 {func run_overlay_label ($l_name $l_size $l_align $l_root $l_font)
    {do
       ($l {new BandLabel $l_name})
@@ -200,8 +199,8 @@
 ; Row $r_i's run: $r_kind 0 someone's, 1 your saved best, 2 you now, 3 a void
 ; run (only why, in red, in the middle); $r_medal
 ; the place its edges are for (1 to 3, else 0); $r_size its name's text
-; size, to fit before the rank.
-{func run_overlay_row ($r_i $r_name $r_score $r_rank $r_kind $r_medal $r_size)
+; size, to fit before the rank, and $r_font its font.
+{func run_overlay_row ($r_i $r_name $r_score $r_rank $r_kind $r_medal $r_size $r_font)
    {do
       ($well
          {if_else {== $r_kind 3} (0.17 0.17 0.18)
@@ -234,6 +233,7 @@
          {set $ro_you_g {elem $well 1}}
          {set $ro_you_b {elem $well 2}}
       }
+      {{hud find {sprint "ro_name" $r_i ".lbl"}} set_type $r_font}
       {{hud find {sprint "ro_name" $r_i ".lbl"}} set color {pack_color {elem $name_c 0} {elem $name_c 1} {elem $name_c 2}}}
       {{hud find {sprint "ro_rank" $r_i ".lbl"}} set color {pack_color {elem $rank_c 0} {elem $rank_c 1} {elem $rank_c 2}}}
       {{hud find {sprint "ro_score" $r_i ".lbl"}} set color {pack_color {elem $score_c 0} {elem $score_c 1} {elem $score_c 2}}}
