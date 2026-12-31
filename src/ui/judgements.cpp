@@ -39,7 +39,7 @@ namespace gh2::judgements
         // middle, two players' under each score meter. Across is as at 16:9,
         // and further out on a narrower screen, as the HUD's meters are.
         constexpr float kIn = 50.0f, kHold = 250.0f, kOut = 100.0f;
-        constexpr float kHeight = 0.065f, kText = 0.05f, kOneX = 0.565f, kOneY = 0.06f, kTwoX = 0.505f, kTwoY = 0.01f;
+        constexpr float kHeight = 0.065f, kText = 0.05f, kOneX = 0.565f, kOneY = 0.08f, kTwoX = 0.505f, kTwoY = 0.01f;
         // Practice's, under its stats and the pause pages in their place, the
         // numbers this far under the label on a dark box as the stats are,
         // its room bright behind them.
@@ -51,9 +51,10 @@ namespace gh2::judgements
         // edge and their height.
         constexpr float kTwoSize = 0.8f, kTwoMeter = 0.37f, kTwoNumbersY = -0.53f;
         // From the label's middle down to the star power tube's top, and
-        // across to the right edge of its glass: the numbers sit as far above
-        // the label as the tube is below it, or just over the tube when alone.
-        constexpr float kTube = 0.16f, kTubeRight = 0.104f, kNearTube = 0.035f;
+        // across to the right edge of its glass: the numbers sit just over the
+        // tube, in room the label leaves with them off too. All of it rises
+        // with the meters on the extended HUD.
+        constexpr float kTube = 0.23f, kTubeRight = 0.104f, kNearTube = 0.035f, kLift = 0.09f;
 
         constexpr int kPlayers = 2;
         struct Popup
@@ -73,6 +74,7 @@ namespace gh2::judgements
         // row is changed, not each frame.
         bool s_shown[kPlayers] = {};
         bool s_ms[kPlayers] = {}; // the offsets, read with them
+        bool s_lifted = false;    // one player's HUD extended, too
         bool storedShown(int seat)
         {
             return save::seatPref(seat, "judgements").value_or(settings::get(settings::kJudgements)) != 0;
@@ -82,6 +84,7 @@ namespace gh2::judgements
         {
             s_shown[seat] = storedShown(seat);
             s_ms[seat] = hud_mode::ms(seat);
+            s_lifted = hud_mode::of(0) == hud_mode::kExtended;
         }
 
         // The game's clock, as menus' repeat is: a recording or a --speed
@@ -189,10 +192,10 @@ namespace gh2::judgements
                 // out on a narrower screen; two players' are where they are.
                 const float wide = two ? 1.0f : 16.0f / 9.0f * across;
                 const float x = (two ? (p == 0 ? -kTwoX : kTwoX) : kOneX) * wide;
-                const float y = two ? kTwoY : s_practice ? kPracticeY : kOneY;
+                const float y = two ? kTwoY : s_practice ? kPracticeY : s_lifted ? kOneY - kLift : kOneY;
                 // The last hit over the song's average: two players', over the
-                // label; one's, on top of the label, else just over the tube,
-                // both ending in MS on the tube glass's right edge.
+                // label; one's, under it and just over the tube, both ending
+                // in MS on the tube glass's right edge.
                 const bool held = s_held >= 0;
                 const Tally song = tally::of(p);
                 if (s_ms[p] && (held || song.hits > 0))
@@ -207,7 +210,7 @@ namespace gh2::judgements
                     const float edge = two ? (p == 0 ? -kTwoMeter : kTwoMeter - 0.135f * narrow) : x + kTubeRight * wide;
                     const float bottom = two          ? kTwoNumbersY
                                          : s_practice ? y + kPracticeNumbers
-                                                      : (shown ? y - kTube : y + kTube - kNearTube) - 3.5f * px;
+                                                      : y + kTube - kNearTube - 3.5f * px;
                     const bool left = two && p == 0;
                     const float lastX = left ? edge : edge - textWidth(last, px, across);
                     const float meanX = left ? edge : edge - textWidth(mean, px, across);
