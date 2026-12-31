@@ -29,6 +29,7 @@ namespace gh2::press_time
 
         const Addresses *s_addresses = nullptr;
         uint64_t s_frame = 0;
+        bool s_joypad = false;  // the BeatMatcher polling is a gamepad's
         bool s_atPress = false; // the checks run for a press, not the frame
 
         struct SameFrame
@@ -59,10 +60,10 @@ namespace gh2::press_time
             bool own = false;
             if (on && watcher.address)
             {
-                const bool guitar = watcher.vtable() == s_addresses->guitarWatcherVtable;
+                const bool joypad = m.joypad();
                 const int port = watcher.player();
                 // A strum on no fret is slot -1.
-                if (strum && guitar)
+                if (strum && !joypad)
                 {
                     float up = 0.0f, down = 0.0f;
                     const bool hasUp = pressAt(port, pad::kUp, now, up), hasDown = pressAt(port, pad::kDown, now, down);
@@ -70,7 +71,7 @@ namespace gh2::press_time
                     ms = hasUp && hasDown ? std::max(up, down) : hasUp ? up : down;
                 }
                 else if (slot >= 0 && slot < 5)
-                    own = pressAt(port, guitar ? pad::kGuitarFrets[slot] : kJoypadFrets[slot], now, ms);
+                    own = pressAt(port, joypad ? kJoypadFrets[slot] : pad::kGuitarFrets[slot], now, ms);
             }
             if (!own)
             {
@@ -155,10 +156,9 @@ namespace gh2::press_time
             static float known = 0.0f;
             if (frame == s_frame && player == watcher.player())
                 return known;
-            const bool guitar = watcher.vtable() == s_addresses->guitarWatcherVtable;
-            uint16_t bits = guitar ? static_cast<uint16_t>(pad::kUp | pad::kDown) : 0u;
+            uint16_t bits = s_joypad ? 0u : static_cast<uint16_t>(pad::kUp | pad::kDown);
             for (int slot = 0; slot < 5; ++slot)
-                bits |= guitar ? pad::kGuitarFrets[slot] : kJoypadFrets[slot];
+                bits |= s_joypad ? kJoypadFrets[slot] : pad::kGuitarFrets[slot];
             frame = s_frame;
             player = watcher.player();
             return known = pressesKnownMs(player, bits, now);
@@ -189,7 +189,11 @@ namespace gh2::press_time
         struct FretUpTag;
         struct NonStrumTag;
         struct PollTag;
-        void onPoll(uint8_t *, R5900Context *, PS2Runtime *) { ++s_frame; }
+        void onPoll(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
+        {
+            ++s_frame;
+            s_joypad = BeatMatcher(rdram, GPR_U32(ctx, 4)).joypad();
+        }
         struct DtorTag;
         void onDtor(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {

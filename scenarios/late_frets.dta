@@ -23,7 +23,8 @@
 {ghc_bot_live late_frets 65}
 {ghc_bot_live guitar}
 (wait_screen endgame_screen 150)
-(expect {ghc_bot_live wait hit} 59 2.5)
-(expect {ghc_bot_live wait miss} 61 2.5)
+; Each press is read up to 2 ms of the song late at the double speed this runs at.
+(expect {ghc_bot_live wait hit} 60 3.5)
+(expect {ghc_bot_live wait miss} 60 3.5)
 (expect {ghc_play count twice} 0)
 (quit)

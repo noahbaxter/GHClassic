@@ -156,6 +156,14 @@ namespace gh2::guest
         float now() const { return get<float>(0xa4u); } // the song's ms this frame
         float lastSwing() const { return get<float>(0xc4u); } // when it last took a strum
         void setLastSwing(float ms) const { set<float>(0xc4u, ms); }
+        // Played on a gamepad's buttons, whatever watcher judges it: its
+        // controller type (SetControllerType's Symbol) is joypad or
+        // joypad_guitar.
+        bool joypad() const
+        {
+            const uint32_t type = get<uint32_t>(0x14u);
+            return type != 0u && load<uint32_t>(rdram, type) == 0x70796f6au; // "joyp"
+        }
 
         // The watcher its swings go to, as TrackWatcher::Swing (0x247f68)
         // finds it: the track's TrackWatcher holds its impl at +0. 0 before

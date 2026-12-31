@@ -337,7 +337,15 @@ namespace gh2::bot_live
                 const bool was = std::any_of(s_hits.begin(), s_hits.end(), [&](const auto &h) { return h.first == gem; });
                 if (was != hit || nearStall(ns.first) || !songAt(ns.first, from) || !songAt(ns.second, to))
                     continue;
-                const auto ms = static_cast<float>(to - from);
+                // The frets' as the game judged them, a hit's or a miss's.
+                double at = 1.0e9;
+                for (const auto &h : s_hits)
+                    if (std::fabs(h.second - to) < std::fabs(at - to))
+                        at = h.second;
+                for (const float miss : s_missMs)
+                    if (std::fabs(miss - to) < std::fabs(at - to))
+                        at = miss;
+                const auto ms = static_cast<float>((std::fabs(at - to) < 30.0 ? at : to) - from);
                 found = hit ? std::max(found, ms) : std::min(found, ms);
             }
             std::cerr << "[bot_live] " << s_waits.size() << " waits, " << (hit ? "longest hit " : "shortest miss ") << found
@@ -578,8 +586,9 @@ namespace gh2::bot_live
             const BeatMatcher matcher(rdram, GPR_U32(ctx, 4));
             const GuitarTrackWatcherImpl track(rdram, matcher.swingWatcher());
             const int p = track.address ? track.player() : -1;
-            const bool pad = track.vtable() == s_addresses->joypadWatcherVtable;
-            if (p < 0 || p >= kPlayers || (!pad && track.vtable() != s_addresses->guitarWatcherVtable))
+            const bool pad = matcher.joypad();
+            if (p < 0 || p >= kPlayers ||
+                (track.vtable() != s_addresses->joypadWatcherVtable && track.vtable() != s_addresses->guitarWatcherVtable))
                 return;
             s_matchers[p] = matcher.address;
             if (s_armed[p].empty())
