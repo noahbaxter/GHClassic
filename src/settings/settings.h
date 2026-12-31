@@ -47,6 +47,7 @@ namespace gh2::settings
         kHighwayLength, // how far up the track a gem first shows: the game's 110
         kDiscPrefer, // kChd or kIso: the image taken when the disc folder has both
         kCheckUpdates, // a newer release offered when the game starts
+        kDiscordStatus, // the song played as the player's status on Discord (online/discord_status.h)
         kBand,       // whose backing band plays: the venue's game's, or one game's everywhere
         kDepthOfField, // the PS2's blur behind what a camera shot looks at
         kBandShadows,  // the band's shadows in GH1's venues: none, the room's as GH1 drew them, or GH2's own

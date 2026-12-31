@@ -1,0 +1,32 @@
+; The Discord status row on Gameplay turns it off and on, and a song played,
+; paused and left goes through. What is sent shows only to a Discord, or
+; one's stand-in, on $TMPDIR/discord-ipc-0 with GHC_DISCORD_STATUS=1.
+#include common/first_boot.dta
+{ui goto_screen game_settings_screen}
+(wait_screen game_settings_screen)
+(wait 1)
+(press up)
+(expect {game_settings_screen focus_name} gm_discord.btn)
+(expect {video discord_status} 1)
+(shot row)
+(press green)
+(wait 8)
+(expect {video discord_status} 0)
+(press green)
+(wait 8)
+(expect {video discord_status} 1)
+{gamecfg set mode quickplay}
+{game set_num_players 1}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set autoplay TRUE}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(wait 12)
+(press start)
+(wait_screen pause_screen 20)
+(wait 12)
+{ui goto_screen main_screen}
+(wait_screen main_screen 60)
+(wait 12)
+(quit)

@@ -37,6 +37,7 @@
       (fullscreen "FULLSCREEN") (vsync "VSYNC") (frame_rate_cap "FRAME CAP")
       (depth_of_field "DEPTH BLUR") (gh1_band_shadows "SHADOWS")
       (engine "ENGINE") (fail_mode "FAIL MODE") (unlock "UNLOCK ALL") (star_power_overlap "SP OVERLAP") (loading "ghc_row_loading")
+      (discord_status "DISCORD STATUS")
       (hud_mode "MODE") (judgements "JUDGEMENTS") (judgement_ms "SHOW OFFSET")
       (ladder "LADDER") (ladder_pin_best "PIN MY BEST")
       (metronome "METRONOME") (note_click "NOTE CLICK") (solo_stems "SOLO STEMS")

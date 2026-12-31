@@ -513,6 +513,7 @@
             (gm_overlap.btn gm_overlap.chk star_power_overlap none)
             (gm_unlock.btn gm_unlock.chk unlock none)
             (gm_loading.btn none loading gm_loading.val)
+            (gm_discord.btn gm_discord.chk discord_status none)
          )
       )
       GHC_LIST_HANDLERS

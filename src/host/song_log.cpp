@@ -96,18 +96,6 @@ namespace gh2::song_log
         uint32_t s_late = 0;
         float s_lateWorst = 0.0f;
 
-        bool playedOn(const std::string &screen)
-        {
-            return screen == "game_screen" || screen == "practice_game_screen";
-        }
-
-        // Its pause menus, their settings and practice's speed picker.
-        bool inSong(const std::string &screen)
-        {
-            return playedOn(screen) || screen.find("pause") != std::string::npos ||
-                   screen == "practice_change_speed_screen";
-        }
-
         // {ghc_song_start <song> <difficulty> <part> <mode> <players> <venue>}
         script::Node startCommand(const script::Call &call)
         {
@@ -194,6 +182,21 @@ namespace gh2::song_log
                 s_outcome = outcome;
             report();
         }
+    }
+
+    bool playedOn(const std::string &screen)
+    {
+        return screen == "game_screen" || screen == "practice_game_screen";
+    }
+
+    bool inSong(const std::string &screen)
+    {
+        // Practice's pages over its song: not its song list, nor the screen
+        // it loads again on.
+        const bool page = screen.rfind("ghc_practice_", 0u) == 0u && screen != "ghc_practice_again_screen" &&
+                          screen != "ghc_practice_selsong_twin_screen";
+        return playedOn(screen) || page || screen.find("pause") != std::string::npos ||
+               screen == "practice_change_speed_screen" || screen == "photo_screen";
     }
 
     void install()

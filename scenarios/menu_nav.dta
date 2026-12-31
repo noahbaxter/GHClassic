@@ -5,15 +5,15 @@
 #include common/first_boot.dta
 (wait 1)
 
-; Up from Gameplay's first row, the engine's (GH1's disc), is its last, the
-; loading screens', then unlock all; down twice is round to the engine.
+; Up from Gameplay's first row, the engine's (GH1's disc), is its last,
+; Discord's, then the loading screens'; down twice is round to the engine.
 {ui goto_screen game_settings_screen}
 (wait_screen game_settings_screen)
 (wait 1)
 (press up)
-(expect {game_settings_screen focus_name} gm_loading.btn)
+(expect {game_settings_screen focus_name} gm_discord.btn)
 (press up)
-(expect {game_settings_screen focus_name} gm_unlock.btn)
+(expect {game_settings_screen focus_name} gm_loading.btn)
 (press down)
 (press down)
 (expect {game_settings_screen focus_name} gm_engine.btn)

@@ -49,6 +49,7 @@
 #include "host/song_log.h"
 #include "host/update.h"
 #include "host/vulkan_frontend.h"
+#include "online/discord_status.h"
 #include "save/save.h"
 #include "dev/cheats.h"
 #include "dev/scenario.h"
@@ -343,6 +344,7 @@ int main(int argc, char *argv[])
     if (!loaded)
         return fail(hostOptions, "could not load the executable from " + discPath.string());
 
+    gh2::discord_status::start(hostOptions.hidden);
     runtime.run();
 
     // Guest threads may still hold host resources; skip static destructors.

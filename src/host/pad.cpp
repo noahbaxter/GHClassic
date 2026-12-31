@@ -23,6 +23,7 @@
 #include "host/log.h"
 #include "host/song_log.h"
 #include "milo/layout.h"
+#include "online/discord_status.h"
 #include "settings/latency.h"
 #include "ui/run_overlay.h"
 #include "ps2_runtime.h"
@@ -266,6 +267,7 @@ namespace gh2
             log::screen(name.c_str());
             song_log::screen(rdram, ctx, runtime, name);
             run_log::screen(name);
+            discord_status::screen(rdram, ctx, runtime, name);
             run_overlay::screen(name);
             songScreen(name == "game_screen" || name == "practice_game_screen" ||
                                name == "ghc_practice_again_screen"
@@ -300,6 +302,7 @@ namespace gh2
         script::addCommand("practice_steps", [](const script::Call &)
                            { return script::Node{static_cast<uint32_t>(takePracticeSteps()), script::kInt}; });
         song_log::install();
+        discord_status::install();
         EntryHook<GotoScreenTag>::install(runtime, addresses.uiGotoScreen, onGotoScreen);
         runtime.replaceFunction(addresses.scePadRead, padRead);
         runtime.replaceFunction(addresses.scePadInfoAct, padInfoAct);

@@ -118,6 +118,7 @@ namespace gh2::settings
             // faster, which only shows with the game run far above 1x.
             {"prefer", Type::kChoice, 0, 1, 1, kChd, "chd iso"},
             {"check_updates", Type::kBool, 0, 1, 1, 1},
+            {"discord_status", Type::kBool, 0, 1, 1, 1},
             {"band", Type::kChoice, 0, 3, 1, kBandVenue, "venue gh2 gh1 gh2x"},
             {"depth_of_field", Type::kBool, 0, 1, 1, 1},
             {"gh1_band_shadows", Type::kChoice, 0, 2, 1, kShadowsGh2, "off classic gh2"},

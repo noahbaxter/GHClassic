@@ -517,6 +517,8 @@ set(GHC_GAME_SOURCES
     src/movie/screen.cpp
     src/online/account.cpp
     src/online/board_client.cpp
+    src/online/discord_ipc.cpp
+    src/online/discord_status.cpp
     src/online/http.cpp
     src/online/loopback.cpp
     src/online/run_file.cpp

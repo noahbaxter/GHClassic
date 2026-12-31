@@ -99,6 +99,7 @@ namespace gh2
                 {"maintain_pitch", settings::kMaintainPitch, {}},
                 {"star_power_overlap", settings::kStarPowerOverlap, {}},
                 {"loading", settings::kLoading, {}},
+                {"discord_status", settings::kDiscordStatus, {}},
                 {"ladder", settings::kLadder, {settings::kLadderOff, settings::kLadderMinimal, settings::kLadderFull}},
                 {"ladder_pin_best", settings::kLadderPinBest, {}},
             };
