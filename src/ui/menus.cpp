@@ -30,20 +30,32 @@ namespace gh2
 
         // GHScreen::OnMsg(ButtonDownMsg): a1 the screen, a2 the message,
         // whose array has the button third and the player fourth. Select is
-        // the player's menu (profiles.dta), which decides where it opens.
+        // the player's menu (profiles.dta), which decides where it opens. A
+        // press that turned to another screen is handled: this screen's own
+        // handlers would run with none current, {ui current_screen} 0, which
+        // a script calling on it stops the game at.
         constexpr int32_t kPadSelect = 8;
+        uint32_t s_uiChanging = 0u;
 
         struct SelectTag;
 
-        void onButtonDown(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        bool onButtonDown(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const EntryArgs args(ctx);
             const uint32_t nodes = load<uint32_t>(rdram, load<uint32_t>(rdram, args.a[2]));
             if (load<int32_t>(rdram, nodes + 0x10u) != kPadSelect)
-                return;
+                return false;
             const int32_t player = load<int32_t>(rdram, nodes + 0x18u);
             script::run(rdram, ctx, runtime, "{ghc_user_press " + std::to_string(player) + "}");
             args.restore(ctx);
+            if (load<uint32_t>(rdram, s_uiChanging) == 0u)
+                return false;
+            // The DataNode it returns, at $a0: 1, an int.
+            store<uint32_t>(rdram, args.a[0], 1u);
+            store<uint32_t>(rdram, args.a[0] + 4u, 0u);
+            SET_GPR_U32(ctx, 2, args.a[0]);
+            leave(ctx);
+            return true;
         }
 
         // {ghc_user_watching <bool>}: whether {ghc_user_watch} runs each
@@ -78,7 +90,8 @@ namespace gh2
 
     void installMenus(PS2Runtime &runtime, const Addresses &addresses)
     {
-        EntryHook<SelectTag>::install(runtime, addresses.ghScreenOnButtonDown, onButtonDown);
+        s_uiChanging = addresses.uiChanging;
+        Override<SelectTag>::install(runtime, addresses.ghScreenOnButtonDown, onButtonDown);
         EntryHook<WatchTag>::install(runtime, addresses.uiManagerPoll, onUiPoll);
         script::addCommand("quit_app", quitApp);
         script::addCommand("ghc_user_watching", userWatching);
