@@ -1,9 +1,10 @@
 ; The custom list's search box (custom/search.h): the help bar's own text and
 ; box (as picker.dta's), just over the help bar. It opens with what it
 ; last had, takes what the keyboard types, and the list is a search's as it
-; is typed. Tab or blue looks in the next of title, artist and album; Enter or
-; green keeps the list, the box staying up with no cursor; Esc or red clears
-; it, as red does later on the list. The strum still walks the list.
+; is typed. Tab, its key drawn beside the one on, looks in the next of title,
+; artist and album; Enter, green or blue again keeps the list, the box staying
+; up with no cursor; Esc or red clears it, as red does later on the list. The
+; strum still walks the list.
 ;
 ; A screen with this among its panels sends its presses here first
 ; ({ghc_search_button}) and has its song list panel's ghc_searched.
@@ -16,8 +17,8 @@
       ; Where its middle stands (x right, z up, the screen's middle 0), over
       ; the help bar and on the setlist's paper, clear of the printout. The
       ; size of its text and of the count at its right, against the help
-      ; bar's, the count's room, and how wide the text runs before it is
-      ; drawn smaller.
+      ; bar's, and the count's room; closed, how wide the text runs before it
+      ; is drawn smaller. The Tab key's text, its box and the room by it.
       (x -101)
       (width 358)
       (height 36)
@@ -27,6 +28,10 @@
       (count_size 1.1)
       (count_width 104)
       (text_width 222)
+      (tab_size 0.8)
+      (tab_height 20)
+      (tab_margin 6)
+      (gap 8)
       ; The cursor's blink, in polls.
       (blink 30)
       (polls 0)
@@ -45,7 +50,7 @@
                )
                {{$this find $o} set_showing FALSE}
             }
-            {foreach $row (search_text.txt search_count.txt)
+            {foreach $row (search_text.txt search_count.txt search_field.txt search_tab.txt)
                {new Text $row}
                {{$this find $row} copy help_bar.txt 0}
                {{$this find $row} set draw_order 2}
@@ -53,10 +58,17 @@
                {helpbar.view insert (objects 0) {$this find $row}}
             }
             {search_count.txt set_local_scale [count_size] [count_size] [count_size]}
+            {search_field.txt set_local_scale [size] [size] [size]}
+            {search_tab.txt set_local_scale [tab_size] [tab_size] [tab_size]}
+            {search_tab.txt set_text "TAB"}
             {ghc_box_make $this search_bg {help_box_mid.mesh get trans_parent} 0}
             {ghc_box_color $this search_bg 0 0 0 0.875}
-            {foreach $part ("_left.mesh" "_mid.mesh" "_right.mesh")
-               {helpbar.view insert (objects 0) {$this find {sprint search_bg $part}}}
+            {ghc_box_make $this search_key {help_box_mid.mesh get trans_parent} 1}
+            {ghc_box_color $this search_key 0.35 0.35 0.35 1}
+            {foreach $box (search_bg search_key)
+               {foreach $part ("_left.mesh" "_mid.mesh" "_right.mesh")
+                  {helpbar.view insert (objects 0) {$this find {sprint $box $part}}}
+               }
             }
             {helpbar.view sort_draws}
             {{$this loaded_dir} sync_objects}
@@ -69,34 +81,52 @@
             {if $up {$this line}}
             {ghc_box_show $this search_bg $up}
             {search_text.txt set_showing $up}
-            {search_count.txt set_showing {&& $up [open]}}
+            {foreach $o (search_count.txt search_field.txt search_tab.txt)
+               {{$this find $o} set_showing {&& $up [open]}}
+            }
+            {ghc_box_show $this search_key {&& $up [open]}}
          }
       )
-      ; The text in the middle of what the count leaves, the cursor past its
-      ; end moving none of it. Closed, the box is only as wide as the text and
-      ; count.
-      (line
+      (line {if_else [open] {$this open_line} {$this kept_line}})
+      ; What is looked in, the Tab key, then what is typed, as big as fits
+      ; before the count, and the cursor.
+      (open_line
          {do
-            ($text {if_else [open] {search_box line} {sprint {search_box line} "   " {search_box found}}})
-            ($long {search_text.txt get_string_width $text})
-            ($size {min {if_else [open] [size] [count_size]} {/ [text_width] {max 1 $long}}})
-            ($wide {if_else [open] [width] {'+' {'*' $size $long} {'*' 2 [margin]}}})
-            {search_text.txt set_text
-               {sprint $text {if_else {&& [open] {< {mod [polls] [blink]} {/ [blink] 2}}} "_" ""}}
-            }
+            ($field {search_box field})
+            ($left {'+' {'-' [x] {/ [width] 2.0}} [margin]})
+            ($key {'+' $left {'+' {'*' [size] {search_field.txt get_string_width $field}} [gap]}})
+            ($key_wide {'+' {'*' [tab_size] {search_tab.txt get_string_width "TAB"}} {'*' 2 [tab_margin]}})
+            ($at {'+' $key {'+' $key_wide [gap]}})
+            ($room {'-' {'+' [x] {/ [width] 2.0}} {'+' $at [count_width]}})
+            ($text {search_box text})
+            ($size {min [size] {/ $room {max 1 {search_text.txt get_string_width {sprint $text "_"}}}}})
+            {search_field.txt set_text $field}
+            {search_field.txt set_local_pos $left 0 [z]}
+            {ghc_box_put $this search_key $key 0 [z] $key_wide [tab_height] 5 5}
+            {search_tab.txt set_local_pos {'+' $key [tab_margin]} 0 [z]}
+            {search_text.txt set_text {sprint $text {if_else {< {mod [polls] [blink]} {/ [blink] 2}} "_" ""}}}
             {search_text.txt set_local_scale $size $size $size}
-            {search_text.txt set_local_pos
-               {'-' [x] {/ {'+' {'*' $size $long} {if_else [open] [count_width] 0}} 2.0}}
-               0
-               [z]
-            }
-            {ghc_box_put $this search_bg {'-' [x] {/ $wide 2.0}} 0 [z] $wide [height] 8 8}
+            {search_text.txt set_local_pos $at 0 [z]}
+            {ghc_box_put $this search_bg {'-' [x] {/ [width] 2.0}} 0 [z] [width] [height] 8 8}
          }
          {search_count.txt set_text {search_box found}}
          {search_count.txt set_local_pos
             {'-' {'+' [x] {'-' {/ [width] 2.0} [margin]}} {'*' [count_size] {search_count.txt get_string_width {search_box found}}}}
             0
             [z]
+         }
+      )
+      ; Closed on a search: it and its count, the box only as wide as them.
+      (kept_line
+         {do
+            ($text {sprint {search_box line} "   " {search_box found}})
+            ($long {search_text.txt get_string_width $text})
+            ($size {min [count_size] {/ [text_width] {max 1 $long}}})
+            ($wide {'+' {'*' $size $long} {'*' 2 [margin]}})
+            {search_text.txt set_text $text}
+            {search_text.txt set_local_scale $size $size $size}
+            {search_text.txt set_local_pos {'-' [x] {/ {'*' $size $long} 2.0}} 0 [z]}
+            {ghc_box_put $this search_bg {'-' [x] {/ $wide 2.0}} 0 [z] $wide [height] 8 8}
          }
       )
       (start
@@ -153,7 +183,7 @@
 {func ghc_search_helpbar
    {do
       ($actions {array 0})
-      {ghc_act $actions TRUE view ghc_search_in}
+      {ghc_act $actions TRUE view ghc_search_close}
       {ghc_helpbar help_select help_back $actions help_updown}
    }
 }
@@ -162,9 +192,8 @@
    {cond
       ({ghc_search_panel get open}
          {cond
-            ({== $button kPad_X} {ghc_search_panel done TRUE} TRUE)
+            ({|| {== $button kPad_X} {ghc_pressed $button view}} {ghc_search_panel done TRUE} TRUE)
             ({== $button kPad_Tri} {ghc_search_panel done FALSE} TRUE)
-            ({ghc_pressed $button view} {ghc_toggle} {search_box next} TRUE)
             ({|| {== $button kPad_DUp} {== $button kPad_DDown}} FALSE)
             (TRUE TRUE)
          }

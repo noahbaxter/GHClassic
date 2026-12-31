@@ -1,7 +1,12 @@
 ; Naming a band and a profile by keyboard: typed, in capitals and only what
 ; the font has, Backspace taking letters off, Enter finishing it and Esc
-; leaving the name as it was. The arrows still move the letter.
+; leaving the name as it was. The arrows still move the letter. Letters sound
+; as green does, one taken off as red, counted here in place of being played.
 #include common/first_boot.dta
+{func ghc_heard ($sound) {set $ghc_heard $sound} {set $ghc_sounds {'+' $ghc_sounds 1}}}
+{func ghc_select {ghc_heard select}}
+{func ghc_back {ghc_heard back}}
+{set $ghc_sounds 0}
 (key Down)
 (expect {seat_has 0 keyboard} 1)
 {nameprof_screen set back_screen main_screen}
@@ -14,10 +19,19 @@
 (shot name_band_start)
 (key Down)
 (wait 0.3)
+{set $ghc_sounds 0}
 {search_box type "The Töst#ers 9x"}
 (wait 0.3)
+(expect $ghc_heard select)
+(expect $ghc_sounds 1)
 {search_box key backspace}
 (wait 0.5)
+(expect $ghc_heard back)
+(expect $ghc_sounds 2)
+; Nothing typed, nothing heard.
+{search_box type "#"}
+(wait 0.3)
+(expect $ghc_sounds 2)
 (expect {{nameprof_panel find profile.ten} get_text} "THE TSTERS 9")
 (shot name_band_typed)
 ; A fret's key types, no more.

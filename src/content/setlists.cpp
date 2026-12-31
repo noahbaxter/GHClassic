@@ -287,6 +287,7 @@ namespace gh2::setlists
             window.first = std::min(window.first, window.songs.empty() ? size_t{0} : window.songs.size() - 1u);
             window.count = windowFrom(window.tiers, window.first);
             pushWindow(rdram, ctx, runtime, provider, scratch, window, active);
+            window.active = std::move(active);
             store<int32_t>(rdram, provider + 0x48u, static_cast<int32_t>(s_rowTiers.size()) - 1);
             SET_GPR_U32(ctx, 29, sp);
             ctx->pc = returnTo;
@@ -486,7 +487,7 @@ namespace gh2::setlists
             if (op == "stale")
             {
                 const bool stale = s_shown && s_shown->live.rows &&
-                                   ps2x::host_clock::now() - s_filled >=std::chrono::seconds(1) &&
+                                   ps2x::host_clock::now() - s_filled >= std::chrono::seconds(1) &&
                                    s_shown->live.rows() != s_windows[selected()].from;
                 return {stale ? 1u : 0u, script::kInt};
             }
@@ -596,6 +597,11 @@ namespace gh2::setlists
                 if (counts->nodes[d].nodes.size() > 1u)
                     out.push_back({counts->nodes[d].nodes[1].integer, counts->nodes[d].nodes.back().integer});
         return out;
+    }
+
+    bool round(uint32_t provider, bool down)
+    {
+        return s_shown && provider == s_provider && setlist_window::round(s_windows[selected()], down);
     }
 
     // GameConfig's mode Symbol, +0x3c (SongProvider::GetHighScore, 0x117b38).

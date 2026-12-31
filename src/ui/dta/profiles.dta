@@ -715,17 +715,19 @@
             }
          }
       )
-      ; The next usable row $step (1 or -1) from the picked one, -1 for
-      ; none.
+      ; The next usable row $step (1 or -1) from the picked one, round past
+      ; either end, -1 for no other.
       (next_row
          ($step)
          {do
-            ($k {'+' [pick] $step})
+            ($n {size [rows]})
+            ($k [pick])
             ($found -1)
-            {while {&& {== $found -1} {>= $k 0} {< $k {size [rows]}}}
-               {if_else {$this usable $k}
-                  {set $found $k}
-                  {set $k {'+' $k $step}}}
+            {foreach_int $i 0 $n
+               {if {== $found -1}
+                  {set $k {mod {'+' {'+' $k $step} $n} $n}}
+                  {if {&& {!= $k [pick]} {$this usable $k}} {set $found $k}}
+               }
             }
             $found
          }
@@ -1494,8 +1496,10 @@
          {if $up
             {switch {typed_name poll {$ten get_text}}
                (text
+                  ; A letter sounds as green's does, one taken off as red's.
+                  {if_else {< {typed_name length} {$ten length}} {ghc_back} {ghc_select}}
                   {nameprof_screen update_nameprof {typed_name length}}
-                  {$ten set_text {typed_name text}}
+                  {typed_name put $ten}
                   {helpbar set_display {nameprof_screen get_help_text ()}}
                )
                (done {$screen text_entry $ten {$ten get_text}})

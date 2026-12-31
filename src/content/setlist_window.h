@@ -38,6 +38,8 @@ namespace gh2::setlist_window
         std::vector<std::string> tierNames; // every tier's header text, a live one's
         std::string at;
         size_t atRow = 0u;
+        std::vector<bool> active; // every row's, FALSE for an encore still to earn
+        bool rounded = false;     // moved by round, for scroll to say so
     };
 
     // Rows from `first`, as many as fit with their headers.
@@ -53,6 +55,9 @@ namespace gh2::setlist_window
     // The window moved for the list's row now on, where that is near
     // either end: the row it is on now; none if it has not moved.
     std::optional<size_t> scroll(Window &window, size_t row);
+    // Strummed past its end: the window moved to every row's first (down)
+    // or last, which scroll answers next; FALSE if it holds them all.
+    bool round(Window &window, bool down);
     // The window moved to the nth tier's first song, or to a song picked
     // at random, never the one on: its row in the window; none if there is
     // no such tier or fewer than two songs.

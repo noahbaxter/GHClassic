@@ -79,10 +79,12 @@ namespace gh2::custom
                 look();
                 return flag(had);
             }
-            else if (op == "next")
-                text_entry::type({text_entry::Key::kTab, ""});
             else if (op == "poll")
                 return call.word(poll());
+            else if (op == "field")
+                return call.word(kFields[static_cast<int>(s_field)]);
+            else if (op == "text")
+                return call.word(s_text);
             else if (op == "line")
                 return call.word(std::string(kFields[static_cast<int>(s_field)]) + ": " + s_text);
             else if (op == "found")
@@ -101,7 +103,7 @@ namespace gh2::custom
                                   ""});
             }
             else
-                std::cerr << "[search] usage: {search_box open|shut|clear|next|poll|line|found|on}, "
+                std::cerr << "[search] usage: {search_box open|shut|clear|poll|field|text|line|found|on}, "
                           << "{search_box type <text>}, {search_box key <name>}" << std::endl;
             return {};
         }

@@ -22,4 +22,15 @@
 (wait 1)
 (print last song {game get_song})
 (shot bottom)
+; Round to its first song from the last, and back.
+{set $last {game get_song}}
+(press down)
+(wait 1)
+(expect {!= {game get_song} $last} 1)
+(expect {{sel_song_panel find ss_song.lst} selected_pos} 0)
+(shot round_top)
+(press up)
+(wait 1)
+(expect {game get_song} $last)
+(shot round_bottom)
 (quit)

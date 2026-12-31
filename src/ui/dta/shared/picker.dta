@@ -258,7 +258,7 @@
          {if {== 0 {mod [marquee] [marquee_polls]}}
             {{$this find {elem [rows] {'-' [picked] [top]}}} set_text
                {text_fit marquee {$this text {elem [options] [picked]}} {$this find {elem [rows] {'-' [picked] [top]}}}
-                  [size] {'-' [width] {'*' 2 [margin]}} {/ [marquee] [marquee_polls]}}}
+                  [size] {'+' 0.5 {'-' [width] {'*' 2 [margin]}}} {/ [marquee] [marquee_polls]}}}
          }
       )
       ; Shown once its fret has been held a moment; let go, the pick, or

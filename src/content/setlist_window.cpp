@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <random>
+#include <utility>
 
 namespace gh2::setlist_window
 {
@@ -72,8 +73,24 @@ namespace gh2::setlist_window
         window.tierNames = liveHeaders;
     }
 
+    bool round(Window &window, bool down)
+    {
+        const size_t rows = window.songs.size();
+        if (window.count >= rows)
+            return false;
+        for (size_t n = 0u; n < rows; ++n)
+            if (const size_t at = down ? n : rows - 1u - n; window.active[at])
+            {
+                moveTo(window, at);
+                return window.rounded = true;
+            }
+        return false;
+    }
+
     std::optional<size_t> scroll(Window &window, size_t row)
     {
+        if (std::exchange(window.rounded, false))
+            return window.atRow;
         const size_t at = window.first + row;
         const bool nearTop = row < kWindowEdge && window.first > 0u;
         const bool nearEnd = row + kWindowEdge >= window.count && window.first + window.count < window.songs.size();
