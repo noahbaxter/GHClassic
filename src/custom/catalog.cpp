@@ -89,6 +89,8 @@ namespace gh2::custom
             return out;
         }
 
+        bool playable(const Listed &listed, const std::string &part) { return part == "guitar" || has(*listed.song, part); }
+
         bool matches(const Listed &listed, Field field, const std::string &wanted)
         {
             const std::string text = field == Field::Title ? listed.name
@@ -307,9 +309,16 @@ namespace gh2::custom
             if (m_now && m_nowVersion == m_version)
                 return m_now;
             all.reserve(m_byDir.size());
-            for (const auto &[dir, listed] : m_byDir)
-                if (m_search.empty() || matches(listed, m_field, m_search))
-                    all.push_back(listed);
+            // With none on the part, the songs with another: a list of none
+            // would leave the setlist nowhere to be picked.
+            for (const std::string &on : {m_part, std::string("guitar")})
+            {
+                for (const auto &[dir, listed] : m_byDir)
+                    if (playable(listed, on) && (m_search.empty() || matches(listed, m_field, m_search)))
+                        all.push_back(listed);
+                if (!all.empty())
+                    break;
+            }
             sort = m_sort;
             part = m_part;
             showCopies = m_showCopies;
@@ -396,7 +405,7 @@ namespace gh2::custom
         const std::lock_guard lock(m_mutex);
         size_t found = 0;
         for (const auto &[dir, listed] : m_byDir)
-            found += matches(listed, field, wanted);
+            found += playable(listed, m_part) && matches(listed, field, wanted);
         if (found != 0u && (wanted != m_search || (field != m_field && !wanted.empty())))
         {
             m_field = field;
@@ -405,6 +414,13 @@ namespace gh2::custom
             ++m_order;
         }
         return found;
+    }
+
+    bool Catalog::any(const std::string &part) const
+    {
+        const std::lock_guard lock(m_mutex);
+        return std::any_of(m_byDir.begin(), m_byDir.end(), [&](const auto &song)
+                           { return playable(song.second, part) && (m_search.empty() || matches(song.second, m_field, m_search)); });
     }
 
     Sort Catalog::sort() const

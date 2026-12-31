@@ -77,13 +77,16 @@ namespace gh2::custom
         // Each copy of a chart listed too, not only the first by folder.
         void showCopies(bool show);
         // The list in tiers by `sort`, a difficulty being `part`'s
-        // (song.ini's diff_<part>).
+        // (song.ini's diff_<part>), and only the songs with that part:
+        // "guitar" is every song, a bass alone played in its place.
         void sortBy(Sort sort, const std::string &part = "guitar");
         Sort sort() const;
+        // Whether any song, of a search's, would be listed on `part`.
+        bool any(const std::string &part) const;
         // Only the songs whose title, artist or album has `text` in it,
         // whatever its case, accents and punctuation ("acdc", "motley");
-        // every song for none. How many do; with none the list stays as it
-        // was.
+        // every song for none. How many do, of the part listed; with none
+        // the list stays as it was.
         size_t search(Field field, const std::string &text);
 
         // The list as last made, made here only when there is none (at

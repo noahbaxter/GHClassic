@@ -10,6 +10,7 @@
 (wait_screen qp_selsong_screen)
 (wait 3)
 (press green guitar)
+#include common/pick_part.dta
 (wait_screen qp_diff_screen)
 ; Its song loading behind it by then.
 (wait 5)

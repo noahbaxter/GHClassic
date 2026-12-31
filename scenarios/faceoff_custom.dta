@@ -20,6 +20,7 @@
 (wait 3)
 (expect {custom tag {game get_song} name} "Face Off")
 (press green p1)
+#include common/pick_part.dta
 (wait_screen qp_diff_screen)
 (wait 1)
 (press green p1)
@@ -36,6 +37,7 @@
 (wait 1)
 (expect {custom tag {game get_song} name} "Test Song")
 (press green p1)
+#include common/pick_part.dta
 (wait_screen qp_diff_screen)
 (wait 1)
 (press green p1)

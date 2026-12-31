@@ -16,6 +16,7 @@
 (wait_screen qp_selsong_screen)
 (wait 3)
 (press green)
+#include common/pick_part.dta
 (wait_screen qp_diff_screen)
 (wait 1)
 {{game get_player_config 0} set autoplay TRUE}

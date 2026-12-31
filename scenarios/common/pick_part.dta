@@ -1,0 +1,14 @@
+; After green on a song: SELECT PART (ghc_song_picked), where it has more than
+; one, picked on the row it opened on.
+(wait 0.3)
+(wait_until {! {ui in_transition}})
+(wait 0.3)
+{if {== {{ui current_screen} name} ghc_part_screen}
+   {do
+      {foreach_int $i 0 {size {ghc_part_panel get parts}}
+         {if {== {ghc_part_panel focus_name} {elem {ghc_part_panel get rows} $i}}
+            {custom play {elem {ghc_part_panel get parts} $i}}}
+      }
+      {ghc_part_picked}
+   }
+}

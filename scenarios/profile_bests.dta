@@ -10,6 +10,7 @@
 (wait 3)
 (expect {ghc_profile current 0} -1)
 (press green)
+#include common/pick_part.dta
 (wait_screen qp_diff_screen)
 (wait 1)
 {{game get_player_config 0} set autoplay TRUE}
@@ -34,6 +35,7 @@
 (expect {== {custom best {game get_song}} "NOT PLAYED"} 0)
 (shot list_of_guests)
 (press green)
+#include common/pick_part.dta
 (wait_screen qp_diff_screen)
 (wait 1)
 {{game get_player_config 0} set autoplay TRUE}
@@ -65,6 +67,7 @@
 (wait_screen qp_selsong_screen)
 (wait 3)
 (press green)
+#include common/pick_part.dta
 (wait_screen qp_diff_screen)
 (wait 1)
 {{game get_player_config 0} set autoplay TRUE}

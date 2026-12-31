@@ -137,7 +137,7 @@
 (expect $ghc_sounds 1)
 
 ; The song list: a strum, Select's menu (a strum in it, Select shuts it),
-; then green to the difficulty.
+; then green to the song's parts and green to the difficulty.
 {sel_character_panel set_focus {sel_character_panel find ghc_play.btn}}
 {ghc_quiet}
 (press green)
@@ -170,9 +170,21 @@
 ; Select, as the game's: its play sound is the career's song list's.
 {ghc_quiet}
 (press green)
+(wait_screen ghc_part_screen)
+(wait 1)
+(expect $ghc_heard select)
+(expect $ghc_sounds 1)
+{ghc_quiet}
+(press green)
 (wait_screen qp_diff_screen)
 (wait 1)
 (expect $ghc_heard select)
+(expect $ghc_sounds 1)
+{ghc_quiet}
+(press red)
+(wait_screen ghc_part_screen)
+(wait 1)
+(expect $ghc_heard back)
 (expect $ghc_sounds 1)
 {ghc_quiet}
 (press red)

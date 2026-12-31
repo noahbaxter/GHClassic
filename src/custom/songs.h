@@ -14,11 +14,20 @@ namespace gh2::custom
     // Never destroyed: the scan outlives main's statics.
     Catalog &catalog();
 
-    // The instrument quickplay plays, guitar or bass: a song without it
-    // plays the part it has.
+    // The instrument the list is of, guitar, bass or rhythm: on bass or
+    // rhythm only the songs with it. And the one played, the list's until
+    // play() has a song on another (its menu's, ui/dta/quickplay.dta), and
+    // again once the list is back: a song without it plays the part it has.
     void setInstrument(Part part);
+    const char *listedName();
+    void play(Part part);
     const char *instrumentName();
-    // It and the list's sort, kept from run to run in state.ini, [custom].
+    // Guitar for any name but those of bass and rhythm.
+    Part instrumentNamed(const std::string &name);
+    void sortBy(Sort sort);
+    // Face-Off's list: every song, by its lead part, whatever the list's instrument.
+    void listLeads(bool leads);
+    // The list's instrument and sort, kept from run to run in state.ini, [custom].
     void keepListing();
 
     // A song's lead guitar part, else its bass.
@@ -31,6 +40,6 @@ namespace gh2::custom
     // is the whole song (custom/audio.h).
     bool oneStem(const std::string &id);
     // A song's files for that part, songs/<id>/<id>: its own part's there,
-    // the bass in place of another part's at <id>_bass.
+    // the bass or rhythm in place of another part's at <id>_bass, _rhythm.
     std::string base(const std::string &id, uint8_t parts, Part part);
 }

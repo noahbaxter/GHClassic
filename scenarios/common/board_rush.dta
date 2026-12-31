@@ -12,6 +12,7 @@
 (wait_screen qp_selsong_screen 40)
 (wait 3)
 (press green)
+#include pick_part.dta
 (wait_screen qp_diff_screen)
 (wait 1)
 (press green)

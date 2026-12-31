@@ -18,6 +18,7 @@
 (wait_screen qp_selsong_screen)
 (wait 1)
 (press green)
+#include common/pick_part.dta
 (wait_screen qp_diff_screen)
 (wait_until {ghc_preloaded ghc_ahead} 20)
 ; Backed out, and the next song down.
@@ -27,6 +28,7 @@
 (press down)
 (wait 0.5)
 (press green)
+#include common/pick_part.dta
 (wait_screen qp_diff_screen)
 (wait_until {ghc_preloaded ghc_ahead} 20)
 ; What it will draw uploaded behind the menus (render/frame.h, ahead).
@@ -72,6 +74,7 @@
 (wait 0.3)
 (expect {> {ghc_loudest} 20} 1)
 (press green)
+#include common/pick_part.dta
 (wait_screen qp_diff_screen)
 (wait_until {ghc_preloaded ghc_ahead} 20)
 (press green)

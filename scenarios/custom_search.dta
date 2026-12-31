@@ -169,4 +169,16 @@
 {search_box type "a b fix"}
 (wait 0.5)
 (expect {custom tag {game get_song} name} "Don't Look Down")
+{search_box key escape}
+(wait 0.5)
+; INSTRUMENT on a part none of them has: all of them still, and the setlist.
+{custom instrument bass}
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(expect {setlist has custom} 1)
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen 10)
+(wait 3)
+(expect {setlist shown} custom)
+(expect {setlist tiers} 4)
 (quit)

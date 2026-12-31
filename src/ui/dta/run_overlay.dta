@@ -29,20 +29,19 @@
 ; The song's parts that have a board, words, and the one you play: which
 ; board is yours, here and on the board screen (leaderboards.dta).
 {func ghc_board_parts
-   {sprint "guitar "
-      {cond
-         ({! {custom ours {game get_song}}} {ghc_disc_second {game get_song}})
-         ({custom track {game get_song} bass} bass)
-         ({custom track {game get_song} rhythm} rhythm)
-         (TRUE "")
-      }}
+   {do
+      ($words "guitar")
+      {foreach $part {ghc_song_parts {game get_song}}
+         {if {!= $part guitar} {set $words {sprint $words " " $part}}}
+      }
+      $words
+   }
 }
 {func ghc_board_playing
    {cond
       ({! {custom ours {game get_song}}} {ghc_board_part})
-      ({!= {custom instrument} bass} guitar)
-      ({custom track {game get_song} bass} bass)
-      (TRUE rhythm)
+      ({find_elem {ghc_song_parts {game get_song}} {custom instrument}} {custom instrument})
+      (TRUE guitar)
    }
 }
 

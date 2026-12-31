@@ -19,17 +19,22 @@ namespace gh2::custom
         constexpr size_t kMost = 32u; // characters typed, what the box holds
         Field s_field = Field::Title;
         std::string s_text; // Latin-1, as the fonts draw
-        size_t s_found = 0;
+        bool s_any = false; // songs matched the last look, else the list is the one before
         std::deque<text_entry::Typed> s_typed;
 
         // The list as the text has it, TRUE if that is another.
         bool look()
         {
             const Snapshot was = catalog().now();
-            const bool any = catalog().search(s_field, s_text) != 0u;
-            const Snapshot now = catalog().now();
-            s_found = any ? now->size() : 0u; // as listed, copies of a chart once
-            return now != was;
+            s_any = catalog().search(s_field, s_text) != 0u;
+            return catalog().now() != was;
+        }
+
+        // As listed: copies of a chart once, INSTRUMENT's songs alone.
+        std::string found()
+        {
+            const size_t count = s_any ? catalog().now()->size() : 0u;
+            return s_text.empty() ? "" : count == 0u ? "NO SONGS" : std::to_string(count) + (count == 1u ? " SONG" : " SONGS");
         }
 
         const char *poll()
@@ -88,7 +93,7 @@ namespace gh2::custom
             else if (op == "line")
                 return call.word(std::string(kFields[static_cast<int>(s_field)]) + ": " + s_text);
             else if (op == "found")
-                return call.word(s_text.empty() ? "" : s_found == 0u ? "NO SONGS" : std::to_string(s_found) + (s_found == 1u ? " SONG" : " SONGS"));
+                return call.word(found());
             else if (op == "on")
                 return flag(!s_text.empty());
             else if (op == "type")

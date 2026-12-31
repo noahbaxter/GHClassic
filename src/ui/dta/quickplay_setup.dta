@@ -91,8 +91,8 @@
    {ghc_qp_cast}
    {ui goto_screen loading_screen}
 }
-; A custom song's audio and chart for the instrument played, guitar or
-; bass, or with $lead its lead part, as on guitar (custom/song_files.h).
+; A custom song's audio and chart for the instrument played, guitar, bass or
+; rhythm, or with $lead its lead part, as on guitar (custom/song_files.h).
 {func ghc_custom_start ($lead)
    {if {custom ours {game get_song}}
       {do
@@ -114,13 +114,33 @@
       $part
    }
 }
-; The part of a disc song quickplay plays: on bass its bass or rhythm,
-; whichever it has, else guitar. Guitar for a custom song too, whose part is
+; The parts a song has to pick from: a custom song's guitar, rhythm and
+; bass, a rhythm that is its only guitar being the guitar; a disc song's
+; guitar and its bass or rhythm.
+{func ghc_song_parts ($song)
+   {do
+      ($parts {array 0})
+      {if_else {custom ours $song}
+         {do
+            {if {custom track $song guitar} {push_back $parts guitar}}
+            {if {&& {custom track $song rhythm} {custom track $song lead}} {push_back $parts rhythm}}
+            {if {custom track $song bass} {push_back $parts bass}}
+         }
+         {do
+            {push_back $parts guitar}
+            {if {!= {ghc_disc_second $song} ""} {push_back $parts {ghc_disc_second $song}}}
+         }
+      }
+      $parts
+   }
+}
+; The part of a disc song quickplay plays: on bass or rhythm the one of them
+; it has, else guitar. Guitar for a custom song too, whose part is
 ; in its files (ghc_custom_start).
 {func ghc_qp_part ($song)
    {do
       ($part "")
-      {if {&& {== {custom instrument} bass} {! {custom ours $song}}} {set $part {ghc_disc_second $song}}}
+      {if {&& {!= {custom instrument} guitar} {! {custom ours $song}}} {set $part {ghc_disc_second $song}}}
       {if_else {== $part ""} guitar $part}
    }
 }

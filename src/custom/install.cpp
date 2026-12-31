@@ -162,9 +162,9 @@ namespace gh2
         catalog().chartFolders(folders);
         catalog().showCopies(showCopies);
         // As the last run left them.
-        setInstrument(save::state("custom", "instrument") == "bass" ? Part::Bass : Part::Guitar);
+        setInstrument(instrumentNamed(save::state("custom", "instrument")));
         if (const auto sort = sortNamed(save::state("custom", "sort")))
-            catalog().sortBy(*sort, instrumentName());
+            sortBy(*sort);
 
         // The last scan's songs, then the scan, behind the game: each song
         // listed as it is found, the list's window taking it the next time
