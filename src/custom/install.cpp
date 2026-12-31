@@ -13,6 +13,7 @@
 #include "custom/text.h"
 #include "disc/ark.h"
 #include "formats/dtb.h"
+#include "gameplay/engine/sustain_release.h"
 #include "save/profiles.h"
 #include "save/results.h"
 #include "save/save.h"
@@ -229,6 +230,7 @@ namespace gh2
                     })
             .detach();
 
+        setOneStem(oneStem);
         locale::add("setlist_custom", "CUSTOM");
         // Each row its song's artist under its name.
         const auto artist = [](const std::string &id)

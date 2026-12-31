@@ -42,6 +42,12 @@ namespace gh2::custom
         return part == Part::Guitar || part == Part::Coop ? "guitar" : part == Part::Rhythm ? "rhythm" : "bass";
     }
 
+    bool oneStem(const std::string &id)
+    {
+        const auto song = id.rfind("cs_", 0u) == 0u ? catalog().find(id) : nullptr;
+        return song && song->stems.size() == 1u;
+    }
+
     std::string base(const std::string &id, uint8_t parts, Part part)
     {
         const std::string dir = "songs/" + id + "/" + id;
