@@ -1,0 +1,37 @@
+; A custom song of one file named guitar, the whole mix: its drums can't be
+; muted, so practice plays it whole with no drum clicks over them, at 100%
+; and at 50%, and Solo Stems is off. practice_stems has one with a backing.
+(songs songs_one_stem)
+#include common/first_boot.dta
+{practice_option metronome 0}
+{practice_option note_click 0}
+{practice_option solo_stems 1}
+{gamecfg set mode practice}
+{setlist select custom}
+{ui goto_screen practice_selsong_screen}
+(wait_screen practice_selsong_screen)
+(wait 3)
+(press green)
+#include common/pick_part.dta
+(wait_screen practice_diff_screen)
+(wait 1)
+{{game get_player_config 0} set autoplay TRUE}
+(press green)
+(wait_screen practice_game_screen 60)
+{set $ghc_from {practice_clicks played}}
+(expect {song_speed} 100)
+(wait_until {> $ghc_practice_best 0} 120)
+(expect {'-' {practice_clicks played} $ghc_from} 0)
+(expect $ghc_practice_solo 0)
+{song_speed live 50}
+(wait_until {> $ghc_practice_best 0} 120)
+(expect {'-' {practice_clicks played} $ghc_from} 0)
+; Gone round again before Start.
+(wait 3)
+(press start)
+(wait_screen pract_pause_screen 10)
+{ui goto_screen ghc_practice_options_screen}
+(wait_screen ghc_practice_options_screen 10)
+(wait 0.5)
+(expect {== {{ghc_practice_options_panel find ghc_stems.btn} get_state} kDisabled} 1)
+(quit)

@@ -3,14 +3,16 @@
 #include "custom/gh2_chart.h"
 #include "save/save.h"
 
+#include <algorithm>
+
 namespace gh2::custom
 {
     namespace
     {
         Part s_listed = Part::Guitar, s_instrument = Part::Guitar;
+        bool s_leads = false;
 
         const char *nameOf(Part part) { return kPartNames[static_cast<int>(part)]; }
-        bool s_leads = false;
     }
 
     Catalog &catalog()
@@ -62,10 +64,17 @@ namespace gh2::custom
         return part == Part::Guitar || part == Part::Coop ? "guitar" : part == Part::Rhythm ? "rhythm" : "bass";
     }
 
-    bool oneStem(const std::string &id)
+    bool ownStem(const Song &song)
+    {
+        const auto any = [&](const std::string &part)
+        { return std::any_of(song.stems.begin(), song.stems.end(), [&](const std::string &file) { return partStem(file, part); }); };
+        return any(playedStem(played(song))) && (any("song") || any("drums"));
+    }
+
+    bool wholeMix(const std::string &id)
     {
         const auto song = id.rfind("cs_", 0u) == 0u ? catalog().find(id) : nullptr;
-        return song && song->stems.size() == 1u;
+        return song && !ownStem(*song);
     }
 
     std::string base(const std::string &id, uint8_t parts, Part part)

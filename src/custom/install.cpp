@@ -232,7 +232,7 @@ namespace gh2
                     })
             .detach();
 
-        setOneStem(oneStem);
+        setWholeMix(wholeMix);
         locale::add("setlist_custom", "CUSTOM");
         // Each row its song's artist under its name.
         const auto artist = [](const std::string &id)

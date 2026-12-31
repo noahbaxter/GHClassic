@@ -36,9 +36,11 @@ namespace gh2::custom
     Part played(const Song &song);
     // A part's stem's name.
     std::string playedStem(Part part);
-    // A custom song's id whose audio is one file, so the played part's track
-    // is the whole song (custom/audio.h).
-    bool oneStem(const std::string &id);
+    // Whether the part it plays has a stem of its own: with none for the song
+    // or drums beside it, a guitar.ogg is the whole mix (custom/audio.h).
+    bool ownStem(const Song &song);
+    // A custom song's id with none, whose track is not to be muted.
+    bool wholeMix(const std::string &id);
     // A song's files for that part, songs/<id>/<id>: its own part's there,
     // the bass or rhythm in place of another part's at <id>_bass, _rhythm.
     std::string base(const std::string &id, uint8_t parts, Part part);

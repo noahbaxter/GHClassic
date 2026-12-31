@@ -3,8 +3,8 @@
 // (Player::ReleaseGem, retail 0x111810) and is as retail's.
 //
 // miss_mute: whether a miss or sustain let go early cuts the track. off,
-// never; stems, not a custom song of one stem, whose track is the whole
-// song; on, always, as retail. The game mutes it through
+// never; stems, not a custom song without the part's own, whose track is
+// the whole song; on, always, as retail. The game mutes it through
 // MasterAudio::MuteTrack from a miss (DontPlay), a release (ReleaseGem) and
 // each gem coming while the player is not hitting (SeeGem, IsSucceeding);
 // MuteAllTracks, at a song's start, mutes as ever.
@@ -23,7 +23,7 @@ namespace gh2
     {
         const Addresses *s_addresses = nullptr;
         PS2Runtime::RecompiledFunction s_muteTrack = nullptr;
-        bool (*s_oneStem)(const std::string &song) = nullptr;
+        bool (*s_wholeMix)(const std::string &song) = nullptr;
 
         struct ReleaseGemTag;
 
@@ -47,7 +47,7 @@ namespace gh2
                 return mode == settings::kMissMuteOn;
             constexpr uint32_t kSong = 0x268u; // GameConfig's, a Symbol
             const uint32_t song = load<uint32_t>(rdram, load<uint32_t>(rdram, s_addresses->theGameConfig) + kSong);
-            return song == 0u || !s_oneStem || !s_oneStem(reinterpret_cast<const char *>(getMemPtr(rdram, song)));
+            return song == 0u || !s_wholeMix || !s_wholeMix(reinterpret_cast<const char *>(getMemPtr(rdram, song)));
         }
 
         void muteTrack(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
@@ -61,7 +61,7 @@ namespace gh2
         }
     }
 
-    void setOneStem(bool (*oneStem)(const std::string &song)) { s_oneStem = oneStem; }
+    void setWholeMix(bool (*wholeMix)(const std::string &song)) { s_wholeMix = wholeMix; }
 
     void installSustainRelease(PS2Runtime &runtime, const Addresses &addresses)
     {
