@@ -258,7 +258,8 @@ namespace gh2
                 timing::sample(timing::kClockError, error);
                 timing::sample(timing::kClockAge, ageMs);
                 timing::sample(timing::kClockPull, pull);
-                song_log::clock(error, pull);
+                if (song_time::isSong(self)) // not the menu music fading out
+                    song_log::clock(error, pull);
             }
             lock->second.at = now;
             lock->second.clockMs = clockMs - pull;
