@@ -1675,6 +1675,8 @@
                {if_else [waiting] {ghc_profile signin_press 0} {ui goto_screen [next]}}
                TRUE
             )
+            ; Nothing to select, so no sound of it.
+            ([waiting] TRUE)
             (TRUE kDataUnhandled)
          }
       )
