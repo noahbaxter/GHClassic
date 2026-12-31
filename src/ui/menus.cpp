@@ -125,7 +125,7 @@ namespace gh2
         locale::add("ghc_theme", "THEME");
         locale::add("ghc_setlist", "SETLIST");
         locale::add("ghc_sort", "SEARCH/SORT");
-        locale::add("ghc_search_in", "SEARCH BY");
+        locale::add("ghc_search_close", "CLOSE");
         locale::add("ghc_section", "SECTION");
         locale::add("ghc_map", "MAP");
         locale::add("ghc_hd", "HD");

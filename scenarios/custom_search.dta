@@ -1,7 +1,7 @@
 ; Blue tapped on the custom list opens the search box: the list is the songs
-; with what is typed in their title, Tab or blue going on to artist and
-; album, whatever its accents and punctuation. No match keeps the last list.
-; Enter keeps it, Esc or red has every song back on the song it was on. Blue
+; with what is typed in their title, Tab going on to artist and album,
+; whatever its accents and punctuation. No match keeps the last list. Enter
+; or blue again keeps it, Esc or red has every song back on the song it was on. Blue
 ; held is the sort picker still. Typed keys play nothing under the box.
 (songs songs_search)
 #include common/first_boot.dta
@@ -68,15 +68,27 @@
 (expect {custom tag {game get_song} name} "Kick It Off")
 (expect {{ui current_screen} name} qp_selsong_screen)
 (shot cleared)
-; Blue in the box goes on to the next of the three: album.
+; Tab goes on to the last of the three, album; blue in the box only shuts it,
+; the search kept, and opens it again as it was.
 (press blue)
 (wait 0.6)
-(press blue)
+{search_box key tab}
 (wait 0.4)
 {search_box type "SOFT  tests!"}
 (wait 0.5)
 (expect {search_box found} "2 SONGS")
 (shot album)
+(press blue)
+(wait 0.5)
+(expect {ghc_search_panel get open} 0)
+(expect {ghc_pick_panel get open} 0)
+(expect {search_box on} 1)
+(expect {search_box field} ALBUM)
+(shot blue_shut)
+(press blue)
+(wait 0.6)
+(expect {ghc_search_panel get open} 1)
+(expect {search_box field} ALBUM)
 {search_box key escape}
 (wait 0.5)
 (expect {search_box on} 0)
