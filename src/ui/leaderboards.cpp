@@ -133,7 +133,6 @@ namespace gh2
         bool s_hideFailed = false;
         std::vector<Run> s_runs; // the board, best first
         int s_you = -1;          // your place in s_runs
-        size_t s_firstDrawn = 0u, s_drawing = SIZE_MAX;
         std::chrono::steady_clock::time_point s_readDone{};
         constexpr std::chrono::milliseconds kRead{700};
 
@@ -465,7 +464,8 @@ namespace gh2
         // {leaderboards shows_failed|read_done|rows|size|empty|user_index|user_name|part|engine|controller}
         // {leaderboards row_controller <row>}         what it was played on, "" but with every controller shown
         // {leaderboards failed|full_combo <row>}
-        // {leaderboards first_row}                    the top row the list drew since last asked
+        // {leaderboards top_row <list> <ui_seconds>}  the row at the list's top, between two as it scrolls
+        // {leaderboards picked_slot <list>}           the selected row's place down the page
         // For scenarios:
         // {leaderboards user_score}
         // {leaderboards reach full_combo|star_power}  what the picked chart can score, 0 unknown
@@ -598,12 +598,28 @@ namespace gh2
             }
             if (op == "offers")
                 return {offers(call.symbol(2)) ? 1u : 0u, script::kInt};
-            if (op == "first_row")
+            if (op == "top_row" || op == "picked_slot")
             {
-                if (s_drawing != SIZE_MAX)
-                    s_firstDrawn = s_drawing;
-                s_drawing = SIZE_MAX;
-                return {static_cast<uint32_t>(s_firstDrawn), script::kInt};
+                // A UIList's ListState (IsScrolling, 0x2088a8). Its class
+                // starts where its Hmx::Object's vtable says.
+                constexpr uint32_t kListState = 0x150u, kRowSeconds = 0x24u, kFirst = 0x3cu, kGoingTo = 0x40u,
+                                   kPicked = 0x44u, kSince = 0x4cu;
+                const uint32_t object = call.object(2);
+                if (object == 0u)
+                    return script::floatNode(0.0f);
+                const int toWhole = load<int16_t>(call.rdram, load<uint32_t>(call.rdram, object));
+                const uint32_t state = object + static_cast<uint32_t>(toWhole) + kListState;
+                if (op == "picked_slot")
+                    return {load<uint32_t>(call.rdram, state + kPicked), script::kInt};
+                // Where ListState::Poll (0x20c2a8) is about to put it: a
+                // panel's script runs before its list does.
+                const float first = static_cast<float>(load<int32_t>(call.rdram, state + kFirst));
+                const float left = static_cast<float>(load<int32_t>(call.rdram, state + kGoingTo)) - first;
+                const float since = load<float>(call.rdram, state + kSince), row = load<float>(call.rdram, state + kRowSeconds);
+                if (left == 0.0f || since < 0.0f || row <= 0.0f)
+                    return script::floatNode(first);
+                const float gone = std::clamp((call.number(3) - since) / row, 0.0f, std::fabs(left));
+                return script::floatNode(first + std::copysign(gone, left));
             }
             return {};
         }
@@ -614,7 +630,6 @@ namespace gh2
             const uint32_t data = load<uint32_t>(rdram, GPR_U32(ctx, 4) + kProviderData);
             if (data == 0u || data != s_array)
                 return s_text(rdram, ctx, runtime);
-            s_drawing = std::min<size_t>(s_drawing, GPR_U32(ctx, 6));
             const size_t at = size_t(GPR_U32(ctx, 6)) * kColumns + std::min(GPR_U32(ctx, 7), kColumns - 1u);
             SET_GPR_U32(ctx, 2, at < s_cells.size() ? s_cells[at] : 0u);
             ctx->pc = GPR_U32(ctx, 31);
