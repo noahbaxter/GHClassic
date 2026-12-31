@@ -897,8 +897,13 @@ def cmd_scenarios(argv):
                         help="each content disc under game/, folders in it too, in turn as its game's, and each "
                              "Europe GH2 disc as the game disc: the scenarios that (needs) that game, once per "
                              "disc")
+    # A hidden run has no screen, so no delay: what mixes the song's time with
+    # the highway's, which runs ahead by it, only shows with one.
+    parser.add_argument("--screen-delay", metavar="MS", help="as on a screen this late; a windowed Mac's is 27 or 53")
     parser.add_argument("names", nargs="*", help="files in scenarios/ without .dta; none means all")
     args = parser.parse_args(argv)
+    if args.screen_delay:
+        os.environ["GHC_SCREEN_DELAY"] = args.screen_delay
     # Not dotfiles: pathlib's glob matches them, and a tar made on macOS
     # brings a ._ copy of every file.
     names = args.names or sorted(p.stem for p in (ROOT / "scenarios").glob("*.dta") if not p.name.startswith("."))

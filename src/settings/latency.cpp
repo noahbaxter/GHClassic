@@ -174,13 +174,26 @@ namespace gh2
             ctx->f[0] = load<float>(rdram, taskClocks(rdram, ctx) + 0x14u * kTaskBeats + 0xcu) - (poll ? s_leadBeats : 0.0f);
         }
 
+        // The lead a song settles at, in real ms.
+        float leadMs() { return screen_delay::ms() + static_cast<float>(settings::get(settings::kVideoLagMs)); }
+
+        // GamePanel::Enter times practice's end, on TaskMgr's clock: held back
+        // by the lead, so the last notes keep their whole hit window.
+        constexpr uint32_t kEnterTimesEnd = 0x106b30u;
+        struct TaskStartTag;
+        void onTaskStart(uint8_t *, R5900Context *ctx, PS2Runtime *)
+        {
+            if (GPR_U32(ctx, 31) == kEnterTimesEnd)
+                ctx->f[12] += songMs(leadMs()) / 1000.0f;
+        }
+
         struct SetSecondsBeatTag;
         void onSetSecondsBeat(uint8_t *, R5900Context *ctx, PS2Runtime *)
         {
             if (GPR_U32(ctx, 31) != kPollSets)
                 return;
             const float s = ctx->f[12], beat = ctx->f[13];
-            const float target = screen_delay::ms() + static_cast<float>(settings::get(settings::kVideoLagMs));
+            const float target = leadMs();
             const float advance = s_lastS ? s - *s_lastS : -1.0f;
             if (advance < 0.0f || advance > 1.0f)
                 s_leadMs = target;
@@ -290,6 +303,7 @@ namespace gh2
         // after, in ms.
         //
         // {latency sound}: the measured sound delay, in ms, which audio is past.
+        // {latency lead}: how far TaskMgr's clock is ahead of the song's, in ms.
         //
         // {latency preview_at video|audio <impact> <period>}: for the lag
         // screen's preview, seconds into each beat of <period> to start the hit
@@ -301,6 +315,8 @@ namespace gh2
             const std::string op = call.symbol(1);
             if (op == "sound")
                 return script::floatNode(soundDelayMs());
+            if (op == "lead")
+                return script::floatNode(s_leadS * 1000.0f);
             const std::string half = call.symbol(2);
             if ((op != "get" && op != "set" && op != "preview_at") || (half != "video" && half != "audio"))
             {
@@ -351,6 +367,7 @@ namespace gh2
         runtime.replaceFunction(addresses.taskMgrSeconds, &taskSeconds);
         runtime.replaceFunction(addresses.taskMgrBeat, &taskBeat);
         EntryHook<SetSecondsBeatTag>::install(runtime, addresses.taskMgrSetSecondsBeat, onSetSecondsBeat);
+        EntryHook<TaskStartTag>::install(runtime, addresses.taskStart, onTaskStart);
         EntryHook<TrackHitTag>::install(runtime, addresses.trackHit, onTrackEffect);
         EntryHook<TrackMissTag>::install(runtime, addresses.trackMiss, onTrackEffect);
         EntryHook<TrackReleaseTag>::install(runtime, addresses.trackReleaseGem, onTrackEffect);

@@ -27,6 +27,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <iostream>
 #include <map>
 #include <mutex>
@@ -553,6 +554,8 @@ namespace gh2::bot_live
     void install(PS2Runtime &runtime, const Addresses &addresses)
     {
         s_addresses = &addresses;
+        if (const char *delay = std::getenv("GHC_SCREEN_DELAY"))
+            screen_delay::forcedMs = std::strtof(delay, nullptr);
         script::addCommand("ghc_bot_live", [](const script::Call &call) -> script::Node {
             if (call.symbol(1) == "report")
                 report();

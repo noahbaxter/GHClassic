@@ -302,6 +302,7 @@ namespace gh2
         uint32_t taskMgrSetSecondsBeat;
         uint32_t taskMgrSeconds; // TaskMgr::Seconds() const
         uint32_t taskMgrBeat;    // TaskMgr::Beat() const
+        uint32_t taskStart;      // Task::Start(float delay, Task::Units)
         uint32_t trackHit;        // Track::Hit(float ms, int gem, PhraseState)
         uint32_t trackMiss;       // Track::Miss(float ms, int gem, int slot)
         uint32_t trackReleaseGem; // Track::ReleaseGem(float ms, int gem)
@@ -771,6 +772,7 @@ namespace gh2
         .taskMgrSetSecondsBeat = 0x2c6798u,
         .taskMgrSeconds = 0x2c67e0u,
         .taskMgrBeat = 0x2c6808u,
+        .taskStart = 0x2c4d48u,
         .trackHit = 0x151820u,
         .trackMiss = 0x151840u,
         .trackReleaseGem = 0x1518a0u,

@@ -91,7 +91,6 @@ namespace gh2::run_overlay
         };
         std::array<Shown, kYours + 1> s_rows{};
         std::string s_dividerShown, s_flashShown;
-        const Addresses *s_addresses = nullptr;
         // Player 1's notes this song, from the first's hit window to the
         // last's sustain and window, and the song's time at its last poll,
         // all in ms: a pause between them voids the run.
@@ -535,8 +534,7 @@ namespace gh2::run_overlay
             s_notesTo = last.ms() + last.lengthMs() + watcher.slop();
             s_gems = count;
             s_lastJudged = last.ms() + watcher.slop();
-            const uint32_t clocks = load<uint32_t>(rdram, s_addresses->theTaskMgr + 0x28u);
-            s_now = load<float>(rdram, clocks + 0xcu) * 1000.0f;
+            s_now = ctx->f[12];
         }
 
         // The ladder's rows are co-op's score frame, a chrome bevel round a
@@ -705,7 +703,6 @@ namespace gh2::run_overlay
 
     void install(PS2Runtime &runtime, const Addresses &addresses)
     {
-        s_addresses = &addresses;
         EntryHook<PollTag>::install(runtime, addresses.trackWatcherSustainTimeout, onPoll);
         // Every disc's HUD scenes: a career's song has its own game's.
         for (size_t disc = 0u; disc < ark::discs(); ++disc)
