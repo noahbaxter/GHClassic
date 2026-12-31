@@ -379,15 +379,19 @@ namespace gh2
                 const bool mine = i == you;
                 const bool failed = mine ? s_youFailedAt != 0 : next(6u) == 0u;
                 const int failedAt = mine ? s_youFailedAt : failed ? static_cast<int>(35u + next(60u)) : 0;
-                const bool whole = !failed && score >= fullCombo && (i < tied || next(2u) == 0u);
+                bool whole = !failed && score >= fullCombo && (i < tied || next(2u) == 0u);
                 const std::string name = mine ? s_youName : kNames[(i + shift) % names];
                 // Yours and a full combo on the picked difficulty, the rest on
-                // any whose chart can score as much.
+                // any whose chart can score as much, half of those with a full
+                // combo's score there being one.
                 int on = s_difficulty;
                 if (!mine && !whole)
                     for (on = static_cast<int>(hashOf(name + s_song) % 4u); on != s_difficulty; on = (on + 3) % 4)
                         if (const auto its = reach(s_song, partName(s_part), on); its && its->starPower >= score)
+                        {
+                            whole = !failed && score >= its->fullCombo && hashOf(s_song + name) % 2u == 0u;
                             break;
+                        }
                 // A failed run scored only as far as it got.
                 runs.push_back({name, failed ? score * static_cast<uint32_t>(failedAt) / 100u : score, failedAt, whole, mine,
                                 custom::lower(kDifficulties[on]),
