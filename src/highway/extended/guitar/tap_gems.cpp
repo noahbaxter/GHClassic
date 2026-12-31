@@ -5,9 +5,9 @@
 // Each part it may show has a tap_ copy in the track scene
 // (highway/extended/guitar/tap_pieces.h), drawn kTapAlpha see-through. A tap
 // shows its copies over whatever GH2 gives it, each frame; a missed one shows
-// GH2's miss, which has none. An open tap is
-// highway/extended/guitar/open_gems', on the glass bodies made there, its
-// sustain outlined as a lane's.
+// GH2's miss, which has none. An open tap, an open chord's bar too, is
+// highway/extended/guitar/open_gems', a clear top over the dark glass bodies
+// made there, its sustain outlined as a lane's.
 //
 // Which gems are taps is found as GemManager::AdvanceEnd adds each to the
 // track: its GameGem's tick and frets. A rep lent a copy is given back what
@@ -40,7 +40,7 @@ namespace gh2::guitar
 {
     namespace
     {
-        constexpr float kTapAlpha = 0.5f, kStarAlpha = 0.75f;
+        constexpr float kTapAlpha = 0.5f, kStarAlpha = 0.75f, kOpenAlpha = 0.7f;
         // Every part but the gem's shine (glow.mesh): its cap, its gem, and
         // a star's base, top, body and shine.
         constexpr uint32_t kBodyParts[] = {gemRep::kCap,     gemRep::kGem,      gemRep::kStarBase,
@@ -84,7 +84,9 @@ namespace gh2::guitar
             if (tapPieces().solid.count(name))
                 return store<uint32_t>(rdram, mat + ::milo::mat::kBlend, ::milo::mat::kBlendSrc);
             store<uint32_t>(rdram, mat + ::milo::mat::kBlend, ::milo::mat::kBlendSrcAlpha);
-            store<float>(rdram, mat + ::milo::mat::kColor + 12u, tapPieces().starGlass.count(name) ? kStarAlpha : kTapAlpha);
+            store<float>(rdram, mat + ::milo::mat::kColor + 12u, tapPieces().starGlass.count(name)   ? kStarAlpha
+                                                                 : tapPieces().openGlass.count(name) ? kOpenAlpha
+                                                                                                     : kTapAlpha);
         }
 
         // What a tap's rep had before its copies, to give back: each part's
@@ -303,29 +305,25 @@ namespace gh2::guitar
                 for (int i = 0; i < 5; ++i)
                     ctx->f[12 + i] = floats[i];
             };
-            // An open tap's sustain outlined too (its gem and tail are
-            // highway/extended/guitar/open_gems' and open_tails', its glass gem
-            // shown by open_gems), its tail left as those make it.
-            if (const uint32_t first = load<uint32_t>(rdram, gem + gem::kReps);
-                first != load<uint32_t>(rdram, gem + gem::kRepsEnd) && isOpenRep(load<uint32_t>(rdram, first)))
-            {
-                const uint32_t rep = load<uint32_t>(rdram, first);
-                s_tapReps.insert(rep);
-                // Its gem's materials see-through.
-                if (const uint32_t object = partObject(rdram, rep, gemRep::kGem))
-                    for (const std::string &mat : tapPieces().openGlass)
-                        if (const uint32_t found =
-                                findObject(rdram, ctx, runtime, load<uint32_t>(rdram, object + ::milo::object::kDir), mat))
-                            glass(rdram, found);
-                if (const uint32_t tail = load<uint32_t>(rdram, rep + gemRep::kTail))
-                    s_tapTails[tail] = rep;
-                return restore();
-            }
             for (uint32_t r = load<uint32_t>(rdram, gem + gem::kReps), end = load<uint32_t>(rdram, gem + gem::kRepsEnd); r < end;
                  r += 4u)
             {
                 const uint32_t rep = load<uint32_t>(rdram, r);
                 s_tapReps.insert(rep);
+                // An open's parts are open_gems' and its tail open_tails':
+                // only its gem's materials made see-through, and its tail
+                // outlined.
+                if (isOpenRep(rep))
+                {
+                    if (const uint32_t object = partObject(rdram, rep, gemRep::kGem))
+                        for (const std::string &mat : tapPieces().openGlass)
+                            if (const uint32_t found =
+                                    findObject(rdram, ctx, runtime, load<uint32_t>(rdram, object + ::milo::object::kDir), mat))
+                                glass(rdram, found);
+                    if (const uint32_t tail = load<uint32_t>(rdram, rep + gemRep::kTail))
+                        s_tapTails[tail] = rep;
+                    continue;
+                }
                 for (const uint32_t part : kBodyParts)
                     dressPart(rdram, ctx, runtime, rep, part);
                 if (const uint32_t tail = load<uint32_t>(rdram, rep + gemRep::kTail))
