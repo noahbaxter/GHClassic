@@ -84,6 +84,9 @@ namespace gh2::run_overlay
         float s_pin = 0.0f;                       // how far your saved best is in the top row
         TimePoint s_shownFrom{}, s_frameAt{}, s_scrollFrom{};
         bool s_scrolling = false, s_opened = false;
+        bool s_hudPage = false; // the pause menu's HUD page is up
+        bool s_preview = false; // on one of its ladder rows (shownBoard)
+        bool s_settle = false;  // your row straight to its place, the board just swapped
         float s_flash = 0.0f; // how much of a pass's flash is left, minimal
         int s_flashPlace = 0; // your place at the last frame
         // What the script was last given, to run it again only on a change.
@@ -124,6 +127,12 @@ namespace gh2::run_overlay
                 s_forcePlace = static_cast<int>(call.number(2));
             else if (op == "void")
                 s_void = true, s_voidWhy = call.text(2);
+            else if (op == "preview")
+            {
+                const bool on = call.number(2) != 0.0f;
+                if (std::exchange(s_preview, on) != on)
+                    s_settle = true;
+            }
             else if (op == "on")
                 s_signedIn = true;
             else if (op == "made")
@@ -142,10 +151,26 @@ namespace gh2::run_overlay
             return {};
         }
 
+        // The board the ladder shows: the song's, or on the pause menu's
+        // ladder rows a made-up one, as the pause has voided the run.
+        const std::vector<leaderboards::Run> &shownBoard()
+        {
+            static const std::vector<leaderboards::Run> preview = {
+                {"", 98450u, 0, true, true},   {"Someone", 91200u, 0, false}, {"Someone", 84675u, 0, false},
+                {"Someone", 77300u, 0, false}, {"Someone", 70150u, 0, false}, {"Someone", 62900u, 0, false}};
+            return s_preview ? preview : s_board;
+        }
+
+        std::string yourName(bool best)
+        {
+            return s_preview ? best ? "Your Best" : "You" : leaderboards::shortName(leaderboards::youName());
+        }
+
         // Your saved best on the board, its end for none.
         auto savedBest()
         {
-            return std::find_if(s_board.begin(), s_board.end(), [](const auto &entry) { return entry.mine; });
+            const auto &board = shownBoard();
+            return std::find_if(board.begin(), board.end(), [](const auto &entry) { return entry.mine; });
         }
 
         float secondsToNotes()
@@ -299,22 +324,25 @@ namespace gh2::run_overlay
             const auto now = ps2x::host_clock::now();
             const float dt = std::clamp(Seconds(now - s_frameAt).count(), 0.0f, 0.1f);
             s_frameAt = now;
-            if (!open(now))
-                return;
+            const auto &board = shownBoard();
+            const bool voided = s_void && !s_preview;
             // Your place: below every run you haven't beaten. A tie is no
-            // pass: the run there first keeps the place, as on the board.
-            const int place = s_forcePlace >= 0
-                                  ? std::min(s_forcePlace, static_cast<int>(s_board.size()))
-                                  : static_cast<int>(std::count_if(s_board.begin(), s_board.end(),
+            // pass: the run there first keeps the place, as on the board. The
+            // made-up board's is 5th under the top 4, or a place further down
+            // for a pinned best to have a run hidden under it.
+            const int place = s_preview ? (settings::get(settings::kLadderPinBest) != 0 ? 5 : 4)
+                              : s_forcePlace >= 0
+                                  ? std::min(s_forcePlace, static_cast<int>(board.size()))
+                                  : static_cast<int>(std::count_if(board.begin(), board.end(),
                                                                    [score](const auto &entry) { return entry.score >= score; }));
-            const float close = 1.0f - std::exp(-dt * kClimb);
+            const float close = std::exchange(s_settle, false) ? 1.0f : 1.0f - std::exp(-dt * kClimb);
             s_you += (static_cast<float>(place) - s_you) * close;
             if (std::abs(static_cast<float>(place) - s_you) < 0.01f)
                 s_you = static_cast<float>(place);
 
             const bool minimal = settings::get(settings::kLadder) == settings::kLadderMinimal;
-            const float allRows = std::min(kRows, static_cast<float>(s_board.size()) + 1.0f);
-            const Scroll scrolled = scroll(now, minimal, allRows);
+            const float allRows = std::min(kRows, static_cast<float>(board.size()) + 1.0f);
+            const Scroll scrolled = s_preview ? Scroll{minimal ? 1.0f : 0.0f, 1.0f, true} : scroll(now, minimal, allRows);
             // Minimal and down to you, your row is alone.
             const bool alone = minimal && scrolled.done;
             const float shownRows = allRows + (1.0f + (minimal ? s_pin : 0.0f) - allRows) * scrolled.shrink;
@@ -324,8 +352,8 @@ namespace gh2::run_overlay
             // With ladder_pin_best on, your saved best in the top row over a
             // divider, while you haven't passed it and it is above the runs
             // that show anyway (minimal, once you're alone).
-            const size_t best = static_cast<size_t>(savedBest() - s_board.begin());
-            const bool pinned = settings::get(settings::kLadderPinBest) != 0 && best < s_board.size() &&
+            const size_t best = static_cast<size_t>(savedBest() - board.begin());
+            const bool pinned = settings::get(settings::kLadderPinBest) != 0 && best < board.size() &&
                                 static_cast<int>(best) < place &&
                                 (minimal ? alone : static_cast<float>(best) + 1.0f <= top);
             s_pin += ((pinned ? 1.0f : 0.0f) - s_pin) * close;
@@ -346,14 +374,14 @@ namespace gh2::run_overlay
             std::vector<Row> rows;
             const auto add = [&](size_t k, int i, float slot, float alpha)
             {
-                const auto &entry = s_board[k];
+                const auto &entry = board[k];
                 const int rank = static_cast<int>(k) + (static_cast<int>(k) < place ? 1 : 2);
                 rows.push_back({down(slot), i,
-                                rowText(leaderboards::shortName(entry.mine ? leaderboards::youName() : entry.name), ladderScore(entry.score),
+                                rowText(entry.mine ? yourName(true) : leaderboards::shortName(entry.name), ladderScore(entry.score),
                                         rank, entry.mine ? 1 : 0, rank <= 3 ? rank : 0),
                                 alpha, entry.fullCombo});
             };
-            for (size_t k = 0u; !s_void && !alone && k < s_board.size(); ++k)
+            for (size_t k = 0u; !voided && !alone && k < board.size(); ++k)
             {
                 // One below you is a slot further down, eased as you pass.
                 const float at = static_cast<float>(k);
@@ -363,16 +391,16 @@ namespace gh2::run_overlay
                 if (alpha > 0.02f)
                     add(k, k == 0u ? kTop : 1 + static_cast<int>((k - 1u) % static_cast<size_t>(kNear)), slot, alpha);
             }
-            if (!s_void && s_pin > 0.02f)
+            if (!voided && s_pin > 0.02f)
                 add(best, kPin, 0.0f, s_pin);
             // A void run: yours alone in the bottom slot, why for its name.
-            const float yours = s_void ? last : s_you - top + divider;
-            const float yoursAlpha = s_void ? 1.0f : std::clamp(last + 1.0f - yours, 0.0f, 1.0f);
+            const float yours = voided ? last : s_you - top + divider;
+            const float yoursAlpha = voided ? 1.0f : std::clamp(last + 1.0f - yours, 0.0f, 1.0f);
             const bool yoursShown = yoursAlpha > 0.02f;
             if (yoursShown)
                 rows.push_back({down(yours), kYours,
-                                s_void ? rowText(s_voidWhy, "", 0, 3, 0, 19.0f)
-                                       : rowText(leaderboards::shortName(leaderboards::youName()), "", place + 1, 2, 0),
+                                voided ? rowText(s_voidWhy, "", 0, 3, 0, 19.0f)
+                                       : rowText(yourName(false), "", place + 1, 2, 0),
                                 yoursAlpha, false});
 
             // The opening: each row up out of the meter, top first, the
@@ -405,12 +433,12 @@ namespace gh2::run_overlay
             char call[96];
             const float dividerZ = zTop - dividerY;
             std::snprintf(call, sizeof call, "{run_overlay_divider %.2f %.2f}",
-                          divider > 0.02f ? risen(dividerY, dividerZ) : dividerZ, s_void ? 0.0f : divider);
+                          divider > 0.02f ? risen(dividerY, dividerZ) : dividerZ, voided ? 0.0f : divider);
             runIfChanged(rdram, ctx, runtime, s_dividerShown, call);
 
             // Alone, each place you take flashes your row's purple brighter.
             // After the row is drawn, which sets its purple.
-            if (alone && !s_void && place < s_flashPlace)
+            if (alone && !voided && !s_preview && place < s_flashPlace)
                 s_flash = 1.0f;
             s_flashPlace = place;
             s_flash = std::max(0.0f, s_flash - dt / kFlash);
@@ -497,17 +525,25 @@ namespace gh2::run_overlay
             if (!s_made)
                 return;
             const uint32_t score = GPR_U32(ctx, 5);
-            takeBoard();
+            if (s_hudPage)
+                script::runKept(rdram, ctx, runtime,
+                                "{run_overlay preview {|| {== {pause_hud_panel get at} \"hud_ladder.btn\"}"
+                                " {== {pause_hud_panel get at} \"hud_pin.btn\"}}}");
+            if (!s_preview)
+                takeBoard();
             // The ladder setting off, the popups still show.
-            if (s_meters && settings::get(settings::kLadder) != settings::kLadderOff)
+            if (s_meters && settings::get(settings::kLadder) != settings::kLadderOff &&
+                (s_preview || open(ps2x::host_clock::now())))
                 ladder(rdram, ctx, runtime, score);
             else if (s_meters && std::any_of(s_rows.begin(), s_rows.end(), [](const Shown &row) { return row.on; }))
             {
-                // Turned off in the song (the HUD page).
+                // Turned off in the song (the HUD page), or the made-up board
+                // left before the song's is up.
                 forgetDrawn();
                 script::run(rdram, ctx, runtime, "{run_overlay_clear}");
             }
-            popups(rdram, ctx, runtime, score);
+            if (!s_preview)
+                popups(rdram, ctx, runtime, score);
             args.restore(ctx);
         }
 
@@ -708,6 +744,9 @@ namespace gh2::run_overlay
     {
         if (pauseVoids(name))
             voidRun("PAUSED");
+        s_hudPage = name == "pause_hud_screen";
+        if (!s_hudPage && std::exchange(s_preview, false))
+            s_settle = true;
     }
 
     void install(PS2Runtime &runtime, const Addresses &addresses)

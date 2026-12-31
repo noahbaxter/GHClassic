@@ -59,14 +59,30 @@
 (press green)
 (wait_screen pause_hud_screen 10)
 (wait 1)
-; Up from the first to the last, PIN MY BEST: green turns it over.
+; The pause has voided the run, which its other rows leave showing.
+(expect {run_overlay voided} 1)
+(expect {{hud find ro_rank0.lbl} showing} 0)
+(expect {{hud find ro_name8.lbl} showing} 1)
+(shot other_row)
+; Up from the first to the last, PIN MY BEST: a made-up board. Green turns
+; it over.
 (press up)
-(wait 0.3)
+(wait 0.5)
 (expect {pause_hud_panel focus_name} hud_pin.btn)
+(expect {run_overlay place} 4)
+(expect {{hud find ro_rank0.lbl} showing} 1)
+(shot preview_full)
 {set $pin {video ladder_pin_best}}
 (press green)
-(wait 0.3)
+(wait 1)
 (expect {== {video ladder_pin_best} $pin} 0)
+(shot preview_pinned)
+{ghc_row_step ladder prev TRUE}
+(expect {video ladder} 1)
+(wait 1)
+(shot preview_minimal_pinned)
+{ghc_row_step ladder next TRUE}
+(expect {video ladder} 2)
 (press green)
 (wait 0.3)
 (expect {== {video ladder_pin_best} $pin} 1)
@@ -88,4 +104,16 @@
 (expect {video ladder} 2)
 (expect {{hud find ro_name8.lbl} showing} 1)
 (shot ladder_back)
+; Off the ladder's rows, the void run's row again, and off the page.
+(press up)
+(wait 0.5)
+(expect {pause_hud_panel focus_name} hud_ms.btn)
+(expect {{hud find ro_rank0.lbl} showing} 0)
+(expect {{hud find ro_name8.lbl} showing} 1)
+(press red)
+(wait_screen pause_settings_screen 10)
+(wait 1)
+(expect {{hud find ro_rank0.lbl} showing} 0)
+(expect {{hud find ro_name8.lbl} showing} 1)
+(shot left_page)
 (quit)
