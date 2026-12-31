@@ -451,8 +451,14 @@ namespace gh2
         uint32_t joypadRepeatStart;                   // JoypadRepeat::Start(JoypadButton)
         uint32_t joypadRepeatReset;                   // (JoypadButton): let go
         uint32_t joypadRepeatPoll;                    // (float hold ms, float repeat ms, Hmx::Object *, int pad)
+        uint32_t uiListScroll;                        // UIList::Scroll(int by)
+        uint32_t uiListStrumReturn;                   // where OnMsg(ButtonDownMsg) called it from
+        uint32_t uiListSetSelected;                   // UIList::SetSelected(int showing row)
+        uint32_t uiListOnScrolled;                    // UIList::OnMsg(ListScrollMsg): tells the screen
+        uint32_t listStateNumShowing;                 // ListState::NumShowing() const
+        uint32_t listStateShowing2Data;               // (int showing row) const: the provider's
         // Data
-        uint32_t rndCamCurrent;  // RndCam::sCurrent
+        uint32_t rndCamCurrent; // RndCam::sCurrent
         uint32_t defaultMat;     // the RndMat a mesh without one draws with
         uint32_t rndEnvironCurrent; // RndEnviron::sCurrent
         uint32_t synthServerHandler; // the handler CtlServerInit stores
@@ -928,6 +934,12 @@ namespace gh2
         .joypadRepeatStart = 0x2a5eb0u,
         .joypadRepeatReset = 0x2a5f18u,
         .joypadRepeatPoll = 0x2a5f58u,
+        .uiListScroll = 0x208bd0u,
+        .uiListStrumReturn = 0x208eacu,
+        .uiListSetSelected = 0x208a78u,
+        .uiListOnScrolled = 0x208f58u,
+        .listStateNumShowing = 0x20bc58u,
+        .listStateShowing2Data = 0x20bd80u,
         .rndCamCurrent = 0x3de348u,
         .defaultMat = 0x3da4f0u,
         .rndEnvironCurrent = 0x3de358u,

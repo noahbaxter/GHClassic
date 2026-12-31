@@ -715,17 +715,19 @@
             }
          }
       )
-      ; The next usable row $step (1 or -1) from the picked one, -1 for
-      ; none.
+      ; The next usable row $step (1 or -1) from the picked one, round past
+      ; either end, -1 for no other.
       (next_row
          ($step)
          {do
-            ($k {'+' [pick] $step})
+            ($n {size [rows]})
+            ($k [pick])
             ($found -1)
-            {while {&& {== $found -1} {>= $k 0} {< $k {size [rows]}}}
-               {if_else {$this usable $k}
-                  {set $found $k}
-                  {set $k {'+' $k $step}}}
+            {foreach_int $i 0 $n
+               {if {== $found -1}
+                  {set $k {mod {'+' {'+' $k $step} $n} $n}}
+                  {if {&& {!= $k [pick]} {$this usable $k}} {set $found $k}}
+               }
             }
             $found
          }

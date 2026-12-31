@@ -144,6 +144,11 @@ namespace gh2::setlists
     // switch the game now played's own.
     const std::string &shown();
 
+    // A list of `provider`'s strummed past its end: one longer than its
+    // window moved to its first song (down) or its last, for {setlist
+    // scroll} to answer; FALSE for any other, whose rows are all there.
+    bool round(uint32_t provider, bool down);
+
     // Whether the game's mode ({gamecfg get mode}) is that.
     bool modeIs(uint8_t *rdram, const char *name);
 

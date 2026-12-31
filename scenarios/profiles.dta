@@ -430,12 +430,8 @@
 (expect {ghc_profile current 0} 0)
 (press green guitar)
 (wait 0.3)
+; Up from the first row goes round to the last.
 (press up guitar)
-(wait 0.3)
-(expect {ghc_profile_panel get pick} 1)
-(press down guitar)
-(wait 0.3)
-(press down guitar)
 (wait 0.3)
 (expect {ghc_profile_panel get pick} 3)
 (press green guitar)
