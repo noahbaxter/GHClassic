@@ -14,6 +14,7 @@
 #include "synth/synth.h"
 
 #include "dev/timing.h"
+#include "gameplay/engine/song_time.h"
 #include "guest.h"
 #include "hook.h"
 #include "host/audio.h"
@@ -21,9 +22,12 @@
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
 #include "ps2x/iop/iop_subsystem.h"
+#include "script.h"
 #include "synth/adpcm.h"
 #include "synth/module.h"
+#include "synth/sound_banks.h"
 
+#include <atomic>
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -50,6 +54,8 @@ namespace gh2
         uint8_t *s_rdram = nullptr;
         synth::Module s_module;
         std::vector<synth::Reply> s_held;
+        std::atomic<bool> s_listening{false};
+        std::atomic<float> s_peak{0.0f};
         // When each stream's last position was taken, by stream id.
         std::map<uint32_t, ps2x::host_clock::Clock::time_point> s_positionAt;
 
@@ -211,8 +217,9 @@ namespace gh2
             if (rate == 0u)
                 return;
             // The song's stream, the one its clock is held to, times the
-            // timeline's sounds (GH2 plays one stream through a song).
-            s_module.timeline().setClock(synth::Timeline::Clock{id, rate, load<float>(rdram, self + kStartMs)});
+            // timeline's sounds; a venue's own stream, alongside, does not.
+            if (song_time::isSong(self))
+                s_module.timeline().setClock(synth::Timeline::Clock{id, rate, load<float>(rdram, self + kStartMs)});
 
             const auto now = ps2x::host_clock::now();
             const float timerRate = load<float>(rdram, self + kTimer + kTimerRate);
@@ -222,6 +229,7 @@ namespace gh2
             const float audioMs = static_cast<float>(samples * 1000.0 / rate) + load<float>(rdram, self + kStartMs) + ageMs;
             const float error = clockMs - audioMs;
             store<int32_t>(rdram, self + kPlayed, -1);
+            song_time::heard(self, timing::now(), audioMs);
 
             const auto [lock, first] = s_locks.try_emplace(self, Lock{now, clockMs, now});
             const float dtMs = std::chrono::duration<float, std::milli>(now - lock->second.at).count() * timerRate;
@@ -250,7 +258,8 @@ namespace gh2
                 timing::sample(timing::kClockError, error);
                 timing::sample(timing::kClockAge, ageMs);
                 timing::sample(timing::kClockPull, pull);
-                song_log::clock(error, pull);
+                if (song_time::isSong(self)) // not the menu music fading out
+                    song_log::clock(error, pull);
             }
             lock->second.at = now;
             lock->second.clockMs = clockMs - pull;
@@ -267,12 +276,29 @@ namespace gh2
         EntryHook<PollTag>::install(runtime, addresses.ctlClientPoll, deliver);
         EntryHook<StreamPollTag>::install(runtime, addresses.streamEEPoll, lockClock);
         runtime.replaceFunction(addresses.spuStartSend, spuStartSend);
+        synth::installSoundBanks(runtime, addresses);
         setAudioSource(&synth::render);
+        // {song_volume <channel>}: what a channel of the song's audio (its
+        // block's tracks, songs.dta) is playing at, to 32767; -1 for none.
+        script::addCommand("song_volume", [](const script::Call &call) -> script::Node
+                           { return {static_cast<uint32_t>(s_module.songVolume(static_cast<uint32_t>(call.number(1)))), script::kInt}; });
     }
 
     void synth::render(float *out, size_t frames)
     {
         s_module.render(out, frames);
+        if (!s_listening.load(std::memory_order_relaxed))
+            return;
+        float peak = s_peak.load();
+        for (size_t i = 0; i < frames * 2u; ++i)
+            peak = std::max(peak, std::abs(out[i]));
+        s_peak.store(peak);
+    }
+
+    float synth::takePeak()
+    {
+        s_listening.store(true);
+        return s_peak.exchange(0.0f);
     }
 
     synth::Timeline &synth::timeline()

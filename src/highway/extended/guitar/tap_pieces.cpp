@@ -51,6 +51,8 @@ namespace gh2::guitar
         // Under star power, cyan through a tap's whole dome: lit, as star
         // power's are, where a lane's is dark.
         constexpr float kBonusGlow = 0.45f;
+        // An open's gem, flattened under its wide cap, near black without.
+        constexpr float kOpenGlow = 0.3f;
         constexpr float kCapTopV = 0.25f, kCapRingV = 0.625f, kCapBaseV = 0.875f;
         // Above the shadow, the base up to this height; the top above it,
         // inside the ring's corner of gem.tex (u past this).
@@ -264,11 +266,9 @@ namespace gh2::guitar
             }
             // An open tap's gem (highway/extended/guitar/open_gems: its body,
             // and its star's, on open_gem.mat, under star power
-            // open_bonus_gem.mat) glass too, under its cap: purple, and star
-            // power's cyan lit through, as tap_ copies open_gems shows for a
-            // tap.
+            // open_bonus_gem.mat) glass too, under its cap.
             for (const auto &[mat, from, hue, glow, meshes] :
-                 {std::tuple{"open_gem.mat", "open.tex", kOpenHue, 0.0f, std::vector<std::string>{"open_gem.mesh", "open_star.mesh"}},
+                 {std::tuple{"open_gem.mat", "open.tex", kOpenHue, kOpenGlow, std::vector<std::string>{"open_gem.mesh", "open_star.mesh"}},
                   std::tuple{"open_bonus_gem.mat", "open_bonus.tex", kStarPowerHue, kBonusGlow, std::vector<std::string>{"open_gem_bonus.mesh"}}})
             {
                 const std::string tex = tapped(std::string(mat).replace(std::strlen(mat) - 4u, 4u, ".tex"));

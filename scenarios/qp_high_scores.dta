@@ -7,7 +7,7 @@
 (wait_screen qp_selsong_screen)
 (wait 2)
 (expect {ghc_scores_panel showing} 0)
-(press star_power)
+(press start)
 (wait 0.5)
 (expect {ghc_pick_panel get options} (speed scores song_defaults instrument))
 (press down)

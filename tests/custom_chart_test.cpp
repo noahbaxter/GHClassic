@@ -1260,6 +1260,13 @@ namespace
         hold(3960u, 98u, 60u);
         hold(3960u, 102u, 60u);
         guitar.events.push_back({3960u, midi::kSysex, 0u, {'P', 'S', 0u, 0u, 0xffu, 4u, 0u, midi::kSysexEnd}});
+        // Open taps: an enhanced one under 104, and a Phase Shift one.
+        hold(4320u, 95u, 60u);
+        hold(4320u, 104u, 60u);
+        for (const uint8_t phrase : {uint8_t{1u}, uint8_t{4u}})
+            for (const bool on : {true, false})
+                guitar.events.push_back({on ? 4800u : 4860u, midi::kSysex, 0u, {'P', 'S', 0u, 0u, 0xffu, phrase, on, midi::kSysexEnd}});
+        hold(4800u, 96u, 60u);
         std::stable_sort(guitar.events.begin(), guitar.events.end(),
                          [](const midi::Event &a, const midi::Event &b) { return a.tick < b.tick; });
         midi::Track events;
@@ -1280,7 +1287,20 @@ namespace
         CHECK(chart->sections.size() == 2u && chart->sections[1].second == "chorus_1");
         CHECK(chart->parts.count(Part::Guitar));
         const Difficulty &x = chart->parts.at(Part::Guitar)[3];
-        CHECK(x.gems.size() == 12u);
+        CHECK(x.gems.size() == 14u);
+        const auto converted = toGh2(*chart, 0.0);
+        CHECK(converted);
+        for (const uint32_t tick : {4320u, 4800u})
+        {
+            CHECK(at(x, tick) && at(x, tick)->lanes == 1u << kOpen && at(x, tick)->kind == Kind::Tap);
+            if (converted && converted->gems[3].count(tick))
+            {
+                const Gh2Gem &gem = converted->gems[3].at(tick);
+                CHECK(gem.open && gem.tap && gem.decided && gem.hopo);
+            }
+            else
+                CHECK(false);
+        }
         CHECK(at(x, 3840) && at(x, 3840)->kind == Kind::Tap && at(x, 3960) && at(x, 3960)->kind == Kind::Tap);
         CHECK(at(x, 3480) && at(x, 3480)->kind == Kind::Strum);
         CHECK(at(x, 0) && at(x, 0)->longest() == 60u);

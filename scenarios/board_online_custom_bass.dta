@@ -1,0 +1,20 @@
+; A custom song's bass against a dev service (see board_online_custom): picked
+; from the list with the instrument on bass, the run goes up to the song's bass
+; board.
+(songs songs)
+#include common/board_online_signin.dta
+{custom instrument bass}
+{{game get_player_config 0} set_difficulty expert}
+{gamecfg set mode quickplay}
+{setlist select custom}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+(press green)
+#include common/pick_part.dta
+(wait_screen qp_diff_screen)
+(wait 1)
+(press green)
+(wait_screen game_screen 60)
+#include common/board_online_placed.dta
+(quit)

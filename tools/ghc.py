@@ -33,6 +33,14 @@ requirements.txt; CMake fetches the game's libraries at pinned versions, once
 for every checkout, into the user's cache (~/Library/Caches/GHClassic on
 macOS, ~/.cache on Linux, %LOCALAPPDATA% on Windows).
 
+build --linux and --windows, on macOS, make the game for those systems
+(x86_64) into build/linux and build/windows, to copy to one and run; --all
+makes macOS's too. Both with llvm-mingw's macOS clang and lld, fetched into
+build/toolchain: Windows's with the headers and libraries it carries, as the
+Windows build's own; Linux's against Ubuntu 22.04's, the release baseline,
+unpacked beside it (tools/sysroot.py) and found by the system's pkg-config,
+with Wayland's scanner built for this system for SDL.
+
 arm runs the game once, hidden and muted, with --fast-boot --seed 1, no
 save and default settings: a first boot. out (default
 runs/<date>_<time>_<scenario's name>, so runs sort oldest first and none
@@ -81,12 +89,14 @@ or not, whose branch landed or is gone.
 """
 import argparse
 import hashlib
+import io
 import os
 import re
 import shutil
 import signal
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.request
@@ -137,6 +147,20 @@ DEP_CACHE = [f"-DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={(ROOT / 'cmake' / 'dep_cache.
 LLVM_MINGW = "llvm-mingw-20260922-ucrt-x86_64"
 LLVM_MINGW_URL = f"https://github.com/mstorsjo/llvm-mingw/releases/download/20260922/{LLVM_MINGW}.zip"
 LLVM_MINGW_SHA256 = "e3ad77d117a4bea19a7a3b333341824d79a5a371004a10e25b8504e7b3047666"
+# The same release's macOS build, whose clang and lld make the Linux and
+# Windows builds here (build --linux, --windows): Windows's with the headers
+# and libraries it carries, Linux's against Ubuntu 22.04's (tools/sysroot.py).
+LLVM_MINGW_MAC = "llvm-mingw-20260922-ucrt-macos-universal"
+LLVM_MINGW_MAC_URL = f"https://github.com/mstorsjo/llvm-mingw/releases/download/20260922/{LLVM_MINGW_MAC}.tar.xz"
+LLVM_MINGW_MAC_SHA256 = "52e5f5a7b131021d0c39a37a38fa380a1da7885cd04bd61afd0cd4ecfb8bc1f3"
+SYSROOT = BUILD / "toolchain" / "ubuntu-22.04-x86_64"
+# Each system built here, by name: its tree and the game in it.
+CROSS = {"linux": (BUILD / "linux", "GHClassic"), "windows": (BUILD / "windows", "GHClassic.exe")}
+# Ubuntu 22.04's Wayland, whose scanner SDL runs as it builds to write its
+# Wayland code: built for this system from the release's source.
+WAYLAND = "wayland-1.20.0"
+WAYLAND_URL = f"https://wayland.freedesktop.org/releases/{WAYLAND}.tar.xz"
+WAYLAND_SHA256 = "b8a034154c7059772e0fdbd27dbfcda6c732df29cae56a82274f6ec5d7cd8725"
 
 
 def game_binary():
@@ -183,23 +207,73 @@ def ensure_venv():
     stamp.write_text(wanted)
 
 
-def ensure_llvm_mingw():
+def ensure_llvm_mingw(name=LLVM_MINGW, url=LLVM_MINGW_URL, sha256=LLVM_MINGW_SHA256):
     """llvm-mingw, unpacked into build/toolchain the first time."""
-    home = BUILD / "toolchain" / LLVM_MINGW
-    if (home / "bin" / "clang.exe").exists():
+    home = BUILD / "toolchain" / name
+    if (home / "bin" / f"clang{EXE}").exists():
         return home
-    archive = BUILD / "toolchain" / f"{LLVM_MINGW}.zip"
+    archive = BUILD / "toolchain" / url.rsplit("/", 1)[1]
     archive.parent.mkdir(parents=True, exist_ok=True)
-    print(f"downloading {LLVM_MINGW}", file=sys.stderr)
-    urllib.request.urlretrieve(LLVM_MINGW_URL, archive)
+    print(f"downloading {name}", file=sys.stderr)
+    urllib.request.urlretrieve(url, archive)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    if digest != LLVM_MINGW_SHA256:
+    if digest != sha256:
         archive.unlink()
-        sys.exit(f"{archive.name}: sha256 {digest}, expected {LLVM_MINGW_SHA256}")
-    with zipfile.ZipFile(archive) as zf:
-        zf.extractall(archive.parent)
+        sys.exit(f"{archive.name}: sha256 {digest}, expected {sha256}")
+    if archive.suffix == ".zip":
+        with zipfile.ZipFile(archive) as zf:
+            zf.extractall(archive.parent)
+    else:
+        with tarfile.open(archive) as tf:
+            tf.extractall(archive.parent, filter="tar")
     archive.unlink()
     return home
+
+
+def ensure_wayland_scanner():
+    """wayland-scanner for this system, built into build/toolchain the first
+    time from Wayland's scanner.c and wayland-util.c, with expat."""
+    home = BUILD / "toolchain" / WAYLAND
+    scanner = home / "wayland-scanner"
+    if scanner.exists():
+        return home
+    home.mkdir(parents=True, exist_ok=True)
+    print(f"building {WAYLAND}'s wayland-scanner", file=sys.stderr)
+    with urllib.request.urlopen(WAYLAND_URL, timeout=60) as response:
+        archive = response.read()
+    if hashlib.sha256(archive).hexdigest() != WAYLAND_SHA256:
+        sys.exit(f"{WAYLAND}.tar.xz: sha256 does not match")
+    major, minor, micro = WAYLAND.split("-")[1].split(".")
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tf:
+        for name in ("scanner.c", "wayland-util.c", "wayland-util.h", "wayland-private.h", "wayland-version.h.in"):
+            (home / name).write_bytes(tf.extractfile(f"{WAYLAND}/src/{name}").read())
+    version = (home / "wayland-version.h.in").read_text()
+    for key, value in (("MAJOR", major), ("MINOR", minor), ("MICRO", micro)):
+        version = version.replace(f"@WAYLAND_VERSION_{key}@", value)
+    (home / "wayland-version.h").write_text(version.replace("@WAYLAND_VERSION@", f"{major}.{minor}.{micro}"))
+    subprocess.run(["cc", "-O2", "-DHAVE_STRNDUP=1", f"-I{home}", home / "scanner.c", home / "wayland-util.c",
+                    "-lexpat", "-o", scanner], check=True)
+    return home
+
+
+def cross_env(env, system):
+    """The environment a build for another system made here adds: its
+    compiler (cmake/<system>-cross.cmake), and for Linux Ubuntu 22.04's
+    libraries, found by this system's pkg-config."""
+    env = dict(env)
+    env["GHC_CROSS_BIN"] = str(ensure_llvm_mingw(LLVM_MINGW_MAC, LLVM_MINGW_MAC_URL, LLVM_MINGW_MAC_SHA256) / "bin")
+    if system != "linux":
+        return env
+    if not shutil.which("pkg-config", path=env["PATH"]):
+        sys.exit("build --linux needs pkg-config on PATH, to find SDL's libraries in the sysroot")
+    import sysroot  # its zstd is the venv's
+    sysroot.build(SYSROOT)
+    env["PATH"] = os.pathsep.join([str(ensure_wayland_scanner()), env["PATH"]])
+    env["GHC_SYSROOT"] = str(SYSROOT)
+    env["PKG_CONFIG_SYSROOT_DIR"] = str(SYSROOT)
+    env["PKG_CONFIG_LIBDIR"] = os.pathsep.join(
+        str(SYSROOT / d / "pkgconfig") for d in ("usr/lib/x86_64-linux-gnu", "usr/share", "usr/lib"))
+    return env
 
 
 def tool_env():
@@ -249,9 +323,10 @@ def colour(code, text):
 
 
 def theirs(warning):
-    """Whether a warning is third-party code's (a fetched dependency's, or
-    libchdr's), which we report but do not fix here."""
-    return "_deps/" in warning or f"{DEPS.as_posix()}/" in warning.replace("\\", "/") or "/lib/libchdr/" in warning
+    """Whether a warning is third-party code's (a fetched dependency's,
+    libchdr's, or a sysroot's headers), which we report but do not fix here."""
+    return "_deps/" in warning or f"{DEPS.as_posix()}/" in warning.replace("\\", "/") or "/lib/libchdr/" in warning \
+        or f"{SYSROOT.as_posix()}/" in warning
 
 
 def build_step(title, cmd, env, log):
@@ -328,7 +403,35 @@ def experimental(tag):
     return "-exp" in tag
 
 
-def build(disc=None, recomp=True, lto=False, dev_tools=True):
+def configure_game(tree, env, lto=False, dev_tools=True, extra=()):
+    """CMake's configure of the game into tree, on the generated code."""
+    tag = tree_version()
+    configure = ["cmake", "-S", ROOT, "-B", tree, "-DCMAKE_BUILD_TYPE=Release",
+                 f"-DGHC_GENERATED_DIR={RECOMP / 'output'}", f"-DGHC_ENABLE_LTO={'ON' if lto else 'OFF'}",
+                 f"-DGHC_DEV_TOOLS={'ON' if dev_tools else 'OFF'}", f"-DGHC_VERSION={tag}", f"-DGHC_EXPERIMENTAL={'ON' if experimental(tag) else 'OFF'}",
+                 f"-DPython3_EXECUTABLE={sys.executable}", *DEP_CACHE, *extra]
+    build_step("configuring game", configure, env, "game-configure.log")
+
+
+def build_cross(system, env, jobs, dev_tools=True):
+    """The game for another system (CROSS), made here, into its tree: the
+    shaders by this system's glslang, from the native tree, built there
+    first if need be."""
+    glslang = GAME / "_deps" / "glslang-build" / "StandAlone" / f"glslang{EXE}"
+    if not glslang.exists():
+        if not (GAME / "CMakeCache.txt").exists():
+            configure_game(GAME, env, dev_tools=dev_tools)
+        build_step("building glslang", ["cmake", "--build", GAME, "--target", "glslang-standalone", "-j", jobs],
+                   env, "glslang.log")
+    env, tree = cross_env(env, system), CROSS[system][0]
+    configure_game(tree, env, dev_tools=dev_tools,
+                   extra=[f"-DCMAKE_TOOLCHAIN_FILE={ROOT / 'cmake' / f'{system}-cross.cmake'}",
+                          f"-DGHC_HOST_GLSLANG={glslang}"])
+    build_step(f"building game for {system.capitalize()}",
+               ["cmake", "--build", tree, "--target", "GHClassic", "-j", jobs], env, f"{system}.log")
+
+
+def build(disc=None, recomp=True, lto=False, dev_tools=True, native=True, cross=()):
     env = tool_env()
     jobs = str(os.cpu_count() or 4)
     if recomp:
@@ -371,13 +474,11 @@ def build(disc=None, recomp=True, lto=False, dev_tools=True):
         print(f"  generated {len(list((RECOMP / 'output').glob('*.cpp')))} files", file=sys.stderr)
 
     # Configured after recompiling, so the glob in CMakeLists.txt sees the output.
-    tag = tree_version()
-    configure = ["cmake", "-S", ROOT, "-B", GAME, "-DCMAKE_BUILD_TYPE=Release",
-                 f"-DGHC_GENERATED_DIR={RECOMP / 'output'}", f"-DGHC_ENABLE_LTO={'ON' if lto else 'OFF'}",
-                 f"-DGHC_DEV_TOOLS={'ON' if dev_tools else 'OFF'}", f"-DGHC_VERSION={tag}", f"-DGHC_EXPERIMENTAL={'ON' if experimental(tag) else 'OFF'}",
-                 f"-DPython3_EXECUTABLE={sys.executable}", *DEP_CACHE]
-    build_step("configuring game", configure, env, "game-configure.log")
-    build_step("building game", ["cmake", "--build", GAME, "--target", "GHClassic", "-j", jobs], env, "game.log")
+    if native:
+        configure_game(GAME, env, lto, dev_tools)
+        build_step("building game", ["cmake", "--build", GAME, "--target", "GHClassic", "-j", jobs], env, "game.log")
+    for system in cross:
+        build_cross(system, env, jobs, dev_tools)
 
 
 def cmd_build(argv):
@@ -386,9 +487,22 @@ def cmd_build(argv):
     parser.add_argument("--skip-recomp", action="store_true", help="rebuild from the existing generated code")
     parser.add_argument("--lto", action="store_true",
                         help="link-time optimisation, as releases have; a minute and a half on every link")
+    parser.add_argument("--linux", action="store_true", help="on macOS, the game for Linux x86_64 instead, into build/linux")
+    parser.add_argument("--windows", action="store_true",
+                        help="on macOS, the game for Windows x86_64 instead, into build/windows")
+    parser.add_argument("--all", action="store_true", help="on macOS, the game for macOS, Linux and Windows")
     args = parser.parse_args(argv)
-    build(args.disc, recomp=not args.skip_recomp, lto=args.lto)
-    print("run: scripts/play.sh" + (f' "{args.disc}"' if args.disc else ""))
+    cross = [s for s in CROSS if args.all or getattr(args, s)]
+    if cross and not MACOS:
+        sys.exit("builds for other systems are made on macOS")
+    if cross and args.lto:
+        sys.exit("--lto is for this system's build alone; releases build each system on its own")
+    native = args.all or not cross
+    build(args.disc, recomp=not args.skip_recomp, lto=args.lto, native=native, cross=cross)
+    for system in cross:
+        print(f"built: {CROSS[system][0] / CROSS[system][1]}")
+    if native:
+        print("run: scripts/play.sh" + (f' "{args.disc}"' if args.disc else ""))
 
 
 def stable_data():
@@ -565,7 +679,11 @@ def arm(out, scenario=None, speed=None, secs=30, disc=None, shot_every=60, env=N
     from PIL import Image
 
     out = Path(out)
-    shutil.rmtree(out, ignore_errors=True)
+    # GHC_KEEP_RUN: the folder's saves stay, for a run that starts from
+    # another's (a run waiting in the outbox, board_offline_resume.dta).
+    if not os.environ.get("GHC_KEEP_RUN"):
+        shutil.rmtree(out, ignore_errors=True)
+    shutil.rmtree(out / "frames", ignore_errors=True)
     (out / "frames").mkdir(parents=True)
     # A scenario's (songs <folder>) steps, beside it: custom songs are
     # scanned at boot, before any step runs. --set's folders still wins.
@@ -573,6 +691,8 @@ def arm(out, scenario=None, speed=None, secs=30, disc=None, shot_every=60, env=N
         if songs := re.findall(r"^\(songs ([^)]*)\)", Path(scenario).read_text(), re.M):
             here = Path(scenario).resolve().parent
             settings = ["folders=" + ";".join(str(here / s.strip()) for s in songs), *settings]
+        settings = [*(f"{k}={v}" for k, v in re.findall(r"^\(setting (\w+) ([^)]*)\)", Path(scenario).read_text(), re.M)),
+                    *settings]
     # --set's lines, over the defaults.
     if settings:
         (out / "settings.ini").write_text("".join(f"{s.replace('=', ' = ', 1)}\n" for s in settings))
@@ -595,14 +715,19 @@ def arm(out, scenario=None, speed=None, secs=30, disc=None, shot_every=60, env=N
     if record:
         Path(record).mkdir(parents=True, exist_ok=True)
         cmd += ["--record", str(Path(record).resolve())]
-    cmd += ["--fast-boot", "--seed", "1", "--hidden", "--mute", "--save", str(out / "save.bin"),
+    # boot=true is a boot with its logos and intro movie, to test it.
+    cmd += [*([] if "boot=true" in settings else ["--fast-boot"]), "--seed", "1", "--hidden", "--mute", "--save", str(out / "save.bin"),
             "--settings", str(out / "settings.ini"), "--shots", str(out / "frames"), "--shot-every", str(shot_every)]
+
+    # Never the players' service, nor a browser signed in to it: a dev one
+    # named by GHC_BOARD_URL, else a port nothing answers on.
+    game_env = {"GHC_BOARD_URL": "http://127.0.0.1:9", **os.environ, "GHC_NO_BROWSER": "1"}
 
     # Frames are named by seconds since here, on the clock their mtimes use.
     start = time.time()
     with open(out / "run.log", "wb") as log:
         # Recording, in a group of its own with its ffmpegs.
-        proc = subprocess.Popen(cmd, cwd=out, stdout=log, stderr=subprocess.STDOUT,
+        proc = subprocess.Popen(cmd, cwd=out, env=game_env, stdout=log, stderr=subprocess.STDOUT,
                                 start_new_session=bool(record) and not WINDOWS)
     try:
         proc.wait(timeout=secs)
@@ -772,8 +897,13 @@ def cmd_scenarios(argv):
                         help="each content disc under game/, folders in it too, in turn as its game's, and each "
                              "Europe GH2 disc as the game disc: the scenarios that (needs) that game, once per "
                              "disc")
+    # A hidden run has no screen, so no delay: what mixes the song's time with
+    # the highway's, which runs ahead by it, only shows with one.
+    parser.add_argument("--screen-delay", metavar="MS", help="as on a screen this late; a windowed Mac's is 27 or 53")
     parser.add_argument("names", nargs="*", help="files in scenarios/ without .dta; none means all")
     args = parser.parse_args(argv)
+    if args.screen_delay:
+        os.environ["GHC_SCREEN_DELAY"] = args.screen_delay
     # Not dotfiles: pathlib's glob matches them, and a tar made on macOS
     # brings a ._ copy of every file.
     names = args.names or sorted(p.stem for p in (ROOT / "scenarios").glob("*.dta") if not p.name.startswith("."))
@@ -840,11 +970,13 @@ def cmd_ci(argv):
     run(["cmake", "-S", ROOT, "-B", ci, "-DCMAKE_BUILD_TYPE=Release", f"-DGHC_GENERATED_DIR={ci / 'none'}",
          f"-DPython3_EXECUTABLE={sys.executable}"], env, quiet=True)
     run(["cmake", "--build", ci, "-j", jobs, "--target", "ps2_runtime", "chdr-static", "SDL3-static", "volk",
-         "vk-bootstrap", "glslang-standalone", "mpeg2", "save_test", "releases_test", "input_test", "seats_test"], env)
+         "vk-bootstrap", "glslang-standalone", "mpeg2", "save_test", "releases_test", "input_test", "seats_test",
+         "online_test"], env)
     run([ci / f"save_test{EXE}"], env)
     run([ci / f"releases_test{EXE}"], env)
     run([ci / f"input_test{EXE}"], env)
     run([ci / f"seats_test{EXE}"], env)
+    run([ci / f"online_test{EXE}"], env)
 
 
 def cmd_bind(argv):
@@ -890,7 +1022,8 @@ def notices():
                   ("sse2neon", src("sse2neon") / "LICENSE")]
     if WINDOWS:
         runtime = BUILD / "toolchain" / LLVM_MINGW / "x86_64-w64-mingw32" / "share" / "mingw32"
-        found += [("mingw-w64 runtime", runtime / "COPYING.MinGW-w64-runtime.txt"),
+        found += [("curl", src("curl") / "COPYING"),
+                  ("mingw-w64 runtime", runtime / "COPYING.MinGW-w64-runtime.txt"),
                   ("winpthreads", runtime / "COPYING.winpthreads.txt")]
     return found
 
@@ -912,13 +1045,15 @@ def write_licenses(dest, version):
 
 def release_portable(out, version):
     """A folder to unzip anywhere: the game, its icon and PUT_DISC_HERE, whose
-    presence makes the game keep its settings and saves beside it too."""
+    presence makes the game keep its settings and saves beside it too, and
+    recomplauncher.json, which RecompLauncher installs it by."""
     name = "GHClassic-experimental" if experimental(version) else "GHClassic"
     stage = out / name
     (stage / "PUT_DISC_HERE").mkdir(parents=True)
     (stage / "PUT_DISC_HERE" / PLACEHOLDER).write_text("")
     shutil.copy2(game_binary(), stage)
     shutil.copy2(GAME / "icon.png", stage)
+    shutil.copy2(ROOT / "config" / "recomplauncher.json", stage)
     write_licenses(stage, version)
     archive = out / f"{name}-{'windows' if WINDOWS else 'linux'}-x64-{version}.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:

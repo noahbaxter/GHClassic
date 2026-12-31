@@ -20,6 +20,7 @@
 
 #include "guest.h"
 #include "hook.h"
+#include "script.h"
 
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
@@ -93,6 +94,11 @@ namespace gh2
         {
             const uint32_t panel = GPR_U32(ctx, 4);
             s_kept.clear(), s_restore.clear(), s_lost.clear(), s_jumping.reset();
+            if (!remakingTracks)
+            {
+                s_phrases.clear();
+                return;
+            }
             for (uint32_t at = load<uint32_t>(rdram, panel + kPanelTracks); at < load<uint32_t>(rdram, panel + kPanelTracks + 4u);
                  at += 4u)
             {
@@ -147,7 +153,7 @@ namespace gh2
                 const Kept kept = std::move(*s_jumping);
                 s_jumping.reset();
                 const uint32_t found = (GPR_U32(ctx, 2) - first) / kGemSize;
-                if (found > kept.begin && found <= kept.end)
+                if (found >= kept.begin && found <= kept.end)
                 {
                     for (const Shown &shown : kept.shown)
                         if (shown.flags != 0u || shown.held || shown.index < found)
@@ -213,6 +219,14 @@ namespace gh2
     void installRetrack(PS2Runtime &runtime, const Addresses &addresses)
     {
         s_addresses = &addresses;
+        // {track_remake}: the tracks made again, as the game makes them when
+        // its intro is skipped (track_panel.dta's intro_skip).
+        script::addCommand("track_remake", [](const script::Call &call) -> script::Node {
+            remakingTracks = true;
+            script::run(call.rdram, call.ctx, call.runtime, "{track_panel intro_skip}");
+            remakingTracks = false;
+            return {};
+        });
         EntryHook<HitTag>::install(runtime, addresses.gemManagerHit, onHit);
         EntryHook<ResetTag>::install(runtime, addresses.trackPanelReset, onReset);
         EntryHook<JumpTag>::install(runtime, addresses.gemManagerJump, onJump);

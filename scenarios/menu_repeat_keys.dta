@@ -6,9 +6,9 @@
 {ui goto_screen video_settings_screen}
 (wait_screen video_settings_screen)
 (wait 1.5)
-(expect {video_settings_screen focus_name} widescreen.btn)
+(expect {video_settings_screen focus_name} vs_full.btn)
 (key Down 1.0)
 (wait 1)
 (print key_held {video_settings_screen focus_name})
-(expect {|| {== {video_settings_screen focus_name} widescreen.btn} {== {video_settings_screen focus_name} vs_vfont.btn}} 0)
+(expect {|| {== {video_settings_screen focus_name} vs_full.btn} {== {video_settings_screen focus_name} widescreen.btn}} 0)
 (quit)

@@ -10,6 +10,8 @@
 
 #include "dev/draw_dump.h"
 #include "guest.h"
+#include "highway/fret_colors.h"
+#include "highway/preview_frame.h"
 #include "milo/layout.h"
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
@@ -68,6 +70,7 @@ namespace gh2
                 camera.zRange[i] = load<float>(rdram, cam + milo::camera::kZRange + i * 4u);
             for (uint32_t i = 0; i < 4; ++i)
                 camera.rect[i] = load<float>(rdram, cam + milo::camera::kRect + i * 4u);
+            framePreviewCamera(rdram, camera);
             camera.target = load<uint32_t>(rdram, cam + milo::camera::kTargetTex);
             if (camera.target != 0u)
             {
@@ -101,7 +104,12 @@ namespace gh2
                 if (draw.material.texGen == milo::mat::kTexGenSphere)
                     readSphereRows(rdram, ctx, runtime, *s_addresses, mat, draw.material);
                 turnMaterial(draw.material);
+                const auto geometry = draw.mesh;
+                const uint32_t camera = draw.camera;
+                tintFretDraw(rdram, mesh, mat, draw);
                 building().draws.push_back(draw);
+                draw.mesh = geometry;
+                draw.camera = camera;
             }
         }
 
@@ -192,7 +200,10 @@ namespace gh2
             {
                 out = readEnviron(rdram, ctx, runtime, env);
                 if (name == look::kBoardEnviron)
+                {
                     look::restBoard(out);
+                    tintBoardLight(out);
+                }
             }
             SET_GPR_U32(ctx, 29, sp);
         }

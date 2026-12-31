@@ -25,6 +25,7 @@
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
 #include "render/camera.h"
+#include "highway/fret_colors.h"
 #include "render/draw_hue.h"
 #include "render/frame.h"
 #include "render/look.h"
@@ -208,7 +209,9 @@ namespace gh2
                     draw.material.uvXfm[4] = 0.0f;
                     draw.material.uvXfm[5] = 0.0f;
                     turnMaterial(draw.material);
+                    tintMeterParticles(rdram, mat, draw);
                     building().draws.push_back(draw);
+                    draw.mesh = mesh;
                 }
             }
             ctx->pc = returnTo;

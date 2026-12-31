@@ -1,0 +1,34 @@
+; Practice paused, on its settings' pages: P1's seat is held as in any song,
+; so another controller's press takes nothing.
+#include common/first_boot.dta
+(device guitar)
+(device pad)
+(press start guitar)
+(wait 0.5)
+{gamecfg set mode practice}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{gamecfg set (practice_sections 0) -1}
+{gamecfg set (practice_sections 1) -1}
+{ui goto_screen practice_loading_screen}
+(wait_screen practice_game_screen 60)
+(wait 2)
+(press start guitar)
+(wait_screen pract_pause_screen 20)
+(wait 1)
+(press green pad)
+(wait 0.5)
+(expect {seat_has 0 guitar} 1)
+{ui goto_screen ghc_practice_hud_screen}
+(wait_screen ghc_practice_hud_screen 10)
+(wait 1)
+(press down pad)
+(wait 0.5)
+(expect {seat_has 0 guitar} 1)
+{ui goto_screen ghc_practice_highway_screen}
+(wait_screen ghc_practice_highway_screen 10)
+(wait 1)
+(press down pad)
+(wait 0.5)
+(expect {seat_has 0 guitar} 1)
+(quit)

@@ -7,7 +7,13 @@
 #include "save/gh2_text.h"
 #include "save/ps2_card.h"
 #include "save/store.h"
+#include "settings/ini.h"
 
+#ifndef _WIN32
+#include <sys/resource.h>
+#endif
+
+#include <csignal>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -81,6 +87,27 @@ namespace
         CHECK(twice.text() == "[a]\nk = 3\nl = 4\n\n[b]\nj = 2\n");
     }
 
+#ifndef _WIN32
+    // With no room for the new file the old one stays.
+    void fullDisk(const fs::path &dir)
+    {
+        const std::string file = (dir / "full.ini").string();
+        const auto put = [&file](const std::string &text)
+        { return gh2::ini::writeReplacing(file, [&text](std::ofstream &out) { out << text; }); };
+        CHECK(!put("old"));
+        std::signal(SIGXFSZ, SIG_IGN);
+        rlimit was{};
+        getrlimit(RLIMIT_FSIZE, &was);
+        const rlimit none{0, was.rlim_max};
+        setrlimit(RLIMIT_FSIZE, &none);
+        const std::error_code error = put("new");
+        setrlimit(RLIMIT_FSIZE, &was);
+        CHECK(error);
+        const std::vector<uint8_t> left = readBytes(file);
+        CHECK(std::string(left.begin(), left.end()) == "old");
+    }
+#endif
+
     // [best]'s lines: read back as written, the higher scoring run kept
     // whole with a full combo from either, and a line too short none.
     void bests()
@@ -100,6 +127,22 @@ namespace
         CHECK(failedBack && failedBack->failed && failedBack->fullCombo);
         const auto old = parseBest("123 4 98 412 1");
         CHECK(old && old->score == 123u && old->fullCombo && !old->failed);
+        CHECK(old && old->accuracy == 0u && old->clear == 0u && old->tiers[0] == 0u);
+        // Timing reads back, and the best accuracy and clear stay whichever
+        // run scored higher.
+        Best timed = run;
+        timed.accuracy = 9012u;
+        timed.clear = 2u;
+        timed.tiers = {300u, 100u, 12u, 0u, 0u, 0u, 40u, 0u};
+        timed.offset = -35;
+        const auto timedBack = parseBest(bestText(timed));
+        CHECK(timedBack && timedBack->accuracy == 9012u && timedBack->clear == 2u && timedBack->tiers == timed.tiers &&
+              timedBack->offset == -35);
+        Best higher = run;
+        higher.score = 999999u;
+        higher.accuracy = 5000u;
+        for (const Best &best : {better(timed, higher), better(higher, timed)})
+            CHECK(best.score == 999999u && best.accuracy == 9012u && best.clear == 2u);
         // A failed run never takes a clean best, however high it scored.
         Best highFailed = run;
         highFailed.score = 999999u;
@@ -315,6 +358,9 @@ int main()
     bests();
     profileBests();
     storeFile(dir);
+#ifndef _WIN32
+    fullDisk(dir);
+#endif
     gh2Stream();
     gh2Sections();
     ps2Card(dir);

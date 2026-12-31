@@ -2,3 +2,5 @@
 
 // assets/crown/crown.bin (ui/song_crown.cpp): the full combo crown.
 inline constexpr unsigned char kCrown[] = {@GHC_CROWN@};
+// assets/crown/crown_outlined.bin: with a black edge, for the leaderboard.
+inline constexpr unsigned char kCrownOutlined[] = {@GHC_CROWN_OUTLINED@};

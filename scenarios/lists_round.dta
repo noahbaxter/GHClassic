@@ -1,0 +1,122 @@
+; Every list goes round: a strum up from its first row is its last, and down
+; from there its first, in the profile's menu and its pages, the song list, a
+; leaderboard and Practice's sections. A strum held stops at the end.
+#include common/first_boot.dta
+(device guitar)
+(press down guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{ui goto_screen main_screen}
+(wait_screen main_screen 10)
+(wait 1.5)
+; The profile's menu.
+(press star_power guitar)
+(wait 0.5)
+(expect {ghc_profile_panel get poster} 1)
+(expect {ghc_profile_panel get pick} 0)
+(press up guitar)
+(wait 0.3)
+(expect {ghc_profile_panel get pick} 4)
+(press down guitar)
+(wait 0.3)
+(expect {ghc_profile_panel get pick} 0)
+; Its PROFILE page, never on the page's header.
+(press green guitar)
+(wait 0.3)
+(expect {ghc_profile_panel get pick} 1)
+(press up guitar)
+(wait 0.3)
+(expect {ghc_profile_panel get pick} 3)
+(press down guitar)
+(wait 0.3)
+(expect {ghc_profile_panel get pick} 1)
+(press red guitar)
+(wait 0.3)
+(press red guitar)
+(wait 0.5)
+; The song list, all songs open.
+{campaign set_all_access 1}
+{gamecfg set mode quickplay}
+{func songs_row {{sel_song_panel find ss_song.lst} selected_pos}}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen 30)
+(wait 3)
+{{sel_song_panel find ss_song.lst} set_selected 0}
+{sel_song_panel update_pos}
+(wait 0.5)
+{set $first {game get_song}}
+(press up)
+(wait 1)
+{set $last {songs_row}}
+(print last row $last {game get_song})
+(expect {> $last 5} 1)
+(expect {!= {game get_song} $first} 1)
+(shot songs_last)
+(press down)
+(wait 1)
+(expect {songs_row} 0)
+(expect {game get_song} $first)
+(shot songs_first)
+; Held up (libpad's 0x10) from a few rows down, it stops at the first; let
+; go and strummed, round.
+(press down)
+(press down)
+(press down)
+(wait 0.5)
+(expect {songs_row} 3)
+(hold 16)
+(wait 3)
+(expect {songs_row} 0)
+(hold 0)
+(wait 0.5)
+(press up)
+(wait 1)
+(expect {songs_row} $last)
+; A leaderboard.
+{func board_row {{leaderboards_panel find leaderboard.lst} selected_pos}}
+{ghc_board_open}
+(wait_until {== {ui current_screen} leaderboards_screen} 30)
+(wait_until {leaderboards read_done} 10)
+(wait 1)
+{{leaderboards_panel find leaderboard.lst} set_selected 0}
+(wait 0.5)
+(press up)
+(wait 0.5)
+(expect {board_row} {- {leaderboards size} 1})
+(shot board_last)
+(press down)
+(wait 0.5)
+(expect {board_row} 0)
+(shot board_first)
+; Practice's sections.
+{gamecfg set mode practice}
+{game set_song shoutatthedevil}
+{gamecfg set_track 0 0}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{ui goto_screen practice_diff_screen}
+(wait_screen practice_diff_screen 60)
+(wait 1)
+(press green)
+(wait_screen practice_game_screen 60)
+(wait 3)
+(press start)
+(wait_screen pract_pause_screen 20)
+(wait 1)
+(press down)
+(press down)
+(press down)
+(expect {pract_pause_panel focus_name} section.btn)
+(press green)
+(wait_screen ghc_practice_section_screen 10)
+(wait 1)
+{func section_row {{practice_sel_section_panel find sel_section.lst} selected_pos}}
+(expect {section_row} 0)
+(press up)
+(wait 0.5)
+(expect {section_row} {practice_section_count})
+(shot sections_last)
+(press down)
+(wait 0.5)
+(expect {section_row} 0)
+(quit)

@@ -1,0 +1,28 @@
+; A song that takes longer than it should, against a dev service (see
+; board_online_play): stalled five seconds partway, it is further behind than
+; the service allows, so the run is void there and then, said on the highway,
+; and the newspaper says why.
+#include common/board_online_signin.dta
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {taskmgr seconds} 20} 60)
+(expect {run_overlay voided} 0)
+; Stood still with no pause screen, as a stall is.
+{game set_paused TRUE}
+(wait 5)
+{game set_paused FALSE}
+(wait_until {run_overlay voided} 20)
+(wait 0.7)
+(shot too_late)
+(wait_screen endgame_screen 300)
+(wait 3)
+; -11: too late for the service (run_log.cpp's s_place), said once the cross
+; has landed.
+(expect {ghc_board_place 0} -11)
+(shot newspaper)
+(quit)

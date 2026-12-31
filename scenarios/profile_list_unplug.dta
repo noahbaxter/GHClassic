@@ -1,0 +1,19 @@
+; P2's controller gone while they pick a profile: P1's red still backs out.
+#include common/first_boot.dta
+(device guitar)
+(device pad)
+(press down guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{ui goto_screen multi_screen}
+(wait_screen multi_screen)
+(wait 1)
+(press start pad)
+(wait_screen ghc_profile_screen 10)
+(wait 1)
+(unplug pad)
+(wait 1)
+(expect {{ui current_screen} name} ghc_profile_screen)
+(press red guitar)
+(wait_screen multi_screen 5)
+(quit)

@@ -1,7 +1,8 @@
 ; The note engines' rules as a player meets them: Cochise played at exact
 ; song times under GH2's, then GH1's (common/judged_cochise.dta), and Higher
 ; Ground's HOPOs under each, which tools/hopo_count.py counts from its chart:
-; 193 by GH2's rule and none by GH1's. Its last load back under GH2's puts
+; 193 by either, as retail GH1 makes HOPOs as GH2 does (gh1_charts.dta; the
+; Sep 2005 prototype made none here). Its last load back under GH2's puts
 ; GH2's scoring numbers back in the live config.
 (needs gh1)
 #include common/first_boot.dta
@@ -31,7 +32,7 @@
 {ui goto_screen loading_screen}
 (wait_screen game_screen 60)
 (wait_until {> {ghc_play gems} 0})
-(expect {ghc_play hopos} 0)
+(expect {ghc_play hopos} 193)
 {ui goto_screen main_screen}
 (wait_screen main_screen 30)
 

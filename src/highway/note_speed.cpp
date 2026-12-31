@@ -21,11 +21,13 @@
 //   {note_speed value <i>}              stop i's setting
 //   {note_speed tenths easy|hard}       the setting itself, which the
 //                                       settings file can put past the stops
+//   {note_speed seat_stop <seat>}       the stop a seat's own speed is on
+//   {note_speed seat_reset <seat>}      puts it to retail's hard; its stop
 
 #include "highway/note_speed.h"
 
-#include "dta.h"
 #include "guest.h"
+#include "highway/fret_colors.h"
 #include "hook.h"
 #include "milo/layout.h"
 #include "save/profiles.h"
@@ -91,6 +93,15 @@ namespace gh2
                 const int i = static_cast<int>(call.number(2));
                 return i >= 0 && i < count ? number(stops()[i]) : script::Node{};
             }
+            // A seat's own, which its profile or guest keeps (seatSpeed): the stop it is
+            // on, and put to retail's hard.
+            if (op == "seat_stop")
+                return number(stopOf(seatSpeed(static_cast<int>(call.number(2)))));
+            if (op == "seat_reset")
+            {
+                save::keepSeatPref(static_cast<int>(call.number(2)), "speed", kHardOwn);
+                return number(stopOf(kHardOwn));
+            }
             const std::string which = call.symbol(2);
             if ((op != "stop" && op != "set_stop" && op != "reset" && op != "tenths") || (which != "easy" && which != "hard"))
             {
@@ -125,9 +136,8 @@ namespace gh2
         void onTrack(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const EntryArgs args(ctx);
-            const int player = static_cast<int>(args.a[1]);
-            const auto profile = save::seatProfile(player);
-            if (const auto own = profile ? save::profilePref(*profile, "speed") : std::nullopt)
+            const int player = trackSeat(static_cast<int>(args.a[1]));
+            if (const auto own = save::seatPref(player, "speed"))
                 ctx->f[12] = speed(*own);
             else
             {
@@ -145,16 +155,12 @@ namespace gh2
 
     int seatSpeed(int seat)
     {
-        const auto profile = save::seatProfile(seat);
-        const auto own = profile ? save::profilePref(*profile, "speed") : std::nullopt;
-        return own.value_or(settings::get(settings::kNoteSpeedHard));
+        return save::seatPref(seat, "speed").value_or(settings::get(settings::kNoteSpeedHard));
     }
 
     int seatLength(int seat)
     {
-        const auto profile = save::seatProfile(seat);
-        const auto own = profile ? save::profilePref(*profile, "length") : std::nullopt;
-        return own.value_or(settings::get(settings::kHighwayLength));
+        return save::seatPref(seat, "length").value_or(settings::get(settings::kHighwayLength));
     }
 
     namespace
@@ -346,8 +352,5 @@ namespace gh2
         EntryHook<FadeTag>::install(runtime, addresses.trackSetupFade, onSetupFade);
         EntryHook<DrawTag>::install(runtime, addresses.trackDraw, onDraw);
         script::addCommand("note_speed", command);
-        script::addCommand("highway_length", lengthCommand);
-        // The pause menu's among them: a song's own.
-        script::patchUi(kGameSettingsDta, true);
-    }
+        script::addCommand("highway_length", lengthCommand);    }
 }

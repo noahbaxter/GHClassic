@@ -1,0 +1,14 @@
+; A fresh install signing in: nothing saved here, the service holds a score
+; for this Discord account (board_online_play put one there), and signing in
+; brings it home. Against a dev service (GHC_BOARD_URL, its dev sign-in
+; finished beforehand for the poll GHC_SIGNIN_POLL).
+#include common/board_online_signin.dta
+; The runner wipes the scenario's data first, so nothing here was played. The
+; scores come down once the profile is signed in.
+(wait_until {> {best score jessica expert} 0} 60)
+(print restored {best score jessica expert})
+(expect {> {best score jessica expert} 0} 1)
+; Only on its own board.
+(expect {best score jessica hard} 0)
+(expect {best score jessica expert 0 quickplay bass} 0)
+(quit)

@@ -38,6 +38,7 @@
 #include "gh1/sound.h"
 #include "gh1/venues.h"
 #include "milo/milo.h"
+#include "render/texture_store.h"
 
 #include <algorithm>
 #include <cstring>
@@ -591,6 +592,11 @@ namespace gh2::gh1
         campaigns::add("gh1", layer);
     }
 
+    namespace
+    {
+        std::optional<size_t> s_highwayDisc; // the GH1 disc addHighway was given
+    }
+
     void addHighway(size_t disc)
     {
         const std::pair<const char *, std::vector<std::string>> kScenes[] = {
@@ -619,5 +625,39 @@ namespace gh2::gh1
                     [] { return campaigns::gh1Highway(); });
             }
         }
+        s_highwayDisc = disc;
+    }
+
+    std::shared_ptr<const TextureData> highwayGemArt(bool fromGh1)
+    {
+        static std::shared_ptr<const TextureData> s_art[2];
+        static bool s_tried[2] = {false, false};
+        const size_t which = fromGh1 ? 1u : 0u;
+        if (s_tried[which] || (fromGh1 && !s_highwayDisc))
+            return s_art[which];
+        s_tried[which] = true;
+        // GH2's own, not what is served over it while the highway is GH1's.
+        const auto file = ark::readOwn(0u, "track/gen/track.milo_ps2");
+        const auto scene = file ? milo::read(*file) : std::nullopt;
+        const auto at = scene ? milo::find(*scene, "gem.tex") : std::nullopt;
+        if (!at)
+            return nullptr;
+        milo::Bytes body = scene->bodies[*at];
+        if (fromGh1)
+        {
+            const auto theirs = loadScene(*s_highwayDisc, "track/gen/track.rnd_ps2");
+            const auto theirAt = theirs ? milo::find(*theirs, "gem.tex") : std::nullopt;
+            if (!theirAt)
+                return nullptr;
+            const milo::Bytes &their = theirs->bodies[*theirAt];
+            const auto a = texFile(body), b = texFile(their);
+            if (!a || !b || a->width != b->width || a->height != b->height || a->bpp != b->bpp)
+                return nullptr;
+            body = texWith(body, milo::Bytes(their.begin() + static_cast<std::ptrdiff_t>(b->bitmap), their.end()), false);
+            if (body.empty())
+                return nullptr;
+        }
+        s_art[which] = textures::decodeTex(body, scene->version, true);
+        return s_art[which];
     }
 }

@@ -1,0 +1,66 @@
+; One player's menus under $look: Options, its pages, and the Start menu's.
+{campaigns switch $look}
+(wait 2)
+(expect {campaigns active} $look)
+{set $ghc_options_settings FALSE}
+{ui goto_screen options_screen}
+(wait_screen options_screen)
+(wait 1.5)
+(shot {sprint "main-options-" $look})
+{set $ghc_options_settings TRUE}
+{options_panel show_rows}
+(wait 1)
+(shot {sprint "main-settings-" $look})
+{ui goto_screen audio_settings_screen}
+(wait_screen audio_settings_screen)
+(wait 1.5)
+(shot {sprint "main-audio-" $look})
+{ui goto_screen video_settings_screen}
+(wait_screen video_settings_screen)
+(wait 1.5)
+(shot {sprint "main-video-" $look})
+{ui goto_screen game_settings_screen}
+(wait_screen game_settings_screen)
+(wait 1.5)
+(shot {sprint "main-gameplay-" $look})
+{lag_panel set from_panel options_panel}
+{ui goto_screen lag_screen}
+(wait_screen lag_screen)
+(wait 1.5)
+(shot {sprint "main-lag-" $look})
+{ghc_fret_colors_screen show 0 options_screen}
+(wait_screen ghc_fret_colors_screen 20)
+(wait 4)
+(shot {sprint "main-highway-" $look})
+{ui goto_screen ghc_controllers_screen}
+(wait_screen ghc_controllers_screen)
+(wait 1.5)
+(shot {sprint "main-controllers-" $look})
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(wait 2)
+(press star_power guitar)
+(wait 1)
+(shot {sprint "main-start_menu-" $look})
+(press down guitar)
+(wait 0.3)
+(press down guitar)
+(wait 0.3)
+(press down guitar)
+(wait 0.3)
+(press green guitar)
+(wait 1)
+(shot {sprint "main-hud-" $look})
+(press star_power guitar)
+(wait 1)
+(press star_power guitar)
+(wait 1)
+(press green guitar)
+(wait 1)
+(press green guitar)
+(wait_screen ghc_profile_screen 10)
+(wait 1.5)
+(shot {sprint "main-profiles-" $look})
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(wait 1.5)

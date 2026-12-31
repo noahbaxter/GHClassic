@@ -109,6 +109,10 @@ namespace gh2::setlists
         // as sel_song_<name>.milo, whose rows have room for two lines
         // (content/setlist_look.h). On the guest thread.
         std::function<std::string(const std::string &song)> under;
+        // What goes at the left of each two-line row, the percent hit of the
+        // song's best on `difficulty` (easy 0 to expert 3), empty for a song
+        // not played. On the guest thread.
+        std::function<std::string(const std::string &song, int difficulty)> mark;
     };
     void addLive(const std::string &name, const std::string &look, Live live);
 
@@ -139,6 +143,14 @@ namespace gh2::setlists
     // The setlist quickplay shows: the one picked, or after a campaign
     // switch the game now played's own.
     const std::string &shown();
+
+    // A list of `provider`'s strummed past its end: one longer than its
+    // window moved to its first song (down) or its last, for {setlist
+    // scroll} to answer; FALSE for any other, whose rows are all there.
+    bool round(uint32_t provider, bool down);
+
+    // Whether the game's mode ({gamecfg get mode}) is that.
+    bool modeIs(uint8_t *rdram, const char *name);
 
     void install(PS2Runtime &runtime, const Addresses &addresses);
 }

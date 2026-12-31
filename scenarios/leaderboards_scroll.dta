@@ -1,0 +1,71 @@
+; The board scrolled up and down with your run on it, and up out of the failed
+; ones: names, crowns and highlighters go by together, the selected row's
+; holding still, and every failed run is red.
+#include common/first_boot.dta
+{func board_list {leaderboards_panel find leaderboard.lst}}
+{func board_top {leaderboards top_row {board_list} {taskmgr ui_seconds}}}
+{gamecfg set mode quickplay}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen 30)
+(wait 2)
+{ghc_board_open}
+(wait_until {== {ui current_screen} leaderboards_screen} 30)
+(wait_until {leaderboards read_done} 10)
+{leaderboards stand_in "Player" 0}
+{leaderboards_panel option_changed}
+(wait_until {leaderboards read_done} 10)
+(wait 0.6)
+; A row picked by number is put at the page's top.
+{{board_list} set_selected 9}
+(wait 0.6)
+(expect {== {board_top} 9} 1)
+(record on up)
+(press up)
+(wait 0.4)
+(press up)
+(wait 0.4)
+(record off)
+(expect {== {board_top} 7} 1)
+(press down)
+(wait 0.1)
+(press down)
+(wait 0.1)
+(press down)
+(wait 0.1)
+(press down)
+(wait 0.1)
+(press down)
+(wait 0.1)
+(press down)
+(wait 0.1)
+(press down)
+(wait 0.1)
+(press down)
+(wait 0.1)
+(press down)
+(wait 0.3)
+(expect {== {board_top} 7} 1)
+(record on down)
+(press down)
+(wait 0.4)
+(press down)
+(wait 0.4)
+(record off)
+(expect {== {board_top} 9} 1)
+{leaderboards stand_in "Player" 62}
+{leaderboards_panel option_changed}
+(wait_until {leaderboards read_done} 10)
+(wait 0.6)
+{{board_list} set_selected {- {leaderboards size} 10}}
+(wait 0.6)
+(record on failed_up)
+(press up)
+(wait 0.4)
+(press up)
+(wait 0.4)
+(record off)
+{{board_list} set_selected {- {leaderboards size} 3}}
+(wait 0.6)
+(expect {leaderboards failed {{board_list} selected_pos}} 1)
+(shot failed)
+(quit)

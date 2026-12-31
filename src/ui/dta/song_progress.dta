@@ -101,6 +101,8 @@
 ; song_progress.cpp calls it as the HUD shows or hides its meters.
 {func song_progress_show ($on)
    {foreach $part $song_progress_parts
-      {{hud find $part} set_showing $on}
+      {if {hud find $part}
+         {{hud find $part} set_showing {&& $on {ghc_hud extended}}}
+      }
    }
 }

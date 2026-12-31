@@ -111,18 +111,31 @@ namespace gh2::gh2x
 
         // Only the Object block differs (Trans 6,167 of 6,275 the PS2's
         // length, CharClipGroup 328 of 329 exact).
-        std::optional<Bytes> objectAt4(const Bytes &body)
+        std::optional<Bytes> objectAt(const Bytes &body, size_t at)
         {
-            if (body.size() < 4u)
+            if (body.size() < at)
                 return std::nullopt;
-            Reader r{body, 4u};
+            Reader r{body, at};
             const Object o = object(r);
             if (!r.ok)
                 return std::nullopt;
             Writer w;
-            w.raw(body.data(), 4u);
+            w.raw(body.data(), at);
             put(w, o).raw(body.data() + r.o, body.size() - r.o);
             return std::move(w.out);
+        }
+
+        std::optional<Bytes> objectAt4(const Bytes &body) { return objectAt(body, 4u); }
+
+        // UIList 3 is the PS2's 2 with one more byte at its end.
+        std::optional<Bytes> uiList(const Bytes &body)
+        {
+            auto out = objectAt(body, 8u);
+            if (!out || out->size() < 5u || (*out)[0] != 3u)
+                return std::nullopt;
+            (*out)[0] = 2u;
+            out->pop_back();
+            return out;
         }
 
         // Rev 28 on both discs; the 360's has no strips. The PS2's goes on
@@ -835,6 +848,10 @@ namespace gh2::gh2x
         using Rule = std::function<std::optional<Bytes>(const Bytes &)>;
         const std::map<std::string, Rule> kRules = {
             {"Mesh", mesh},
+            {"UIList", uiList},
+            {"CheckBox", [](const Bytes &b) { return objectAt(b, 8u); }},
+            {"BandLabel", [](const Bytes &b) { return objectAt(b, 12u); }},
+            {"BandButton", [](const Bytes &b) { return objectAt(b, 16u); }},
             {"Light", light},
             {"CharClipFilter", clipFilter},
             {"CharDriverMidi", driverMidi},

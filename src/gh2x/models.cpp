@@ -18,6 +18,7 @@
 #include "disc/ark.h"
 #include "formats/dtb.h"
 #include "gh2x/scene.h"
+#include "milo/objects.h"
 #include "render/look.h"
 #include "render/texture_store.h"
 #include "settings/settings.h"
@@ -25,6 +26,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <deque>
 #include <iostream>
 #include <map>
 #include <memory>
@@ -67,6 +69,9 @@ namespace gh2
         struct Discs
         {
             size_t xbox = 0u;
+            // Scenes from loose files, with no 360 disc behind them: their
+            // pictures are bundled under "<file>/<tex>".
+            bool loose = false;
             // Sorted paths: the PS2 disc's, and those with the 360-only
             // scenes served beside them.
             std::vector<std::string> ps2;
@@ -119,7 +124,12 @@ namespace gh2
                 pictures.push_back(textures::add(source));
                 return pictures.back();
             };
-            const auto theirs = ark::readFile(discs.xbox, twin);
+            const auto from = [&](const std::string &file, const std::string &tex)
+            {
+                return discs.loose ? textures::Source{textures::kBundled, file + "/" + tex}
+                                   : textures::Source{discs.xbox, file, tex};
+            };
+            const auto theirs = discs.loose ? ark::readFile(twin) : ark::readFile(discs.xbox, twin);
             const auto other = theirs ? milo::read(*theirs) : std::nullopt;
             if (!other || other->version != 25u)
                 return std::nullopt;
@@ -142,7 +152,7 @@ namespace gh2
                         width = std::max(width / 2u, 1u);
                         height = std::max(height / 2u, 1u);
                     }
-                    return textures::standIn(picture({discs.xbox, twin, tex}), std::max(width, kStandInLeast),
+                    return textures::standIn(picture(from(twin, tex)), std::max(width, kStandInLeast),
                                              std::max(height, kStandInLeast));
                 },
                 [&](const std::string &mat, const gh2x::Mat &shading)
@@ -159,10 +169,10 @@ namespace gh2
                         const std::string &name = shading.maps[i];
                         if (name.empty())
                             return 0u;
-                        return picture({discs.xbox, milo::find(*other, name) ? twin : geom, name});
+                        return picture(from(milo::find(*other, name) ? twin : geom, name));
                     };
                     look::Look &look = looks[mat];
-                    look.diffuse = shading.diffuse.empty() ? 0u : picture({discs.xbox, twin, shading.diffuse});
+                    look.diffuse = shading.diffuse.empty() ? 0u : picture(from(twin, shading.diffuse));
                     look.normal = map(0u);
                     look.glow = map(1u);
                     look.specular = map(2u);
@@ -317,6 +327,40 @@ namespace gh2
     void addGh2xSceneFix(const std::string &path, std::function<void(milo::Dir &)> fix)
     {
         s_fixes[path].push_back(std::move(fix));
+    }
+
+    void installGh2xLooseScenes(const std::vector<std::pair<std::string, std::string>> &files)
+    {
+        auto discs = std::make_shared<Discs>();
+        discs->loose = true;
+        discs->ps2 = ark::paths(0u, "");
+        discs->any = discs->ps2;
+        for (const auto &[file, path] : files)
+            discs->any.push_back(path);
+        std::sort(discs->any.begin(), discs->any.end());
+        for (const auto &[file, path] : files)
+        {
+            const auto bytes = ark::readFile(file);
+            auto dir = bytes ? milo::read(*bytes) : std::nullopt;
+            if (!dir)
+            {
+                std::cerr << "[gh2x] cannot read " << file << std::endl;
+                continue;
+            }
+            // The pictures read from here for the rest of the run.
+            static std::deque<milo::Dir> s_kept;
+            const milo::Dir &kept = s_kept.emplace_back(std::move(*dir));
+            for (size_t i = 0; i < kept.entries.size(); ++i)
+                if (kept.entries[i].first == "Tex")
+                    if (const auto tex = milo::readTex(kept.bodies[i], kept.version);
+                        tex && tex->bitmap < kept.bodies[i].size())
+                        textures::addBundled(file + "/" + kept.entries[i].second, kept.bodies[i].data() + tex->bitmap,
+                                             kept.bodies[i].size() - tex->bitmap);
+            auto scene = std::make_shared<Scene>();
+            scene->path = path;
+            scene->twin = file;
+            ark::addMade(path, [discs, scene] { return make(*discs, *scene); });
+        }
     }
 
     void installGh2xModels()

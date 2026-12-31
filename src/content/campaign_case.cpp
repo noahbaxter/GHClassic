@@ -170,7 +170,7 @@ namespace gh2::campaign_case
             Bytes ringMat = mat;
             milo::replaceStr(ringMat, std::string(kPoster) + ".tex", "");
             const auto ringMesh = meshBody(mesh, std::string(kPoster) + ".mat", poster_meshes::ring(), "ghc_engine.mesh", "ghc_engine.mat",
-                                           nullptr, {0.56f, 0.66f, 0.76f});
+                                           nullptr, poster_meshes::kEngineRing);
             if (!ringMesh)
                 return false;
             milo::add(dir, "Mat", "ghc_engine.mat", std::move(ringMat));

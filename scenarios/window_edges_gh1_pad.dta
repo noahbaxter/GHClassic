@@ -1,0 +1,11 @@
+; window_edges on a gamepad under GH1's note engine.
+(needs gh1)
+(songs songs_window)
+#include common/first_boot.dta
+(device pad)
+(press down pad)
+(expect {seat_has 0 pad} 1)
+{note_engine set gh1}
+{set $seed 5}
+{set $device pad}
+#include common/window_edges.dta

@@ -2,7 +2,7 @@
 
 // The boot's first picture kept for the next boot, which shows it from the
 // moment its window opens until the game draws its own: the save check's
-// dialog with fast_boot, the first logo without. The game's own picture is
+// dialog with a fast boot, the first logo with the logos. The game's own picture is
 // seconds away (the host builds GH1's outfits and more before the game
 // starts), and the window sat black for them. Kept under the user data
 // directory's cache, by the things that change what that picture is: the

@@ -2,6 +2,7 @@
 
 #include "render/scene.h"
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
@@ -26,6 +27,12 @@ namespace gh2
         float yFov = 0.0f; // 0 is orthographic
         float zRange[2] = {0.0f, 1.0f};
         float rect[4] = {0.0f, 0.0f, 1.0f, 1.0f}; // normalized screen x, y, w, h
+        // What of the screen it may draw on besides, normalized x0, y0, x1, y1:
+        // the whole of it unless a draw is cut (fret_colors.cpp).
+        float clip[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+        // What its picture is put through, in clip space: none unless it is
+        // drawn as lying on something else (fret_colors.cpp).
+        Matrix warp = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         // The RndTex it draws into (RndCam +0x2ec), 0 for the screen, and
         // that texture's size, which PsCam::Select takes as the viewport
         // (0x19c4d0) and UpdateLocal as the aspect (0x1b1f7c).
@@ -53,6 +60,7 @@ namespace gh2
         // --timing (dev/timing.h): when it was published, and the press its
         // pad read saw, if one did.
         uint64_t publishedNs = 0, pressEventNs = 0, pressReadNs = 0;
+        uint64_t clockNs = 0; // when the highway's clock was set for it, 0 with no song
         // The points asked about while it was built (Rnd::TestPoint), each
         // for an object through a camera: render/native_points.cpp.
         struct PointTest
@@ -82,6 +90,10 @@ namespace gh2
         // its venues' scenes have a PostProc): a menu with a character in
         // it has none.
         bool venue = false;
+        // What a song loading behind the menus will draw once it starts
+        // (ui/loading.h), its meshes and materials alone: uploaded a little
+        // a frame until then, and kept meanwhile. Null for none.
+        std::shared_ptr<const std::vector<DrawCall>> ahead;
         // The 360's luminance map for its post stage, null for none
         // (render/look.h).
         std::shared_ptr<const TextureData> luminance;
@@ -185,6 +197,21 @@ namespace gh2
 
     // The frame built before it. Game thread only.
     Frame &previous();
+
+    // What each frame from its BeginDrawing on has as Frame::ahead. Game
+    // thread only.
+    std::shared_ptr<const std::vector<DrawCall>> &ahead();
+
+    // The renderer's word back on Frame::ahead: how many of that list's
+    // draws it has yet to upload, as of the last frame that carried it.
+    // Any thread.
+    void aheadSeen(const std::vector<DrawCall> *list, size_t left);
+    // How many of `list`'s draws are still to upload: SIZE_MAX until a frame
+    // carrying it has been drawn. Any thread.
+    size_t aheadLeft(const std::vector<DrawCall> *list);
+    // The most meshes and textures a frame that drew a venue has uploaded
+    // (exchanged for 0 to start again). Any thread.
+    std::atomic<uint32_t> &mostMade();
 
     // `camera`'s index in the building frame; consecutive draws through the
     // same camera share one.

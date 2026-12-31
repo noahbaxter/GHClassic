@@ -49,6 +49,7 @@ namespace gh2::ini
             std::ofstream out(temp, std::ios::trunc | mode);
             if (out)
                 write(out);
+            out.close(); // a full disk shows only once it is all written
             if (!out)
                 return std::make_error_code(std::errc::io_error);
         }

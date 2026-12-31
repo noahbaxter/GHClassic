@@ -1,0 +1,25 @@
+; The whole climb: the stand-in board scaled down to where autoplay's full
+; combo tops it, so you pass your own saved best and then #3, #2 and #1,
+; NEW HIGH SCORE! as you pass your best, and FULL COMBO! at the end.
+#include common/first_boot.dta
+{leaderboards stand_in_percent 25}
+#include common/board_autoplay.dta
+(wait 8)
+(record on opening)
+(wait 9)
+(record off)
+(wait_until {< {run_overlay place} {'-' {run_overlay size} 1}} 240)
+(record on climb)
+(wait_until {== {run_overlay place} 0} 240)
+(wait 4)
+(record off)
+(expect {run_overlay place} 0)
+; The song's end: FULL COMBO! as the last of its 518 gems is judged, then
+; the ladder going with the meters.
+(wait_until {>= {player0 current_streak} 505} 400)
+(record on end)
+(wait_until {run_overlay notes_over} 60)
+(wait 7)
+(record off)
+(expect {player0 current_streak} 518)
+(quit)

@@ -1,0 +1,39 @@
+; A clip (tools/ghc.py record): the players' row across the top goes as the
+; menus turn and is back with the help bar, into quickplay's setup, on to its
+; songs and back out.
+#include common/first_boot.dta
+{ghc_profile make 0 "Alpha"}
+; Asked about the leaderboards once: not now.
+{ui goto_screen {ghc_signin_then main_screen}}
+(wait_screen ghc_signin_screen 10)
+(wait 1)
+(press red)
+(wait_screen main_screen)
+{main_panel set_focus {main_panel find main_quickspin.btn}}
+(wait 1.5)
+(record on row_turns)
+(wait 0.5)
+(press green)
+(wait_screen ghc_qp_setup_screen)
+(wait 1.5)
+(press red)
+(wait_screen main_screen)
+(wait 1.5)
+(record off)
+; Gone under a player's own menu, and up on the song list and multiplayer.
+(press star_power)
+(wait 1.5)
+(expect {ghc_profile_panel get seat} 0)
+(shot profile_menu)
+(press red)
+(wait 1)
+{gamecfg set mode quickplay}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 2)
+(shot songs)
+{ui goto_screen multi_screen}
+(wait_screen multi_screen)
+(wait 2)
+(shot multiplayer)
+(quit)

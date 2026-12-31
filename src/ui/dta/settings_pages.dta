@@ -1,0 +1,506 @@
+; The settings pages that are a list of rows: Video and Practice, and what
+; Gameplay and HUD (game_settings.dta) share with them.
+
+; GH1's pause frame hangs low on its rows: the frame put down a little, which
+; brings them up to its top as GH2's are. Its list pages' titles stand higher
+; than its other framed pages': $title down to where theirs are.
+{func ghc_gh1_lift ($panel $title)
+   ; Once for each time the scene loads: each tile down from where it is.
+   {if {! {{$panel loaded_dir} exists ghc_lifted.grp}}
+      {do
+         ($x 0) ($y 0) ($z 0)
+         {new Group ghc_lifted.grp}
+         {$title get_local_pos $x $y $z}
+         {$title set_local_pos $x $y {'-' $z 22}}
+         {foreach $tile (gs_tile1.mesh gs_tile2.mesh gs_tile3.mesh gs_tile4.mesh)
+            {if {$panel find $tile FALSE}
+               {do
+                  ($x 0) ($y 0) ($z 0)
+                  {{$panel find $tile} get_local_pos $x $y $z}
+                  {{$panel find $tile} set_local_pos $x $y {'-' $z 7}}
+               }
+            }
+         }
+      }
+   }
+}
+; The list pages: Video, Gameplay and Practice. Each row is a switch with its
+; box, a value green picks and the strum steps, or an action, on Video
+; Settings' scene (its widescreen row's button and box, each again for a
+; row), placed as every settings page is (rows.dta). Playing left handed and
+; the lag screen are elsewhere, and progressive scan is gone: it changes
+; nothing a window shows.
+{func ghc_row_name ($key)
+   {switch $key
+      (widescreen "WIDESCREEN") (vector_fonts "HD FONTS") (lighting "LIGHTING") (high_detail "LOD")
+      (msaa "MSAA") (render_scale "SCALE") (temporal_aa "TAA") (perf_overlay "PERF")
+      (fullscreen "FULLSCREEN") (vsync "VSYNC") (frame_rate_cap "FRAME CAP")
+      (depth_of_field "DEPTH BLUR") (gh1_band_shadows "SHADOWS")
+      (engine "ENGINE") (fail_mode "FAIL MODE") (unlock "UNLOCK ALL") (star_power_overlap "SP OVERLAP") (loading "ghc_row_loading")
+      (discord_status "DISCORD STATUS")
+      (hud_mode "MODE") (judgements "JUDGEMENTS") (judgement_ms "SHOW OFFSET")
+      (ladder "LADDER") (ladder_pin_best "PIN MY BEST")
+      (metronome "METRONOME") (note_click "NOTE CLICK") (solo_stems "SOLO STEMS")
+   }
+}
+{func ghc_row_on ($key)
+   {switch $key
+      (widescreen {options get_widescreen})
+      (unlock {campaigns unlock_all})
+      ; A player's menu's, the seat's whose it is.
+      (judgements {ghc_judgements shown $ghc_hud_seat})
+      (judgement_ms {ghc_profile pref $ghc_hud_seat judgement_ms})
+      ((metronome note_click) {practice_option $key})
+      (solo_stems {&& {ghc_practice_stems soloable} {practice_option solo_stems}})
+      {video $key}
+   }
+}
+{func ghc_row_text ($key)
+   {switch $key
+      (msaa {if_else {== {video msaa} 1} "OFF" {sprintf "%dX" {video msaa}}})
+      (render_scale {sprintf "%d%%" {video render_scale}})
+      (perf_overlay {elem ("OFF" "FPS" "GRAPH" "FULL") {video perf_overlay}})
+      (high_detail {if_else {video high_detail} "FORCE HIGH" "AUTO"})
+      (lighting {if_else {video lighting} "NEXT GEN" "LAST GEN"})
+      (frame_rate_cap {if_else {== {video frame_rate_cap} 0} "OFF" {sprintf "%d" {video frame_rate_cap}}})
+      (gh1_band_shadows {elem ("OFF" "CLASSIC" "GH2") {video gh1_band_shadows}})
+      (engine {if_else {== gh1 {note_engine}} "GH1" "GH2"})
+      (fail_mode {elem ("NO FAIL" "NORMAL" "FC ONLY") {fail_mode}})
+      (hud_mode {elem ("MINIMAL" "STOCK" "EXTENDED") {ghc_profile pref $ghc_hud_seat hud}})
+      (loading {if_else {video loading} "AUTHENTIC" "FAST"})
+      (ladder {elem ("OFF" "MINIMAL" "FULL") {video ladder}})
+      ""
+   }
+}
+; The value after ($dir next) or before (prev), a switch turned over.
+{func ghc_row_step ($key $dir $in_song)
+   {switch $key
+      (widescreen {options set_widescreen {! {options get_widescreen}}})
+      (unlock {campaigns unlock_all {! {campaigns unlock_all}}})
+      (fail_mode {fail_mode {mod {'+' {fail_mode} 1} 3}})
+      (hud_mode {ghc_pick_step $key $dir $in_song})
+      (judgements
+         {ghc_judgements shown $ghc_hud_seat {! {ghc_judgements shown $ghc_hud_seat}}}
+      )
+      (judgement_ms
+         {ghc_profile set_pref $ghc_hud_seat judgement_ms {! {ghc_profile pref $ghc_hud_seat judgement_ms}}}
+         {if $in_song {ghc_hud_apply}}
+      )
+      ((metronome note_click) {practice_option $key {! {practice_option $key}}})
+      ; The part alone takes the song up again from its section's start.
+      (solo_stems {practice_option $key {! {practice_option $key}}} {set $ghc_practice_reload TRUE})
+      (engine {note_engine set {note_engine next {note_engine}}})
+      {video $key $dir}
+   }
+}
+; Whose HUD rows are up, on their menu (profiles.dta) or beside their track.
+{set $ghc_hud_seat 0}
+; A stepped value: what it holds, $value put back, and the one after ($dir
+; next) or before it.
+{func ghc_picked ($key)
+   {if_else {== $key hud_mode} {ghc_profile pref $ghc_hud_seat hud} {video $key}}
+}
+{func ghc_pick_set ($key $value $in_song)
+   {if_else {== $key hud_mode}
+      {do
+         {ghc_profile set_pref $ghc_hud_seat hud $value}
+         {if $in_song {ghc_hud_apply}}
+      }
+      {video $key set $value}
+   }
+}
+{func ghc_pick_step ($key $dir $in_song)
+   {if_else {== $key hud_mode}
+      {ghc_pick_set $key {mod {'+' {ghc_picked $key} {if_else {== $dir next} 1 2}} 3} $in_song}
+      {video $key $dir}
+   }
+}
+#define GHC_LIST_HANDLERS (
+   (focus widescreen.btn)
+   ; A row made here is not yet there to take the focus it was left with.
+   (reset_focus TRUE)
+   (at widescreen.btn)
+   (rows_top 0)
+   ; The value being stepped, and what it held, for red.
+   (picking none)
+   (picked_at 0)
+   (lists ($key)
+      {find_elem (msaa render_scale high_detail lighting perf_overlay frame_rate_cap gh1_band_shadows hud_mode ladder) $key}
+   )
+   ; Before its rows are made, for a page whose rows change ([rows] set).
+   (pick_rows)
+   (title {if_else {$this find vs_title.lbl FALSE} vs_title.lbl gs_title.lbl})
+   (in_song {find_elem (pause_video_settings_panel pause_hud_panel ghc_practice_options_panel) {$this name}})
+   ; The scene's row and box every other is a copy of: Video Settings' own,
+   ; or Audio Settings' stereo row on its scene.
+   (pattern {if_else {$this find widescreen.btn FALSE} widescreen.btn gs_stereo.btn})
+   (box_pattern {if_else {$this find widescreen.chk FALSE} widescreen.chk stereo.chk})
+   (enter
+      {foreach $o (gs_left_p1.btn gs_left_p2.btn p_scan.btn calibrate_lag.btn gs_stereo.btn)
+         {if {$this find $o FALSE}
+            {{$this find $o} set_showing FALSE}
+            {{$this find $o} set_state kDisabled}
+            {{$this find $o} set nav_down {$this find $o}}
+         }
+      }
+      {foreach $o (lefty1.chk lefty2.chk p_scan.chk gs_band.sld gs_guitar.sld gs_sfx.sld stereo.chk)
+         {if {&& {$this find $o FALSE} {!= $o {$this pattern}} {!= $o {$this box_pattern}}}
+            {{$this find $o} set_showing FALSE}
+            {if {!= {{$this find $o} class_name} BandCheckbox} {{$this find $o} set_state kDisabled}}
+            {{$this find $o} set nav_down {$this find $o}}
+         }
+      }
+      {{$this find {$this title}} set_localized {$this get heading}}
+      {$this pick_rows}
+      {$this make}
+      ; Before any row is placed: they hang from the title it moves.
+      {if {&& [gh1_look] {$this in_song} {!= {$this name} pause_hud_panel}}
+         {ghc_gh1_lift $this {$this find {$this title}}}
+      }
+      {set [picking] none}
+      {set [rows_top] 0}
+      ; On a usable row before any goes off: the menu looks along nav_down
+      ; for another when the one in focus is off, for ever if it leads to
+      ; itself.
+      {set [at] {$this first}}
+      {$this set_focus {$this find [at]}}
+      ; Lit: the panel's own focus is not lit again, after the rows are made.
+      {{$this find [at]} set_state kFocused}
+      ; The widescreen row is the others' pattern, and out of a page without
+      ; it.
+      {if {! {$this has_row {$this pattern}}}
+         {{$this find {$this pattern}} set_showing FALSE}
+         ; To itself, the focus being off it by now: leading to a row, it
+         ; would be found before the last one by up from the top.
+         {{$this find {$this pattern}} set nav_down {$this find {$this pattern}}}
+         {{$this find {$this pattern}} set_state kDisabled}
+         {{$this find {$this box_pattern}} set_showing FALSE}
+      }
+      {$this link}
+      {$this sync_rows}
+   )
+   (first
+      {do
+         ($at none)
+         {foreach $row [rows]
+            {if {&& {== $at none} {$this usable {elem $row 2}}} {set $at {elem $row 0}}}
+         }
+         $at
+      }
+   )
+   ; Each row's button, and its box or its value's button, the first time the
+   ; scene loads. The widescreen row's own go out of a page without it.
+   (make
+      {do
+         ($dir {$this loaded_dir})
+         {if {! {$dir exists ghc_list_made.grp}}
+            {do
+               {new Group ghc_list_made.grp}
+               {set [gh1_look] {== {{$this find {$this pattern}} get alignment} 34}}
+               {foreach $row [rows]
+                  {do
+                     ($btn {elem $row 0})
+                     ($chk {elem $row 1})
+                     ($val {elem $row 3})
+                     {if {! {$dir exists $btn}}
+                        {new {{$this find {$this pattern}} class_name} $btn}
+                        {{$this find $btn} copy {$this find {$this pattern}} 0}
+                        {{$this find $btn} set trans_parent {{$this find {$this pattern}} get trans_parent}}
+                        {{$this find $btn} set draw_order 1}
+                     }
+                     {{$this find $btn} set_state kNormal}
+                     {if {&& {!= $chk none} {! {$dir exists $chk}}}
+                        {new {{$this find {$this box_pattern}} class_name} $chk}
+                        {{$this find $chk} copy {$this find {$this box_pattern}} 0}
+                        {{$this find $chk} set trans_parent {{$this find {$this box_pattern}} get trans_parent}}
+                        {{$this find $chk} set draw_order 1}
+                     }
+                     ; The value is the button again, with no way to it.
+                     {if {!= $val none}
+                        {new {{$this find {$this pattern}} class_name} $val}
+                        {{$this find $val} copy {$this find $btn} 0}
+                        {{$this find $val} set trans_parent {{$this find {$this pattern}} get trans_parent}}
+                        {{$this find $val} set draw_order 1}
+                        {{$this find $val} set nav_down {$this find $val}}
+                     }
+                  }
+               }
+               {$dir sync_objects}
+            }
+         }
+      }
+   )
+   (has_row ($btn)
+      {do
+         ($found FALSE)
+         {foreach $row [rows] {if {== {elem $row 0} $btn} {set $found TRUE}}}
+         $found
+      }
+   )
+   ; Off: the part alone without a stem of its own, and the engine where it is
+   ; the career's or there is no other to pick.
+   (usable ($key)
+      {switch $key
+         (solo_stems {ghc_practice_stems soloable})
+         (engine {! {|| {note_engine locked} {< {note_engine choices} 2}}})
+         TRUE
+      }
+   )
+   ; Down the usable rows and round; one that is off leads to itself.
+   (link
+      {do
+         ($names ())
+         {set $names {array 0}}
+         {foreach $row [rows]
+            {if_else {$this usable {elem $row 2}}
+               {do
+                  {push_back $names {elem $row 0}}
+                  {if {== {{$this find {elem $row 0}} get_state} kDisabled}
+                     {{$this find {elem $row 0}} set_state kNormal}
+                  }
+               }
+               {do
+                  {{$this find {elem $row 0}} set_state kDisabled}
+                  {{$this find {elem $row 0}} set nav_down {$this find {elem $row 0}}}
+               }
+            }
+         }
+         {foreach_int $i 0 {size $names}
+            {{$this find {elem $names $i}} set nav_down {$this find {elem $names {mod {'+' $i 1} {size $names}}}}}
+         }
+      }
+   )
+   (row_of ($btn)
+      {do
+         ($at -1)
+         {foreach_int $i 0 {size [rows]} {if {== {elem {elem [rows] $i} 0} $btn} {set $at $i}}}
+         $at
+      }
+   )
+   (sync_rows
+      {do
+         ($parts ())
+         {set $parts {array 0}}
+         {foreach $row [rows]
+            {do
+               ($btn {elem $row 0})
+               ($chk {elem $row 1})
+               ($key {elem $row 2})
+               ($val {elem $row 3})
+               {{$this find $btn} set_showing TRUE}
+               ; A token with no string reads as itself.
+               {{$this find $btn} set text_token {symbol {ghc_row_name $key}}}
+               {cond
+                  ({!= $chk none}
+                     {{$this find $chk} set_showing TRUE}
+                     {{$this find $chk} set_check {ghc_row_on $key}}
+                     {push_back $parts {ghc_parts {ghc_part label $btn 0} {ghc_part box $chk 0}}}
+                  )
+                  ({!= $val none}
+                     {{$this find $val} set_showing TRUE}
+                     {{$this find $val} set text_token
+                        {symbol {sprintf {if_else {== [picking] $key} "< %s >" "%s"} {ghc_row_text $key}}}}
+                     {{$this find $val} set_state {if_else {== [picking] $key} kFocused kNormal}}
+                     {push_back $parts {ghc_parts {ghc_part label $btn 0} {ghc_part value $val 0}}}
+                  )
+                  ; An action or a group's name: across both columns.
+                  (TRUE {push_back $parts {ghc_parts {ghc_part button $btn 0} {ghc_part button $btn 0}}})
+               }
+            }
+         }
+         {ghc_rows_place $this {$this title} $parts {$this row_of [at]} {$this look}}
+         {if {== {$this name} pause_hud_panel} {$this aside}}
+      }
+      {cond
+         ({!= [picking] none} {ghc_helpbar help_confirm help_cancel {array 0} help_updown})
+         ({$this lists {$this key_of [at]}} {ghc_helpbar help_select help_back {array 0} help_updown})
+         (TRUE {ghc_helpbar help_onoff help_back {array 0} help_updown})
+      }
+   )
+   ; A song's HUD page stands beside its player's track, as Highway does: no
+   ; poster, the title and rows on a dark box.
+   (side_dx ((200 -260) (200 -210)))
+   (title_x 0)
+   (title_z 0)
+   (aside
+      {do
+         ($x 0) ($y 0) ($z 0) ($ty 0) ($more 0)
+         ($view {$this find ghc_rows.grp})
+         ($wide {== {rnd aspect} kWidescreenAspect})
+         ($two {game multiplayer})
+         ($dx {if_else $two 0 {elem {elem [side_dx] {if_else $wide 0 1}} $ghc_hud_seat}})
+         {foreach $o (gs_tile1.mesh gs_tile2.mesh gs_tile3.mesh gs_tile4.mesh)
+            {if {exists $o} {{$this find $o} set_showing FALSE}}
+         }
+         {$view get_local_pos $x $y $z}
+         ; Once for each time the scene loads.
+         {if {! {{$this loaded_dir} exists gs_side_bg.mat}}
+            {set [title_x] $x}
+            {set [title_z] $z}
+            {{$this find gs_title.lbl} get_local_pos $x $ty $z}
+            {{$this find gs_title.lbl} set trans_parent $view}
+            {{$this find gs_title.lbl} set_local_pos 0 {'-' $ty $y} 0}
+            {if [gh1_look]
+               {do
+                  {{$this find gs_title.lbl} set fit_text 0}
+                  {{$this find gs_title.lbl} set text_size {'*' 0.7 {{$this find gs_title.lbl} get text_size}}}
+               }
+            }
+            {ghc_box_make $this gs_side_bg $view -1}
+            {ghc_box_color $this gs_side_bg 0 0 0 0.6}
+            {foreach $m (gs_side_bg_mid.mesh gs_side_bg_left.mesh gs_side_bg_right.mesh)
+               {{$this loaded_dir} insert (draws {{$this loaded_dir} size (draws)}) {$this find $m}}
+            }
+            {{$this loaded_dir} sync_objects}
+         }
+         {$view get_local_pos $x $y $z}
+         ; Past three rows it grows, up as far as down.
+         {set $more {'*' {elem {$this look} 0} {'-' {size [rows]} 3}}}
+         {$view set_local_pos {'+' [title_x] $dx} $y {'+' [title_z] {'+' {if_else $two 40 22} {/ $more 2.0}}}}
+         {ghc_box_put $this gs_side_bg -105 2 {'-' -55 {/ $more 2.0}} 210 {'+' 190 $more} 8 8}
+         {ghc_box_show $this gs_side_bg TRUE}
+      }
+   )
+   (key_of ($btn)
+      {do
+         ($i {$this row_of $btn})
+         {if_else {< $i 0} none {elem {elem [rows] $i} 2}}
+      }
+   )
+   ; The page's poster or frame, told by its scene: Video Settings' own has
+   ; the widescreen row, and GH1's draw their rows' text centred (kept as the
+   ; scene loads, before the rows are placed).
+   (gh1_look FALSE)
+   (look
+      {cond
+         ({== {$this name} ghc_practice_options_panel} $ghc_look_practice)
+         ({$this find widescreen.btn FALSE}
+            {if_else {$this in_song}
+               {if_else [gh1_look] $ghc_look_video_pause_gh1 $ghc_look_video_pause}
+               $ghc_look_video
+            }
+         )
+         ({== {$this name} pause_hud_panel} $ghc_look_hud_side)
+         (TRUE {if_else [gh1_look] $ghc_look_game_gh1 $ghc_look_game})
+      }
+   )
+   ; None while the focus is between rows, and rows not made yet.
+   (FOCUS_MSG
+      {if {&& $new_focus {{$this loaded_dir} exists ghc_list_made.grp}}
+         {set [at] {$new_focus name}}
+         {$this sync_rows}
+      }
+   )
+   (SELECT_START_MSG
+      {do
+         ($key {$this key_of {$component name}})
+         {cond
+            ({== $key none})
+            ({$this lists $key}
+               {if_else {== [picking] none}
+                  {do {set [picking] $key} {set [picked_at] {ghc_picked $key}}}
+                  {set [picking] none}
+               }
+            )
+            (TRUE {ghc_row_step $key next {$this in_song}})
+         }
+      }
+      {$this sync_rows}
+      kDataUnhandled
+   )
+   ; While a value is picked the strum is its values' and red is its way out:
+   ; neither is the menu's.
+   (BUTTON_DOWN_MSG
+      {if_else {== [picking] none}
+         kDataUnhandled
+         {cond
+            ({== $button kPad_DDown}
+               {ghc_pick_step [picking] next {$this in_song}}
+               {ghc_toggle}
+               {$this link}
+               {$this sync_rows}
+            )
+            ({== $button kPad_DUp}
+               {ghc_pick_step [picking] prev {$this in_song}}
+               {ghc_toggle}
+               {$this link}
+               {$this sync_rows}
+            )
+            ({== $button kPad_Tri}
+               {ghc_back}
+               {ghc_pick_set [picking] [picked_at] {$this in_song}}
+               {set [picking] none}
+               {$this link}
+               {$this sync_rows}
+            )
+            (TRUE kDataUnhandled)
+         }
+      }
+   )
+)
+; A row is (button box key value), none for a box or value it has not.
+; A #define splices what it holds, so the property is wrapped once more.
+#define GHC_VIDEO_ROWS ((rows
+   (
+      ; The display first, then how sharp, then how it looks.
+      (vs_full.btn vs_full.chk fullscreen none)
+      (widescreen.btn widescreen.chk widescreen none)
+      (vs_vsync.btn vs_vsync.chk vsync none)
+      (vs_cap.btn none frame_rate_cap vs_cap.val)
+      (vs_scale.btn none render_scale vs_scale.val)
+      (vs_msaa.btn none msaa vs_msaa.val)
+      (vs_taa.btn vs_taa.chk temporal_aa none)
+      (vs_light.btn none lighting vs_light.val)
+      (vs_detail.btn none high_detail vs_detail.val)
+      (vs_dof.btn vs_dof.chk depth_of_field none)
+      (vs_shadow.btn none gh1_band_shadows vs_shadow.val)
+      (vs_vfont.btn vs_vfont.chk vector_fonts none)
+      (vs_perf.btn none perf_overlay vs_perf.val)
+   )
+))
+{retype video_settings_panel
+   ((file ui/video_settings.milo) (heading "VIDEO") GHC_VIDEO_ROWS GHC_LIST_HANDLERS)}
+{retype pause_video_settings_panel
+   ((file ui/pause_video_settings.milo) (heading "VIDEO") GHC_VIDEO_ROWS GHC_LIST_HANDLERS)}
+; Practice's own page: the metronome, the note click, and the part alone on
+; its own stem or the whole song ({practice_option},
+; content/practice_sounds.h). Whether a slowed song keeps its pitch is Audio's.
+{if {! {exists ghc_practice_options_screen}}
+   {new GHPanel ghc_practice_options_panel}
+   {new GHScreen ghc_practice_options_screen}
+}
+{set $ghc_practice_reload FALSE}
+{retype ghc_practice_options_panel
+   (
+      (file ui/pause_video_settings.milo)
+      (heading "PRACTICE")
+      (rows
+         (
+            (ghc_metro.btn ghc_metro.chk metronome none)
+            (ghc_click.btn ghc_click.chk note_click none)
+            (ghc_stems.btn ghc_stems.chk solo_stems none)
+         )
+      )
+      GHC_LIST_HANDLERS
+   )
+}
+{retype ghc_practice_options_screen
+   (
+      (panels PRACTICE_PANELS ghc_practice_options_panel helpbar)
+      (focus ghc_practice_options_panel)
+      (in_game TRUE)
+      PAUSE_SCREEN_HANDLERS
+      (helpbar (default ((fret1 help_onoff) (fret2 help_back) (strum help_updown))))
+      (BUTTON_DOWN_MSG
+         {cond
+            ({== $button kPad_Start} {ghc_practice_resume $this} TRUE)
+            ({== $button kPad_Tri}
+               {ghc_back}
+               {ui goto_screen ghc_practice_settings_screen}
+               TRUE
+            )
+            (TRUE kDataUnhandled)
+         }
+      )
+   )
+}

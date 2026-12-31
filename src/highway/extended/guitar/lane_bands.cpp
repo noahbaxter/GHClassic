@@ -10,6 +10,7 @@
 
 #include "custom/gh2_chart.h"
 #include "gameplay/extended/guitar/gem_kinds.h"
+#include "highway/fret_colors.h"
 #include "highway/gem_looks.h"
 #include "guest/beatmatch.h"
 #include "milo/layout.h"
@@ -79,6 +80,7 @@ namespace gh2::guitar
             uint8_t frets, banded;
             int gap;
             uint32_t track;
+            int player;
         };
         std::map<uint32_t, BandGem> s_bandGems;
         // Each band's tail, by the this its Sync takes: its rep, its mesh,
@@ -89,6 +91,7 @@ namespace gh2::guitar
             uint32_t rep, tail;
             int fret, gap;
             uint32_t track;
+            int player;
         };
         std::map<uint32_t, Band> s_bands;
         // Every track's gems and lane dividers are of the one track scene,
@@ -104,7 +107,7 @@ namespace gh2::guitar
 
         // A gem added to the track: a band's first, run on to the band's
         // end.
-        void gemAdded(uint8_t *rdram, R5900Context *, PS2Runtime *, const GemAdded &added)
+        void gemAdded(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, const GemAdded &added)
         {
             s_bandGems.erase(added.gem);
             if (!playingCustom() || !added.game)
@@ -131,7 +134,14 @@ namespace gh2::guitar
             const float from = load<float>(rdram, added.gem + kGemFrom);
             store<float>(rdram, added.gem + kGemTo, from + longest * spacing + kBandAfter);
             store<float>(rdram, added.gem + kGemTailStart, -kBandBefore);
-            s_bandGems[added.gem] = {game.slots(), banded, open ? int(chart->openBandGap) : -1, added.track};
+            const int player =
+                static_cast<int>(runtime->callGuestFunction(rdram, ctx, s_addresses->trackConfigPlayer, {config}));
+            // A lefty player's lanes mirrored, as their gems are (Options:
+            // an int a player at +0x1c, 0x10d9f8).
+            const uint32_t options = load<uint32_t>(rdram, s_addresses->theOptions);
+            const bool lefty = options != 0u && load<uint32_t>(rdram, options + 0x1cu + 4u * uint32_t(player)) != 0u;
+            const int gap = !open || chart->openBandGap < 0 ? -1 : lefty ? 4 - chart->openBandGap : chart->openBandGap;
+            s_bandGems[added.gem] = {game.slots(), banded, gap, added.track, player};
         }
 
         // GemRep::EnableDuration, which lends the rep a tail: a band's, its
@@ -157,7 +167,7 @@ namespace gh2::guitar
                     const int fret = std::countr_zero(left);
                     if (!((band.banded >> fret) & 1u))
                         return;
-                    s_bands[syncThis(rdram, tail)] = {rep, tail, fret, band.gap, band.track};
+                    s_bands[syncThis(rdram, tail)] = {rep, tail, fret, band.gap, band.track, band.player};
                     if (s_bandMat == 0u)
                     {
                         const uint32_t cap = partObject(rdram, rep, gemRep::kCap);
@@ -216,7 +226,10 @@ namespace gh2::guitar
             const int32_t count = load<int32_t>(rdram, band.tail + ::milo::mesh::kVertCount);
             if (verts == 0u || count < int32_t(gemRep::kTailAcross))
                 return;
-            const float *rgb = kBandColors[band.fret];
+            float rgb[3];
+            std::copy(kBandColors[band.fret], kBandColors[band.fret] + 3, rgb);
+            tintBandColor(band.player,
+                          band.fret == kOpenBand ? NotePiece{NotePiece::kOpen} : NotePiece{NotePiece::kFret, band.fret}, rgb);
             const float half = band.fret == kOpenBand ? kOpenBandHalf : kBandHalf;
             // Each vertex's place across, edge to edge; an open's beside a
             // fret's leaves that lane out, its two middle vertices unlit

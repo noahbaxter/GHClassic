@@ -23,7 +23,7 @@ namespace gh2::boot_picture
             static const std::string made = []
             {
                 std::string out = save::lastGame() + (settings::get(settings::kWidescreen) ? " wide" : " narrow") +
-                                  (settings::get(settings::kFastBoot) ? " fast" : " slow");
+                                  (settings::authentic(settings::kBoot) ? " slow" : " fast");
                 for (const auto &image : disc::images())
                     out += " " + image.filename().string();
                 return out;

@@ -1,9 +1,11 @@
 #include "host/song_log.h"
 
 #include "dev/timing.h"
+#include "gameplay/engine/hit_offset.h"
 #include "gameplay/engine/no_fail.h"
 #include "hook.h"
 #include "host/log.h"
+#include "host/screen_delay.h"
 #include "ps2_runtime.h"
 #include "render/texture_store.h"
 #include "script.h"
@@ -94,18 +96,6 @@ namespace gh2::song_log
         uint32_t s_late = 0;
         float s_lateWorst = 0.0f;
 
-        bool playedOn(const std::string &screen)
-        {
-            return screen == "game_screen" || screen == "practice_game_screen";
-        }
-
-        // Its pause menus, their settings and practice's speed picker.
-        bool inSong(const std::string &screen)
-        {
-            return playedOn(screen) || screen.find("pause") != std::string::npos ||
-                   screen == "practice_change_speed_screen";
-        }
-
         // {ghc_song_start <song> <difficulty> <part> <mode> <players> <venue>}
         script::Node startCommand(const script::Call &call)
         {
@@ -166,7 +156,7 @@ namespace gh2::song_log
                           "[song] end %s, %s after %d:%02d: frames p50 %.1f p99 %.1f max %.0f ms, %u of %u missed; "
                           "game %.0f fps p99 %.1f ms, %d held over %.0f ms; per frame p50/p99 ms gpu %.1f/%.1f, "
                           "record %.1f/%.1f, wait for game %.1f/%.1f, wait for gpu+display %.1f/%.1f; "
-                          "song clock to sound mean %+.1f max %.1f ms, %u jumps; "
+                          "song clock to sound mean %+.1f max %.1f ms, %u jumps; picture to screen %.1f ms; "
                           "sound late %u times, worst %.0f ms; game thread read %llu textures in %llu ms; memory "
                           "%llu MB, gpu %llu MB",
                           s_what.c_str(), s_outcome, seconds / 60, seconds % 60, usual, s_frames.at(0.99),
@@ -174,12 +164,14 @@ namespace gh2::song_log
                           s_held.at(0.99), s_hitches, kHitchMs, s_gpu.at(0.5), s_gpu.at(0.99), s_record.at(0.5),
                           s_record.at(0.99), s_gameWait.at(0.5), s_gameWait.at(0.99), s_displayWait.at(0.5),
                           s_displayWait.at(0.99),
-                          s_locks ? s_errorSum / s_locks : 0.0, s_errorMax, s_snaps, s_late, s_lateWorst,
+                          s_locks ? s_errorSum / s_locks : 0.0, s_errorMax, s_snaps, screen_delay::ms(), s_late,
+                          s_lateWorst,
                           static_cast<unsigned long long>(reads.count - s_readsAt.count),
                           static_cast<unsigned long long>((reads.ns - s_readsAt.ns) / 1000000u),
                           static_cast<unsigned long long>(log::memoryBytes() / kMB),
                           static_cast<unsigned long long>(gpu / kMB));
             std::cerr << line << std::endl;
+            hit_offset::report();
         }
 
         void end(const char *outcome)
@@ -190,6 +182,21 @@ namespace gh2::song_log
                 s_outcome = outcome;
             report();
         }
+    }
+
+    bool playedOn(const std::string &screen)
+    {
+        return screen == "game_screen" || screen == "practice_game_screen";
+    }
+
+    bool inSong(const std::string &screen)
+    {
+        // Practice's pages over its song: not its song list, nor the screen
+        // it loads again on.
+        const bool page = screen.rfind("ghc_practice_", 0u) == 0u && screen != "ghc_practice_again_screen" &&
+                          screen != "ghc_practice_selsong_twin_screen";
+        return playedOn(screen) || page || screen.find("pause") != std::string::npos ||
+               screen == "practice_change_speed_screen" || screen == "photo_screen";
     }
 
     void install()

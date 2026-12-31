@@ -62,7 +62,7 @@ namespace gh2::campaigns
             "main_panel",           "main_screen",           "splash_panel",           "splash_screen",
             "cut_scene_screen",     "guitar_help_panel",     "guitar_help_screen",     "options_panel",
             "options_screen",       "audio_settings_panel",  "audio_settings_screen",  "video_settings_panel",
-            "video_settings_screen", "mem_card_panel",       "mem_card_screen",        "bonus_material_panel",
+            "video_settings_screen", "bonus_material_panel",
             "bonus_material_screen", "play_bonus_video_screen", "credits_panel",       "credits_screen",
             "lag_panel",            "lag_screen",            "pscan_warning_panel",    "pscan_warning_screen",
             "pscan_switching_panel", "pscan_switch_screen",  "boot_pscan_warning_screen", "chooseprof_panel",
@@ -958,7 +958,7 @@ namespace gh2::campaigns
                 return {script::symbol(call.rdram, call.ctx, call.runtime, active()), script::kSymbol};
             // The game whose screens are around the song in play (lookFor).
             if (op == "look")
-                return {script::symbol(call.rdram, call.ctx, call.runtime, s_campaigns[s_lookFrom].game), script::kSymbol};
+                return {script::symbol(call.rdram, call.ctx, call.runtime, look()), script::kSymbol};
             if (op == "has")
                 return {indexOf(call.symbol(2)) ? 1u : 0u, script::kInt};
             if (op == "first_character" || op == "second_character")
@@ -991,22 +991,29 @@ namespace gh2::campaigns
                 return {};
             }
             // From onGameOver, a quickplay song alone: difficulty, song, then
-            // as finished's. A song lost has gems passed. One at another
-            // speed is only its [best] (save/results.h).
+            // as finished's, and the part. A song lost has gems passed. One at
+            // another speed is only its [best] (save/results.h).
             if (op == "finished_quickplay")
             {
-                if (fullCombo(call, 4) && song_speed::percent() == 100 && !save::hasFullCombo(call.symbol(3), static_cast<int>(call.number(2))))
+                const int difficulty = static_cast<int>(call.number(2));
+                const std::string song = call.symbol(3), part = call.size() > 8 ? call.symbol(8) : "guitar";
+                if (fullCombo(call, 4) && song_speed::percent() == 100 && !save::hasFullCombo(song, difficulty, part))
                 {
-                    save::keepQuickplayFullCombo(static_cast<int>(call.number(2)), call.symbol(3));
+                    save::keepQuickplayFullCombo(difficulty, song, part);
                     // Quickplay saves only when something asks it to.
                     script::run(call.rdram, call.ctx, call.runtime, "{campaign mark_needs_save}");
                 }
                 return {};
             }
-            // Whether a song has been full combo'd on a difficulty, by any
-            // band or in quickplay (save::hasFullCombo).
+            // Whether a song's part, guitar if none is given, has been full
+            // combo'd on a difficulty, by any band or in quickplay
+            // (save::hasFullCombo).
             if (op == "full_combo")
-                return {save::hasFullCombo(call.symbol(2), static_cast<int>(call.number(3))) ? 1u : 0u, script::kInt};
+                return {save::hasFullCombo(call.symbol(2), static_cast<int>(call.number(3)),
+                                           call.size() > 4 ? call.symbol(4) : "guitar")
+                            ? 1u
+                            : 0u,
+                        script::kInt};
             if (op == "count")
                 return {static_cast<uint32_t>(s_campaigns.size()), script::kInt};
             if (op == "venues")
@@ -1125,7 +1132,7 @@ namespace gh2::campaigns
             std::cerr << "[campaign] usage: {campaigns active|live|count}, {campaigns has <game>}, "
                          "{campaigns switch <game> [<screen> [career|menus]]}, "
                          "{campaigns progress <game> <band> [<engine>]}, {campaigns full_combos <game> <band> [<engine>]}, "
-                         "{campaigns unlock_all [<on>]}, {campaigns full_combo <song> <difficulty>}"
+                         "{campaigns unlock_all [<on>]}, {campaigns full_combo <song> <difficulty> [<part>]}"
                       << std::endl;
             return {};
         }
@@ -1273,8 +1280,8 @@ namespace gh2::campaigns
             *ctx = saved;
         }
 
-        // A song won or lost: in quickplay, alone, kept as a full combo as a
-        // career's is (onFinishSong), its band none.
+        // A song won or lost: in quickplay, alone, kept as a full combo of
+        // the part played as a career's is (onFinishSong), its band none.
         struct GameOverTag;
         void onGameOver(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
@@ -1282,8 +1289,36 @@ namespace gh2::campaigns
             script::run(rdram, ctx, runtime,
                         "{if {&& {== {gamecfg get mode} quickplay} {== {game num_players} 1}} "
                         "{campaigns finished_quickplay {game get_difficulty 0} {game get_song} {player0 longest_streak} "
-                        "{player0 gems_hit} {player0 gems_passed} {player0 percent_hit}}}");
+                        "{player0 gems_hit} {player0 gems_passed} {player0 percent_hit} {gamecfg get_track_sym 0}}}");
             *ctx = saved;
+        }
+
+        // The player's hands as a co-op seat's: alone, GH2 reads PART
+        // GUITAR for them whatever part is played (midi_parsers.dta, a
+        // track_name's `{if_else {game multiplayer} ... ''}`), so a bass
+        // part was fingered as the guitar's. Its '' becomes ghc_solo_part
+        // (campaigns.dta).
+        void handsFollowPart(std::vector<uint8_t> &file)
+        {
+            auto root = dtb::raw(file);
+            if (!root)
+                return;
+            bool changed = false;
+            for (dtb::Node &parser : root->nodes)
+            {
+                if (parser.type != dtb::kArray || parser.nodes.empty() || parser.nodes[0].type != dtb::kSymbol ||
+                    !parser.nodes[0].text.starts_with("player0_"))
+                    continue;
+                for (dtb::Node &field : parser.nodes)
+                    if (field.type == dtb::kArray && field.nodes.size() > 1u && field.nodes[0].text == "track_name" &&
+                        field.nodes[1].type == dtb::kCommand && field.nodes[1].nodes.size() == 4u)
+                    {
+                        field.nodes[1].nodes[3] = dtb::command({dtb::symbol("ghc_solo_part")});
+                        changed = true;
+                    }
+            }
+            if (changed)
+                file = dtb::write(*root);
         }
 
         struct GotoScreenTag;
@@ -1393,6 +1428,7 @@ namespace gh2::campaigns
     {
         return s_campaigns[s_active].game;
     }
+    const std::string &look() { return s_campaigns[s_lookFrom].game; }
 
     bool career()
     {
@@ -1604,6 +1640,7 @@ namespace gh2::campaigns
     {
         s_addresses = &addresses;
         ark::alias("ghc/gh2/", std::nullopt);
+        ark::addFix(0u, "config/gen/midi_parsers.dtb", handsFollowPart);
         // The boot's logos (App::App's Splash::Show, 0x2139f0) and the card
         // check's poster, the dialog panel loaded with the UI, come before the
         // save that the switch to the last game waits for: they are that

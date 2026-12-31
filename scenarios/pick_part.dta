@@ -1,0 +1,149 @@
+; Green on a song with more than one part to play goes to SELECT PART before
+; its difficulties: a custom song's guitar, rhythm and bass, a disc song's
+; guitar and its one other. INSTRUMENT is the list's: on bass or rhythm only
+; the custom songs with it, and never changed by a song played on another.
+(songs parts)
+#include common/first_boot.dta
+{gamecfg set mode quickplay}
+{setlist select custom}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 2)
+(expect {custom tag {game get_song} name} "All Parts")
+(press green)
+(wait_screen ghc_part_screen)
+(wait 1)
+(expect {ghc_part_panel get parts} (guitar rhythm bass))
+(expect {ghc_part_panel focus_name} part0.btn)
+(shot three_parts)
+; Down through all three and round.
+(press down)
+(wait 0.5)
+(expect {ghc_part_panel focus_name} part1.btn)
+(press down)
+(wait 0.5)
+(expect {ghc_part_panel focus_name} ghc_part2.btn)
+(shot three_parts_third)
+(press down)
+(wait 0.5)
+(expect {ghc_part_panel focus_name} part0.btn)
+(press up)
+(wait 0.5)
+(expect {ghc_part_panel focus_name} ghc_part2.btn)
+; Red goes back to the list.
+(press red)
+(wait_screen qp_selsong_screen)
+(wait 1)
+(expect {custom tag {game get_song} name} "All Parts")
+(press down)
+(wait 0.5)
+(expect {custom tag {game get_song} name} "Lead and Rhythm")
+(press green)
+(wait_screen ghc_part_screen)
+(wait 1)
+(expect {ghc_part_panel get parts} (guitar rhythm))
+(shot two_parts)
+(press down)
+(wait 0.5)
+(press green)
+(wait_screen qp_diff_screen)
+(expect {custom instrument} rhythm)
+(expect {custom listed} guitar)
+(expect {ghc_board_playing} rhythm)
+(wait 1)
+; Red from the difficulties is back on that part.
+(press red)
+(wait_screen ghc_part_screen)
+(wait 1)
+(expect {ghc_part_panel focus_name} part1.btn)
+(press green)
+(wait_screen qp_diff_screen)
+(wait 1)
+{{game get_player_config 0} set autoplay TRUE}
+(press green)
+(wait_screen game_screen 60)
+(wait 5)
+(shot playing_rhythm)
+; Back on the list, its own instrument again, SELECT PART on the last picked.
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 2)
+(expect {custom instrument} guitar)
+(expect {setlist tiers} 1)
+(press green)
+(wait_screen ghc_part_screen)
+(wait 1)
+(expect {ghc_part_panel focus_name} part1.btn)
+(press red)
+(wait_screen qp_selsong_screen)
+(wait 1)
+
+; The list on rhythm: only the songs with one.
+{sel_song_panel ghc_jump 0}
+{ghc_qp_chose sel_song_panel instrument}
+(wait 0.5)
+(expect {custom listed} rhythm)
+(expect {custom track {game get_song} rhythm} 1)
+(shot rhythm_list)
+; Then on bass, each opening on it.
+{ghc_qp_chose sel_song_panel instrument}
+(wait 0.5)
+(expect {custom listed} bass)
+(expect {custom track {game get_song} bass} 1)
+(expect {custom tag {game get_song} name} "All Parts")
+(shot bass_list)
+; Past the one without, and round.
+(press down)
+(wait 0.5)
+(expect {custom tag {game get_song} name} "Some Parts")
+(press down)
+(wait 0.5)
+(expect {custom tag {game get_song} name} "All Parts")
+(press green)
+(wait_screen ghc_part_screen)
+(wait 1)
+(expect {ghc_part_panel focus_name} ghc_part2.btn)
+(press red)
+(wait_screen qp_selsong_screen)
+(wait 1)
+; Then every song.
+{ghc_qp_chose sel_song_panel instrument}
+(wait 0.5)
+(expect {custom listed} guitar)
+(shot every_song)
+
+; A disc song's.
+{setlist select gh2}
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+{gamecfg set mode quickplay}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 2)
+(expect {game get_song} shoutatthedevil)
+(press green)
+(wait_screen ghc_part_screen)
+(wait 1)
+(expect {ghc_part_panel get parts} (guitar bass))
+(expect {ghc_part_panel focus_name} part0.btn)
+(shot disc_parts)
+(press down)
+(wait 0.5)
+(press green)
+(wait_screen qp_diff_screen)
+(expect {ghc_qp_part {game get_song}} bass)
+
+; The setlists' menu, yellow held, each name whole with the pick on it.
+{setlist select custom}
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+{gamecfg set mode quickplay}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 2)
+(hold 4096)
+(wait 1.5)
+(expect {ghc_pick_panel text {elem {ghc_pick_panel get options} {ghc_pick_panel get picked}}} "CUSTOM")
+(shot setlists_custom_picked)
+(hold 0)
+(quit)

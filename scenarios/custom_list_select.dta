@@ -1,0 +1,43 @@
+; Select on the custom song list puts up the player's menu, red shuts it, and
+; it opens again; so on practice's list. The list's own handler takes the
+; press too, and finds no screen current while the menu comes up.
+(songs songs_search)
+#include common/first_boot.dta
+(device guitar)
+(press down guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{gamecfg set mode quickplay}
+{setlist select custom}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+(press star_power guitar)
+(wait_screen ghc_user_screen 10)
+(wait 1)
+(expect {ghc_profile_panel get poster} 1)
+(shot menu)
+(press red guitar)
+(wait_screen qp_selsong_screen 10)
+(wait 1)
+; With another press alongside it.
+(hold guitar star_power blue)
+(wait 0.5)
+(hold guitar)
+(wait_screen ghc_user_screen 10)
+(wait 1)
+(expect {ghc_profile_panel get poster} 1)
+(press red guitar)
+(wait_screen qp_selsong_screen 10)
+(wait 1)
+{gamecfg set mode practice}
+{ui goto_screen practice_selsong_screen}
+(wait_screen practice_selsong_screen 10)
+(wait 3)
+(press star_power guitar)
+(wait_screen ghc_user_screen 10)
+(wait 1)
+(expect {ghc_profile_panel get poster} 1)
+(press red guitar)
+(wait_screen practice_selsong_screen 10)
+(quit)

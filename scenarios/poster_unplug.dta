@@ -17,7 +17,7 @@
 {ui goto_screen main_screen}
 (wait_screen main_screen 10)
 (wait 1)
-(press start pad)
+(press star_power pad)
 (wait 0.6)
 (expect {ghc_profile_panel get seat} 1)
 (unplug pad)

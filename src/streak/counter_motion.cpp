@@ -3,6 +3,7 @@
 #include "guest.h"
 #include "milo/layout.h"
 #include "ps2_runtime.h"
+#include "render/mesh_capture.h"
 #include "runtime/host_clock.h"
 
 #include <algorithm>
@@ -60,22 +61,77 @@ namespace gh2::streak_counter
 
     void tint(uint8_t *rdram, Counter &counter)
     {
-        // Its alpha left as the wheel's turn has it.
-        constexpr float kPurple[3] = {0.72f, 0.42f, 1.0f}, kWhite[3] = {1.0f, 1.0f, 1.0f};
-        const float *colour = counter.fullCombo ? kPurple : kWhite;
-        for (const auto &wheel : counter.digits)
-            for (const uint32_t mat : wheel)
-                if (mat)
-                    for (uint32_t ch = 0; ch < 3u; ++ch)
-                        store<float>(rdram, mat + ::milo::mat::kColor + 4u * ch, colour[ch]);
-        counter.tinted = counter.fullCombo;
+        // The run's colour a fraction `t` of the way across the counter, the
+        // flame at 0 and the ones at 1: white with no run, gold the crown's,
+        // the pearl cyan-blue to periwinkle, the rainbow a sunset, gold to blue.
+        constexpr float kGold[3] = {1.0f, 0.8f, 0.25f}, kBlue[3] = {0.3f, 0.85f, 1.0f}, kPeriwinkle[3] = {0.55f, 0.55f, 1.0f};
+        const auto colourAt = [&](float t, float (&colour)[3])
+        {
+            std::fill(colour, colour + 3, 1.0f);
+            if (counter.run == 1)
+                std::copy(kGold, kGold + 3, colour);
+            else if (counter.run == 2)
+                for (int ch = 0; ch < 3; ++ch)
+                    colour[ch] = kBlue[ch] + (kPeriwinkle[ch] - kBlue[ch]) * t;
+            else if (counter.run == 3)
+            {
+                // Sunset: gold, orange, pink, violet, blue, blended in RGB.
+                static constexpr float kStops[5][3] = {
+                    {1, 0.9f, 0.3f}, {1, 0.55f, 0.2f}, {1, 0.35f, 0.6f}, {0.7f, 0.4f, 1}, {0.4f, 0.6f, 1}};
+                const float at = std::clamp(t, 0.0f, 1.0f) * 4.0f;
+                const int k = std::min(static_cast<int>(at), 3);
+                for (int ch = 0; ch < 3; ++ch)
+                    colour[ch] = kStops[k][ch] + (kStops[k + 1][ch] - kStops[k][ch]) * (at - static_cast<float>(k));
+            }
+        };
+        // With a run, the digit Mats take their colour from the vertices
+        // (prelit) and the flame is the run's own picture.
+        if (counter.tinted != counter.run && counter.icon && counter.iconTex[counter.run])
+        {
+            store<uint32_t>(rdram, counter.icon + ::milo::mat::kDiffuseTex, counter.iconTex[counter.run]);
+            for (const auto &wheel : counter.digits)
+                for (const uint32_t mat : wheel)
+                    if (mat)
+                        store<uint32_t>(rdram, mat + ::milo::mat::kPrelit, counter.run ? 1u : 0u);
+            counter.tinted = counter.run;
+        }
+        // Each wheel's quad takes its stretch of the gradient in its
+        // vertices, its left edge where the last one's right edge ended, so
+        // it runs through every digit and on into the next.
+        for (size_t w = 0; w < kWheels; ++w)
+        {
+            Counter::Wheel &wheel = counter.wheels[w];
+            if (!wheel.mesh || wheel.painted == counter.run)
+                continue;
+            // The game holds no verts for it, only the render capture does.
+            const auto geometry = capturedMesh(rdram, wheel.mesh);
+            if (!geometry || geometry->verts.empty())
+                continue;
+            float left = INFINITY, right = -INFINITY;
+            for (const Vertex &v : geometry->verts)
+            {
+                left = std::min(left, v.pos[0]);
+                right = std::max(right, v.pos[0]);
+            }
+            changeCapturedVerts(wheel.mesh,
+                                [&](Vertex &v)
+                                {
+                                    float colour[3];
+                                    // The digits are wheels 1 to 3: red through violet across them.
+                                    colourAt(std::max(0.0f, static_cast<float>(w) - 1.0f +
+                                                                (right > left ? (v.pos[0] - left) / (right - left) : 0.0f)) /
+                                                 (kWheels - 1),
+                                             colour);
+                                    std::copy(colour, colour + 3, v.color);
+                                });
+            wheel.painted = counter.run;
+        }
     }
 
     void step(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, const Addresses &addresses, uint32_t display,
               Counter &counter)
     {
-        if (counter.tinted != counter.fullCombo)
-            tint(rdram, counter);
+        tint(rdram, counter);
         const auto now = ps2x::host_clock::now();
         const float dt = counter.last == std::chrono::steady_clock::time_point{}
                              ? 0.0f

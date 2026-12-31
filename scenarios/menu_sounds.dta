@@ -137,7 +137,7 @@
 (expect $ghc_sounds 1)
 
 ; The song list: a strum, Select's menu (a strum in it, Select shuts it),
-; then green to the difficulty.
+; then green to the song's parts and green to the difficulty.
 {sel_character_panel set_focus {sel_character_panel find ghc_play.btn}}
 {ghc_quiet}
 (press green)
@@ -151,7 +151,7 @@
 (expect $ghc_heard toggle)
 (expect $ghc_sounds 1)
 {ghc_quiet}
-(press star_power)
+(press start)
 (wait 0.5)
 (expect {ghc_pick_panel get open} 1)
 (expect $ghc_heard select)
@@ -162,7 +162,7 @@
 (expect $ghc_heard toggle)
 (expect $ghc_sounds 1)
 {ghc_quiet}
-(press star_power)
+(press start)
 (wait 0.5)
 (expect {ghc_pick_panel get open} 0)
 (expect $ghc_heard back)
@@ -170,9 +170,21 @@
 ; Select, as the game's: its play sound is the career's song list's.
 {ghc_quiet}
 (press green)
+(wait_screen ghc_part_screen)
+(wait 1)
+(expect $ghc_heard select)
+(expect $ghc_sounds 1)
+{ghc_quiet}
+(press green)
 (wait_screen qp_diff_screen)
 (wait 1)
 (expect $ghc_heard select)
+(expect $ghc_sounds 1)
+{ghc_quiet}
+(press red)
+(wait_screen ghc_part_screen)
+(wait 1)
+(expect $ghc_heard back)
 (expect $ghc_sounds 1)
 {ghc_quiet}
 (press red)
@@ -196,6 +208,25 @@
 (wait 0.5)
 (expect $ghc_heard toggle)
 (expect $ghc_sounds 1)
+; A value taken up, strummed through and kept.
+{video_settings_panel set_focus {video_settings_panel find vs_msaa.btn}}
+{ghc_quiet}
+(press green)
+(wait 0.5)
+(expect {video_settings_panel get picking} msaa)
+(expect $ghc_heard select)
+(expect $ghc_sounds 1)
+{ghc_quiet}
+(press down)
+(wait 0.5)
+(expect $ghc_heard toggle)
+(expect $ghc_sounds 1)
+{ghc_quiet}
+(press green)
+(wait 0.5)
+(expect {video_settings_panel get picking} none)
+(expect $ghc_heard select)
+(expect $ghc_sounds 1)
 {ui goto_screen game_settings_screen}
 (wait_screen game_settings_screen)
 (wait 1)
@@ -203,6 +234,36 @@
 (press down)
 (wait 0.5)
 (expect $ghc_heard toggle)
+(expect $ghc_sounds 1)
+; Rows green steps at once: a value, a box, and Audio's word.
+(expect {game_settings_panel focus_name} gm_fail.btn)
+{set $was {fail_mode}}
+{ghc_quiet}
+(press green)
+(wait 0.5)
+(expect {== {fail_mode} $was} 0)
+(expect $ghc_heard select)
+(expect $ghc_sounds 1)
+{game_settings_panel set_focus {game_settings_panel find gm_loading.btn}}
+{ghc_quiet}
+(press green)
+(wait 0.5)
+(expect $ghc_heard select)
+(expect $ghc_sounds 1)
+{game_settings_panel set_focus {game_settings_panel find gm_overlap.btn}}
+{ghc_quiet}
+(press green)
+(wait 0.5)
+(expect $ghc_heard select)
+(expect $ghc_sounds 1)
+{ui goto_screen audio_settings_screen}
+(wait_screen audio_settings_screen)
+(wait 1)
+{audio_settings_panel set_focus {audio_settings_panel find miss.btn}}
+{ghc_quiet}
+(press green)
+(wait 0.5)
+(expect $ghc_heard select)
 (expect $ghc_sounds 1)
 
 ; Face-Off's outfits, as quickplay's: green to them, a strum there.
@@ -229,5 +290,55 @@
 (wait 0.7)
 (expect {multi_char_outfit0 focus_name} outfit2.btn)
 (expect $ghc_heard toggle)
+(expect $ghc_sounds 1)
+
+; The profile menu's HUD page: MODE stepped with green.
+{gamecfg set mode quickplay}
+{game set_num_players 1}
+{ghc_profile make 0 "Alpha"}
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(wait 1.5)
+{ghc_profile_panel open 0}
+(wait 0.8)
+{ghc_profile_panel turn ghc_profile_hud 1}
+(wait 0.5)
+{set $was {ghc_profile pref 0 hud}}
+{ghc_quiet}
+(press green p1)
+(wait 0.5)
+(expect {== {ghc_profile pref 0 hud} $was} 0)
+(expect $ghc_heard select)
+(expect $ghc_sounds 1)
+{ghc_profile_panel shut}
+
+; A song's pause pages: HUD's JUDGEMENTS, and Highway's lefty flip.
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set autoplay TRUE}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(wait 3)
+(press start p1)
+(wait_screen pause_screen 20)
+(wait 1)
+{ui goto_screen pause_hud_screen}
+(wait_screen pause_hud_screen)
+(wait 1)
+{pause_hud_panel set_focus {pause_hud_panel find hud_judge.btn}}
+{ghc_quiet}
+(press green p1)
+(wait 0.5)
+(expect $ghc_heard select)
+(expect $ghc_sounds 1)
+{ui goto_screen pause_highway_screen}
+(wait_screen pause_highway_screen)
+(wait 1)
+{pause_highway_panel set_focus {pause_highway_panel find gm_p1.btn}}
+{ghc_quiet}
+(press green p1)
+(wait 0.5)
+(expect {options get_lefty 0} 1)
+(expect $ghc_heard select)
 (expect $ghc_sounds 1)
 (quit)

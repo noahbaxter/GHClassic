@@ -26,13 +26,21 @@ namespace gh2::setlist_look
         {
             float x, foot, size;
         };
-        constexpr Line kTitle = {-263.0f, -30.7f, 19.5f};
-        constexpr Line kUnder = {-252.0f, -41.9f, 11.5f};
+        constexpr Line kTitle = {-246.0f, -30.7f, 19.5f};
+        constexpr Line kUnder = {-235.0f, -41.9f, 11.5f};
+        // What marks a song played goes in the paper's left margin, between
+        // its edge and the red line, centred on the cell the ruled lines make
+        // (measured off the paper): the crown for a full combo, its square's
+        // middle and side, or the percent hit, centred on the same middle.
+        constexpr float kMarkX = -293.0f, kMarkZ = -25.5f, kMarkSide = 26.0f;
+        constexpr Line kPercent = {-294.5f, -38.7f, 17.5f};
+        constexpr float kPercentWidth = 48.0f;
         // The tier's header over a row, as GH2's list_song2.milo has it,
         // cut there too.
         constexpr Line kHeader = {-294.0f, 1.0f, 25.0f};
         constexpr float kRowsEnd = 50.0f;
         constexpr uint32_t kBottomLeft = 0x41u; // RndText's alignment: its foot on the line
+        constexpr uint32_t kBottomCenter = 0x42u;
         constexpr uint32_t kForceUpper = 2u;    // RndText's caps mode: in capitals
 
         // A GH2 Text 17 (RndText::Load, debug 0x207830) put on that line,
@@ -42,7 +50,7 @@ namespace gh2::setlist_look
         // and world, each a 3x3 and a position), then its font, alignment
         // and text, a colour, wrap, leading, fixed length, italics and
         // size, whether it takes markup and its caps mode.
-        bool reshape(milo::Bytes &b, const Line &line)
+        bool reshape(milo::Bytes &b, const Line &line, uint32_t align = kBottomLeft)
         {
             const auto header = gh1::headerEnd(b, 4u);
             if (!header || *header + 25u + 100u > b.size())
@@ -62,10 +70,28 @@ namespace gh2::setlist_look
                 std::memcpy(b.data() + local + 36u, &line.x, 4u);
                 std::memcpy(b.data() + local + 44u, &line.foot, 4u);
             }
-            std::memcpy(b.data() + alignment, &kBottomLeft, 4u);
+            std::memcpy(b.data() + alignment, &align, 4u);
             std::memcpy(b.data() + o + 32u, &line.size, 4u);
             std::memcpy(b.data() + o + 37u, &kForceUpper, 4u);
             return true;
+        }
+
+        // The crown's square Mesh (ui/song_crown.cpp's: a Trans after
+        // Hmx::Object's header and a Draw) put where the row's mark goes, at
+        // its side.
+        void placeMark(milo::Bytes &mesh)
+        {
+            const auto header = gh1::headerEnd(mesh, 4u);
+            if (!header || *header + 100u > mesh.size())
+                return;
+            const float scale = kMarkSide / 32.0f;
+            for (const size_t local : {*header + 4u, *header + 52u})
+            {
+                std::memcpy(mesh.data() + local, &scale, 4u);
+                std::memcpy(mesh.data() + local + 32u, &scale, 4u);
+                std::memcpy(mesh.data() + local + 36u, &kMarkX, 4u);
+                std::memcpy(mesh.data() + local + 44u, &kMarkZ, 4u);
+            }
         }
 
         // A milo path's folder, with its slash.
@@ -116,13 +142,18 @@ namespace gh2::setlist_look
         auto rows = file.ends_with(".milo") ? gh1::loadScene(0u, "ui/gen/" + file + "_ps2") : std::nullopt;
         const auto title = rows ? milo::find(*rows, "list.txt") : std::nullopt;
         const auto blurb = rows ? milo::find(*rows, "blurb.txt") : std::nullopt;
-        if (!colors || colors->nodes.size() < 2u || colors->nodes[1].nodes.size() < 7u || !title || !blurb ||
-            !reshape(rows->bodies[*title], kTitle) || !reshape(rows->bodies[*blurb], kUnder))
+        const auto score = rows ? milo::find(*rows, "score.txt") : std::nullopt;
+        const auto crown = rows ? milo::find(*rows, "crown.mesh") : std::nullopt;
+        if (!colors || colors->nodes.size() < 2u || colors->nodes[1].nodes.size() < 7u || !title || !blurb || !score ||
+            !reshape(rows->bodies[*title], kTitle) || !reshape(rows->bodies[*blurb], kUnder) ||
+            !reshape(rows->bodies[*score], kPercent, kBottomCenter))
         {
             std::cerr << "[setlist] GH2's song list type " << was << " not as GH2 has it, " << name
                       << " in one-line rows" << std::endl;
             return std::nullopt;
         }
+        if (crown)
+            placeMark(rows->bodies[*crown]);
         const std::string own = "song_" + name, ownFile = "list_song_" + name + ".milo";
         type.nodes[0].text = own;
         resource->nodes[1].text = ownFile;
@@ -151,7 +182,8 @@ namespace gh2::setlist_look
     std::string rowText(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, uint32_t text, const std::string &line,
                         uint32_t element)
     {
-        const Line &on = element == 0u ? kHeader : element == 1u ? kTitle : kUnder;
-        return text_fit::fit(rdram, ctx, runtime, text, text_fit::upper(line), on.size, kRowsEnd - on.x);
+        const Line &on = element == 0u ? kHeader : element == 1u ? kTitle : element == 4u ? kPercent : kUnder;
+        const float width = element == 4u ? kPercentWidth : kRowsEnd - on.x;
+        return text_fit::fit(rdram, ctx, runtime, text, text_fit::upper(line), on.size, width);
     }
 }

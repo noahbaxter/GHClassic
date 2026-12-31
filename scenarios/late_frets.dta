@@ -1,0 +1,30 @@
+; A strum waits 60 ms for its fret, by when each was pressed, whichever side
+; of the frame they fall: frets 55 to 65 ms after their strums hit up to
+; there and miss past it.
+(songs songs_window)
+#include common/first_boot.dta
+(device guitar)
+(press down guitar)
+(expect {seat_has 0 guitar} 1)
+{no_fail 1}
+{latency set audio 0}
+{latency set video 0}
+{gamecfg set mode quickplay}
+{game set_num_players 1}
+{setlist select custom}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(wait_until {> {taskmgr seconds} 1} 60)
+{ghc_bot_live late_frets 65}
+{ghc_bot_live guitar}
+(wait_screen endgame_screen 150)
+; Each press is read up to 2 ms of the song late at the double speed this runs at.
+(expect {ghc_bot_live wait hit} 60 3.5)
+(expect {ghc_bot_live wait miss} 60 3.5)
+(expect {ghc_play count twice} 0)
+(quit)

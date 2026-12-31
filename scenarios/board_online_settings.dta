@@ -1,0 +1,14 @@
+; A signed-in profile's settings going to its account (board_client.cpp's
+; syncPrefs), as they are changed. board_online_settings_restore has them on
+; another machine. Against a dev service, as board_online_play.
+#include common/board_online_signin.dta
+{ghc_profile set_pref 0 speed 93}
+{ghc_profile set_pref 0 length 70}
+{ghc_profile set_pref 0 hud 0}
+{ghc_profile set_fret_color 0 1 3}
+{options set_lefty 0 TRUE}
+(wait 8)
+(expect {ghc_profile pref 0 speed} 93)
+(expect {ghc_profile pref 0 length} 70)
+(expect {options get_lefty 0} 1)
+(quit)

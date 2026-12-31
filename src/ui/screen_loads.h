@@ -12,16 +12,23 @@
 // by the time a screen loads it again (the song list's, by setlist) is let go
 // first and loads that.
 //
-// And the game's own work in a change (GHScreen's Enter and Exit) and in
-// loading (LoadMgr::Poll) runs unpaced: its code runs some three times faster
-// than its cycles count for, and the scheduler slept the difference away
-// after, the frame late.
+// And the game's own work in a change and in loading is charged the host's
+// time, not a PS2's (EeScheduler::setHostPaced): its code runs some three
+// times faster than its cycles count for, and the scheduler slept the
+// difference away after, the frame late. GHScreen's Enter and Exit and
+// LoadMgr::Poll run unpaced as well, for a recording, whose clock stands
+// still while the game works.
 
 #include "addresses.h"
+
+#include <cstdint>
 
 class PS2Runtime;
 
 namespace gh2::screen_loads
 {
     void install(PS2Runtime &runtime, const Addresses &addresses);
+
+    // Whether a screen of the menus is up, or being left: meta loaded.
+    bool menusUp(uint8_t *rdram);
 }

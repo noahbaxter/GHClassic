@@ -17,6 +17,7 @@
 
 #include "input.h"
 
+#include "dev/run_log.h"
 #include "dev/timing.h"
 #include "host/bindings.h"
 #include "host/device.h"
@@ -27,6 +28,7 @@
 #include "host/owner.h"
 #include "host/scripted_devices.h"
 #include "host/sdl_devices.h"
+#include "host/text_entry.h"
 #include "host/seats.h"
 #include "runtime/host_clock.h"
 
@@ -213,6 +215,8 @@ namespace gh2
         const bool owner = s_open && ownsControllers();
         if (!s_open && keysScripted)
         {
+            if (host::text_entry::quieting())
+                host::text_entry::quiet(scriptedKeys.data());
             keys = scriptedKeys.data();
             reads.push_back(keyboardRead(keys));
         }
@@ -223,10 +227,12 @@ namespace gh2
         if (s_open)
         {
             keys = SDL_GetKeyboardState(nullptr);
-            if (keysScripted)
+            if (keysScripted || host::text_entry::quieting())
             {
                 for (int k = 0; k < SDL_SCANCODE_COUNT; ++k)
                     scriptedKeys[static_cast<size_t>(k)] = scriptedKeys[static_cast<size_t>(k)] || keys[k];
+                if (host::text_entry::quieting())
+                    host::text_entry::quiet(scriptedKeys.data());
                 keys = scriptedKeys.data();
             }
             if (owner)
@@ -259,7 +265,7 @@ namespace gh2
         // back out of the menu under it.
         const Mode mode = currentMode();
         if (mode == Mode::kControllers)
-            screenPoll(reads, keys, s_modeWas != Mode::kControllers, s_seats);
+            screenPoll(reads, keys, s_modeWas != Mode::kControllers, s_seats, gameMs());
         s_seats.leave(s_dropSeat.exchange(-1, std::memory_order_relaxed));
         s_seats.seat(reads, mode, gameMs(), s_seatsHeld.load(std::memory_order_relaxed));
         if (s_modeWas == Mode::kControllers && mode != Mode::kControllers)
@@ -299,7 +305,7 @@ namespace gh2
         for (int seat = 0; seat < kSeats; ++seat)
         {
             const bool keyboardAlone = seat == 0 && s_seats[0].none() && s_keyboardPad;
-            const bool joypad = (s_seats.pad(seat) || keyboardAlone) && songUp();
+            const bool joypad = (s_seats.pad(seat) || keyboardAlone || (seat == 0 && run_log::replayingGamepad())) && songUp();
             if (seated[seat] && !s_seats.holding(*seated[seat]))
             {
                 pads[seat] = padOf(seated[seat]->held, joypad);
@@ -463,6 +469,19 @@ namespace gh2
             if (!was.empty() && !now.empty() && was != now &&
                 std::find(devicesWas.begin(), devicesWas.end(), now) == devicesWas.end() && s_handovers.size() < 64)
                 s_handovers.push_back({was, now});
+        }
+        // Stamped halfway between this poll and the last: right on average.
+        static uint64_t polledBefore = 0;
+        const uint64_t polledNs = SDL_GetTicksNS();
+        const uint64_t changedNs = polledBefore ? polledBefore + (polledNs - polledBefore) / 2u : polledNs;
+        polledBefore = polledNs;
+        for (int seat = 0; seat < kSeats; ++seat)
+        {
+            pads[seat].changes = s_pads[seat].changes;
+            pads[seat].changeCount = s_pads[seat].changeCount;
+            pads[seat].polledNs = polledNs;
+            if (pads[seat].pressed != s_pads[seat].pressed)
+                pads[seat].changes[pads[seat].changeCount++ % HostPad::kChanges] = {changedNs, pads[seat].pressed};
         }
         HostPad &pad = pads[0];
         pad.pressCount = s_pads[0].pressCount;

@@ -1,0 +1,47 @@
+; Retail GH1's star power against its phrases (.planning/note-engine/gh1-retail-behaviour.md):
+; Godzilla on expert, every gem played on time, the guitar tilted at the song
+; times the retail game was tilted under PCSX2 (gh1test.py sp_during). The
+; first tilt runs half a meter out in a gap (retail: on 34434, off 50184).
+; The second, with three quarters, is timed so star power runs out inside
+; phrase 267..273 (retail: on 74892, off 90858): gems 267 to 271 are hit
+; while it is on, 272 and 273 after. Retail loses the phrase on the first hit
+; while star power is on, so its end wins nothing: the meter stays empty.
+; Star power overlap (on by default, Clone Hero's rule) would win it: off.
+(needs gh1)
+(setting star_power_overlap false)
+#include common/first_boot.dta
+{note_engine set gh1}
+{gamecfg set mode quickplay}
+{quickplay song_defaults 0}
+{{game get_player_config 0} set_difficulty expert}
+{game set_song godzilla}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+{player0 set_crowd_rating_active FALSE}
+
+{ghc_play play 0 300}
+{ghc_play tilt 34413}
+{ghc_play tilt 74860}
+
+(wait_until {> {ghc_play now} 34000} 200)
+(print before_first {ghc_play star energy} {ghc_play star on})
+(wait_until {> {ghc_play now} 34700} 200)
+(print first_on {ghc_play star on})
+(wait_until {> {ghc_play now} 50100} 200)
+(print first_still_on {ghc_play star on})
+(wait_until {> {ghc_play now} 50300} 200)
+(print first_off {ghc_play star on} {ghc_play star energy})
+(wait_until {> {ghc_play now} 74500} 200)
+(print before_second {ghc_play star energy} {ghc_play star on})
+(wait_until {> {ghc_play now} 75100} 200)
+(print second_on {ghc_play star on})
+(wait_until {> {ghc_play now} 90700} 200)
+(print second_still_on {ghc_play star on})
+(wait_until {> {ghc_play now} 91000} 200)
+(print second_off {ghc_play star on})
+(wait_until {> {ghc_play now} {+ {ghc_play gem 273 ms} 250}} 200)
+(print phrase267 {ghc_play star state} {ghc_play star energy})
+(expect {ghc_play star energy} 0.0 0.001)
+(quit)

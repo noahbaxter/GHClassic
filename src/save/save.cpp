@@ -50,6 +50,7 @@
 #include <iostream>
 #include <iterator>
 #include <map>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -103,11 +104,7 @@ namespace gh2::save
         // engine picked, and where the menus were left (state()). Written at
         // every change, where the save holds the game only once it saves
         // again, and read before the boot loads the save.
-        std::string statePath()
-        {
-            return s_path.empty() ? settings::userDataPath("state.ini")
-                                  : (std::filesystem::path(s_path).parent_path() / "state.ini").string();
-        }
+        std::string statePath() { return besideSave("state.ini"); }
 
         // Its values by section and key, read once.
         using State = std::map<std::string, std::map<std::string, std::string>>;
@@ -152,10 +149,12 @@ namespace gh2::save
             return s_store.find("band " + std::to_string(slot + 1) + " " + sectionGame(game, engine) + " " + difficulty);
         }
 
-        // [quickplay <game> <difficulty>] under that engine, if the save has it.
-        const Section *quickplaySection(const std::string &game, NoteEngine engine, const char *difficulty)
+        // [quickplay <game> <difficulty>] under that engine, guitar's; another
+        // part's is [quickplay <game>+<part> <difficulty>].
+        std::string quickplayName(const std::string &game, NoteEngine engine, const char *difficulty,
+                                  const std::string &part)
         {
-            return s_store.find("quickplay " + sectionGame(game, engine) + " " + difficulty);
+            return "quickplay " + sectionGame(game, engine) + (part == "guitar" ? "" : "+" + part) + " " + difficulty;
         }
 
         gh2::Games games()
@@ -765,7 +764,8 @@ namespace gh2::save
             if (!engine || e == *engine)
                 for (int d = 0; d < gh2::kDifficulties; ++d)
                     for (const Section *section :
-                         {bandSection(slot, game, e, kDifficulties[d]), quickplaySection(game, e, kDifficulties[d])})
+                         {bandSection(slot, game, e, kDifficulties[d]),
+                          s_store.find(quickplayName(game, e, kDifficulties[d], "guitar"))})
                         if (section)
                             for (const auto &[key, value] : section->values)
                                 if (key.rfind("fc.", 0) == 0)
@@ -781,15 +781,15 @@ namespace gh2::save
             .set("fc." + song, "1");
     }
 
-    void keepQuickplayFullCombo(int difficulty, const std::string &song)
+    void keepQuickplayFullCombo(int difficulty, const std::string &song, const std::string &part)
     {
         // Named songs (save/results.h) keep theirs in [best], by chart.
         if (difficulty < 0 || difficulty >= gh2::kDifficulties || isNamed(song))
             return;
-        s_store.section("quickplay " + sectionGame(gameOf(song)) + " " + kDifficulties[difficulty]).set("fc." + song, "1");
+        s_store.section(quickplayName(gameOf(song), noteEngine(), kDifficulties[difficulty], part)).set("fc." + song, "1");
     }
 
-    bool hasFullCombo(const std::string &song, int difficulty)
+    bool hasFullCombo(const std::string &song, int difficulty, const std::string &part)
     {
         if (difficulty < 0 || difficulty >= gh2::kDifficulties)
             return false;
@@ -797,8 +797,10 @@ namespace gh2::save
         if (isNamed(song))
             return anyFullCombo(song, name);
         const std::string game = gameOf(song), key = "fc." + song;
-        if (const Section *section = quickplaySection(game, noteEngine(), name); section && section->get(key))
+        if (const Section *section = s_store.find(quickplayName(game, noteEngine(), name, part)); section && section->get(key))
             return true;
+        if (part != "guitar") // a career's
+            return false;
         for (int slot = 0; slot < gh2::kProfiles; ++slot)
             if (const Section *section = bandSection(slot, game, noteEngine(), name); section && section->get(key))
                 return true;
@@ -903,6 +905,9 @@ namespace gh2::save
         const uint64_t mine = ++s_written;
         const auto write = [mine, state = *s_state, path = statePath()]
         {
+            // One at a time: the worker's older one never lands after ours.
+            static std::mutex s_writing;
+            const std::lock_guard lock(s_writing);
             if (mine != s_written.load())
                 return;
             const auto lines = [&](std::ofstream &out)
@@ -918,10 +923,10 @@ namespace gh2::save
             if (ini::writeReplacing(path, lines))
                 std::cerr << "[save] could not write " << path << std::endl;
         };
-        // The game and engine at once, as a quit straight after must keep
-        // them; the rest off the game thread, as a list scrolled fast
-        // changes it every few frames.
-        if (section == "game")
+        // The game and engine, and a run to send, at once, as a quit straight
+        // after must keep them; the rest off the game thread, as a list
+        // scrolled fast changes it every few frames.
+        if (section == "game" || section == "outbox")
             write();
         else
             worker::run(write);
@@ -983,16 +988,31 @@ namespace gh2::save
     bool anyFullCombo(const std::string &song, const std::string &difficulty)
     {
         for (const std::string &played : {playedKey(song, difficulty), playedKey(song, difficulty, "guitar", "gamepad")})
-            for (int profile = 0; profile < kProfiles; ++profile)
-                if (const auto best = keptBest(played, profile); best && best->fullCombo)
-                    return true;
+            if (const auto best = localBest(played, std::nullopt); best && best->fullCombo)
+                return true;
         return false;
+    }
+
+    std::optional<Best> localBest(const std::string &key, std::optional<int> profile)
+    {
+        if (const auto own = keptBest(key, profile))
+            return own;
+        std::optional<Best> top;
+        const auto add = [&](std::optional<int> whose)
+        {
+            const Section *section = keptSection(bestSection(whose));
+            const std::string *text = section ? section->get(key) : nullptr;
+            if (const auto best = text ? parseBest(*text) : std::nullopt)
+                top = top ? better(*top, *best) : *best;
+        };
+        add(std::nullopt);
+        for (int whose = 0; whose < kProfiles; ++whose)
+            add(whose);
+        return top;
     }
 
     void keepBest(const std::string &key, std::optional<int> profile, const Best &best, const std::string &mode)
     {
-        if (!profile)
-            return;
         // Each the better of its own and the new: the disk's may be behind
         // this run's where a write failed.
         keepSection(bestSection(profile, mode),
@@ -1042,6 +1062,12 @@ namespace gh2::save
     void usePath(const std::string &path)
     {
         s_path = path;
+    }
+
+    std::string besideSave(const std::string &file)
+    {
+        return s_path.empty() ? settings::userDataPath(file)
+                              : (std::filesystem::path(s_path).parent_path() / file).string();
     }
 
     void keepInMemory()

@@ -14,8 +14,9 @@ view = "fret4"    # how it shows: PS2 or 360 models, custom songs' sort
 jump = "fret5"    # to a section
 reset = "fret3"   # a value back to its default
 hide = "fret5"    # photo mode's help bar and list put away
-menu = "select"   # the screen's menu, open until pressed again
-profile = "start" # a seated player's menu, or another controller joining
+menu = "start"    # the screen's menu, open until pressed again
+profile = "select" # the player's own menu, on any menu screen and the pause menus
+join = "start"    # another controller joining
 rename = "fret3"  # a profile or band, on its list
 delete = "fret4"  # a profile or band, on its list
 
@@ -47,10 +48,12 @@ still = [
     "ghc_switch_screen",             # a campaign switch, under its own fade
     "ghc_qp_setup_screen",           # quickplay's hub: the turn fights its own view, in place as it fades in
     "photo_screen",                  # in a song
-    "pause_game_settings_screen",    # in a song
+    "pause_highway_screen",          # in a song
+    "pause_hud_screen",              # in a song
     "pause_audio_settings_screen",   # in a song
     "pause_video_settings_screen",   # in a song
-    "ghc_practice_game_screen",      # in practice, the three above's twins
+    "ghc_practice_highway_screen",   # in practice, the four above's twins
+    "ghc_practice_hud_screen",
     "ghc_practice_audio_screen",
     "ghc_practice_video_screen",
 ]

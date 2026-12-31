@@ -1,0 +1,16 @@
+; The menu pages that change with two players, under $look.
+{campaigns switch $look}
+(wait 2)
+(expect {campaigns active} $look)
+{ghc_fret_colors_screen show 1 options_screen}
+(wait_screen ghc_fret_colors_screen 20)
+(wait 4)
+(shot {sprint "two-highway_menu-" $look})
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(wait 1.5)
+(press star_power guitar2)
+(wait 1)
+(shot {sprint "two-start_menu-" $look})
+(press red guitar2)
+(wait 1)

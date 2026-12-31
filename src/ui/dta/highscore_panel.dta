@@ -7,11 +7,86 @@
 ; band's.
 ;
 ; A board (ui/highscore.milo, in whichever panel loads it) shows the song's
-; table on player 0's difficulty: GH2's, or a custom song's of ours
+; table on player 0's difficulty: GH2's, which knows no parts, or one of ours
 ; (save/results.cpp), whose seeds are named by locale token.
+;
+; The part whose board it is: quickplay's, else guitar.
+{func ghc_board_part
+   {if_else {== {gamecfg get mode} quickplay} {ghc_qp_part {game get_song}} guitar}
+}
+; Whether the board is ours: a custom song's, or a disc song's bass or rhythm.
+{func ghc_board_ours
+   {|| {custom ours {game get_song}} {!= {ghc_board_part} guitar}}
+}
+; The song and difficulty, and over the wall's BIOHAZARD paper the sticker of
+; the part the table is of (ui/menus.cpp).
 {func ghc_score_stats ($panel)
-   {{$panel find hs_stats.lbl} set_localized_text
-      {sprintf {localize highscore_score_fmt} {game get_song_text} {localize {game get_difficulty_sym 0}}}}
+   {ghc_score_sticker $panel}
+   {ghc_score_title $panel {game get_song_text}}
+   {{$panel find hs_sticker.tex} set_bitmap
+      {sprint "ui/image/ghc_sticker_" {ghc_scores part {game get_song} {ghc_board_part}} ".png"}}
+   {{$panel find hs_sticker.mesh} set_showing TRUE}
+}
+; $text's lines between the sticker and the wall's corner, on up to $n: line
+; $i, or with -2 how many, 0 if it is cut (ui/text_fit.cpp).
+{func ghc_score_wrap ($lbl $text $n $i)
+   {text_fit wrap $text $lbl {$lbl get text_size} 380 $n $i}
+}
+; $title's last of $n lines with the difficulty after it.
+{func ghc_score_last ($lbl $title $n)
+   {text_fit upper {sprintf {localize highscore_score_fmt} {ghc_score_wrap $lbl $title $n {'-' $n 1}}
+      {localize {game get_difficulty_sym 0}}}}
+}
+; The song and difficulty at the label's own size, on up to three lines. The
+; difficulty is after the title's last, or under it where that has no room;
+; a title too long for them all ends in an ellipsis on its second.
+{func ghc_score_title ($panel $song)
+   {do
+      ($lbl {$panel find hs_stats.lbl})
+      ($title {text_fit upper $song})
+      ($n 1) ($more 0) ($shown "")
+      {while {&& {< $n 3} {! {ghc_score_wrap $lbl $title $n -2}}} {set $n {'+' $n 1}}}
+      {if {&& {== $n 3} {|| {! {ghc_score_wrap $lbl $title 3 -2}} {! {ghc_score_wrap $lbl {ghc_score_last $lbl $title 3} 1 -2}}}}
+         {set $n 2}
+      }
+      {foreach_int $i 0 {'-' $n 1}
+         {set $shown {sprint $shown {ghc_score_wrap $lbl $title $n $i} "\n"}}
+      }
+      {if_else {ghc_score_wrap $lbl {ghc_score_last $lbl $title $n} 1 -2}
+         {do {set $shown {sprint $shown {ghc_score_last $lbl $title $n}}} {set $more {'-' $n 1}}}
+         {do
+            {set $shown {sprint $shown {ghc_score_wrap $lbl $title $n {'-' $n 1}} "\n" {localize {game get_difficulty_sym 0}}}}
+            {set $more $n}
+         }
+      }
+      {$lbl set fit_text 0}
+      {$lbl set_localized_text $shown}
+      ; Lines are 30 apart, about the label's place. The rows make room, from
+      ; where the scene has them.
+      {$lbl set_local_pos -10 0 {'-' 120 {'*' 15 $more}}}
+      {foreach_int $i 0 5
+         {{$panel find {sprintf "hs_score%d.view" {'+' $i 1}}} set_local_pos -60 0
+            {'-' {'*' {elem (80 30 -25 -75 -125) $i} {'-' 1 {'*' 0.11 $more}}} {'*' 19 $more}}}
+      }
+   }
+}
+; Made once for each time the scene loads.
+{func ghc_score_sticker ($panel)
+   {if {! {{$panel loaded_dir} exists hs_sticker.mesh}}
+      {do
+         {ghc_image_make $panel hs_sticker {{$panel find hs_stats.lbl} get trans_parent} 0 "ui/image/ghc_sticker_guitar.png"}
+         ; In the room's light, a little askew. A box's end has its picture
+         ; the other way about: turned round, it runs left from its place.
+         {{$panel find hs_sticker.mat} set color {pack_color 0.95 0.9 0.68}}
+         {{$panel find hs_sticker.mesh} set_local_rot 0 4 0}
+         {{$panel find hs_sticker.mesh} set_local_scale -4 1 4}
+         {{$panel find hs_sticker.mesh} set_local_pos -198 -32 113}
+         ; The Group draws its list in order: the sticker straight after the
+         ; wall, under the pipe.
+         {{$panel find hs_bathroom.view} insert (objects 1) {$panel find hs_sticker.mesh}}
+         {{$panel loaded_dir} sync_objects}
+      }
+   }
 }
 ; Row $i from 1.
 {func ghc_score_row ($panel $i $name $score)
@@ -24,12 +99,13 @@
       ($name "")
       ($score 0)
       ($song {game get_song})
+      ($part {ghc_board_part})
       ($diff {game get_difficulty_sym 0})
-      {if_else {custom ours $song}
+      {if_else {ghc_board_ours}
          {do
-            {set $score {ghc_scores score $song $diff $slot}}
-            {set $name {ghc_scores name $song $diff $slot}}
-            {if {ghc_scores seed $song $diff $slot} {set $name {localize $name}}}
+            {set $score {ghc_scores score $song $part $diff $slot}}
+            {set $name {ghc_scores name $song $part $diff $slot}}
+            {if {ghc_scores seed $song $part $diff $slot} {set $name {localize $name}}}
          }
          {highscores get_highscore $slot $name $score}
       }
@@ -47,13 +123,13 @@
       (flushed FALSE)
       ; Its place on the board, from 1, 0 for none.
       (index 0)
-      ; Whether the song's table is ours (a custom song's) rather than GH2's.
+      ; Whether the song's table is ours (ghc_board_ours) rather than GH2's.
       (ours FALSE)
       (enter
          {set [auto_add] {&& {== {game num_players} 1} {!= {ghc_profile name 0} ""}}}
          {set [placed] FALSE}
          {set [flushed] FALSE}
-         {set [ours] {custom ours {game get_song}}}
+         {set [ours] {ghc_board_ours}}
          {ghc_score_stats $this}
          ; A run at another speed is in no table (content/song_speed.h), nor
          ; is one that failed and played on (no_fail.dta), so on.
@@ -63,7 +139,7 @@
                ($score {player0 score})
                ($index
                   {if_else [ours]
-                     {ghc_scores place {game get_song} {game get_difficulty_sym 0} $score 0}
+                     {ghc_scores place {game get_song} {ghc_board_part} {game get_difficulty_sym 0} $score 0}
                      {get_highscore_index $score}
                   }
                )
@@ -84,7 +160,7 @@
       (add_score
          ($name $score)
          {if_else [ours]
-            {ghc_scores add {game get_song} {game get_difficulty_sym 0} $name $score}
+            {ghc_scores add {game get_song} {ghc_board_part} {game get_difficulty_sym 0} $name $score}
             {highscores add $name $score}
          }
       )

@@ -1,6 +1,6 @@
 ; Practice's settings from its pause menu: Settings in New Song's place
 ; opens a song's settings over practice's own panels, Audio among them and
-; back, and a fifth row, Practice, whose rows each switch a box (the
+; back, and a row of its own, Practice, whose rows each switch a box (the
 ; metronome taken live). Red goes back a menu at a time, and the part alone
 ; or not takes the song up again from the section's start as it resumes.
 #include common/first_boot.dta
@@ -39,6 +39,58 @@
 (press red)
 (wait_screen ghc_practice_settings_screen 10)
 (wait 0.5)
+; Highway: lefty, over practice's panels. Then HUD, and back.
+(press down)
+(press down)
+(expect {pause_settings_panel focus_name} ghc_highway.btn)
+(press green)
+(wait_screen ghc_practice_highway_screen 10)
+(wait 0.5)
+(shot highway_page)
+(press down)
+(press down)
+(expect {pause_highway_panel focus_name} gm_p1.btn)
+(press green)
+(wait 0.3)
+(expect {options get_lefty 0} 1)
+(press red)
+(wait_screen ghc_practice_settings_screen 10)
+(wait 0.5)
+; Lefty flips the menus' strum too.
+(press up)
+(press up)
+(press up)
+(expect {pause_settings_panel focus_name} ghc_hud.btn)
+(press green)
+(wait_screen ghc_practice_hud_screen 10)
+(wait 0.5)
+(shot hud_page)
+(press red)
+(wait_screen ghc_practice_settings_screen 10)
+(wait 0.5)
+(press red)
+(wait_screen pract_pause_screen 10)
+(press start)
+(wait_screen practice_game_screen 60)
+(wait 2)
+(shot highway_lefty)
+; Back off, as it flips the menus' strum too.
+{options set_lefty 0 FALSE}
+(press start)
+(wait_screen pract_pause_screen 10)
+; The menu takes its first press only once it is in.
+(wait 1.5)
+(expect {pract_pause_panel focus_name} resume.btn)
+(press down)
+(press down)
+(press down)
+(press down)
+(expect {pract_pause_panel focus_name} newsong.btn)
+(press green)
+(wait_screen ghc_practice_settings_screen 10)
+(wait 0.5)
+(press down)
+(press down)
 (press down)
 (press down)
 (press down)
@@ -49,16 +101,18 @@
 (press green)
 (wait 0.3)
 (expect {practice_option metronome} 1)
-(expect {{ghc_practice_options_panel find lefty1.chk} get_check} 1)
-; Three rows, no Keep Pitch (settings.ini's maintain_pitch): Solo Stems
-; third, and down from it round to the first.
+(expect {{ghc_practice_options_panel find ghc_metro.chk} get_check} 1)
+; Three rows, no Keep Pitch (that is Audio's): Solo Stems third, and down
+; from it round to the first.
 (press down)
 (press down)
-(expect {ghc_practice_options_panel focus_name} widescreen.btn)
-(expect {{ghc_practice_options_panel find p_scan.btn} showing} 0)
+(expect {ghc_practice_options_panel focus_name} ghc_stems.btn)
 (press down)
-(expect {ghc_practice_options_panel focus_name} gs_left_p1.btn)
+(expect {ghc_practice_options_panel focus_name} ghc_metro.btn)
+; And up, back to it.
 (press up)
+(wait 0.3)
+(expect {ghc_practice_options_panel focus_name} ghc_stems.btn)
 (press green)
 (wait 0.3)
 (expect {practice_option solo_stems} 0)
@@ -71,6 +125,7 @@
 (press start)
 (wait_screen practice_game_screen 60)
 (wait 1)
+(expect {practice_option solo_stems} 0)
 (expect $ghc_practice_solo 0)
 ; Loaded whole again, on the sections it was on.
 (expect {gamecfg get (practice_sections 0)} 1)

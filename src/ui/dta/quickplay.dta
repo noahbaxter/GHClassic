@@ -462,6 +462,11 @@
       {ghc_helpbar help_continue help_back $actions help_updown}
    }
 }
+; The search box's while it is open. The screens put it up: helpbar in the
+; box's own panel is not the help bar.
+{func ghc_qp_search_help
+   {if_else {ghc_search_panel get open} {ghc_search_helpbar} {ghc_qp_helpbar}}
+}
 {set $ghc_sel_song_panel
    (
       ; From the ARK root: a path resolves against the file its array came
@@ -477,6 +482,10 @@
       (focus ss_song.lst)
       (joypad (hold_ms 500) (repeat_ms 80))
       (enter
+         ; Its scores are the list's instrument's, whatever the song before
+         ; was played on (ghc_part_panel).
+         {custom play}
+         {custom leads {switch {gamecfg get mode} ((multi_vs multi_fo) TRUE) FALSE}}
          ; A setlist picked on the paper turned away, on its first song.
          {if {setlist take} {game set_song_index 0}}
          {set $ghc_preview_live TRUE}
@@ -583,6 +592,14 @@
             }
          }
       )
+      ; A search's list (shared/search.dta), on its first song.
+      (ghc_searched
+         {ss_song.lst set_provider song_provider}
+         {setlist jump 0}
+         {ss_song.lst set_provider song_provider}
+         {ss_song.lst set_selected 0}
+         {$this update_pos}
+      )
       ; To a tier's first song (orange, custom songs' sections), or to a
       ; song at random (Select's menu).
       ; A jump toggles; random, picked with green, selects.
@@ -677,6 +694,9 @@
    {cond
       ; Only where its screen has it: one not loaded says it is showing.
       ({&& {ghc_scores_panel loaded_dir} {ghc_scores_panel showing}} {ghc_scores_panel button $button})
+      ({ghc_search_button {{ui current_screen} get focus} $button} TRUE)
+      ; Its strum is the list's.
+      ({ghc_search_panel get open} kDataUnhandled)
       ({ghc_pick_button $button} TRUE)
       ; Back to the show's setup (quickplay_setup.dta), or practice's
       ; Training.
@@ -689,12 +709,13 @@
          {ghc_pick_panel open_with {ghc_setlists} {setlist shown}}
          TRUE
       )
-      ; Held, custom songs' sorts (custom/catalog.h).
+      ; Held, custom songs' sorts (custom/catalog.h); tapped, the search box
+      ; (shared/search.dta).
       ({&& {ghc_pressed $button view} {== {setlist shown} custom}}
          {ghc_pick_panel open_held
             (sort_folder sort_artist sort_title sort_charter sort_genre sort_length sort_difficulty) {custom sort}
             {ghc_held view}
-            ghc_option_text ghc_picked none}
+            ghc_option_text ghc_picked ghc_search}
          TRUE
       )
       ; Held, every tier to jump to; tapped, the next one.
@@ -718,10 +739,119 @@
       (TRUE kDataUnhandled)
    }
 }
+; A song picked: SELECT PART, where it has more than one (ghc_song_parts),
+; then its difficulties. Practice's disc songs have the game's own SELECT
+; PART (ghc_practice_part).
+{func ghc_song_picked
+   {do
+      ($song {game get_song})
+      {if_else
+         {&& {> {size {ghc_song_parts $song}} 1} {|| {custom ours $song} {!= {gamecfg get mode} practice}}}
+         {ui goto_screen ghc_part_screen}
+         {ghc_part_picked}
+      }
+   }
+}
+{func ghc_part_picked
+   {if_else {== {gamecfg get mode} practice} {ghc_practice_part} {ui goto_screen qp_diff_screen}}
+}
+; Practice's SELECT PART (practice.dta) of the song's parts: its two rows,
+; and a third cloned for a custom song with all three. It opens on the
+; list's instrument, or on guitar's on the part last picked.
+{set $ghc_part_last guitar}
+{if {! {exists ghc_part_panel}} {new GHPanel ghc_part_panel}}
+{retype ghc_part_panel
+   (
+      (file ui/practice_selpart.milo)
+      (focus part0.btn)
+      (rows (part0.btn part1.btn ghc_part2.btn))
+      (parts ())
+      (enter
+         {$this third_row}
+         {set [parts] {ghc_song_parts {game get_song}}}
+         {do
+            ($count {size [parts]})
+            ($on {if_else {== {custom listed} guitar} $ghc_part_last {custom listed}})
+            ($focus part0.btn)
+            ; A disc song's one other part, bass or rhythm.
+            {if {&& {! {custom ours {game get_song}}} {!= $on guitar}} {set $on {elem [parts] 1}}}
+            {foreach_int $i 0 3
+               {do
+                  ($row {elem [rows] $i})
+                  {$row set_showing {< $i $count}}
+                  {$row set_state {if_else {< $i $count} kNormal kDisabled}}
+                  {if {< $i $count}
+                     {do
+                        ($part {elem [parts] $i})
+                        {$row set nav_down {elem [rows] {mod {'+' $i 1} $count}}}
+                        ; Beside a rhythm the game calls the guitar the lead.
+                        {$row set_text
+                           {sprint "sg_" {if_else {&& {== $part guitar} {find_elem [parts] rhythm}} lead $part}}}
+                        {if {== $part $on} {set $focus $row}}
+                     }
+                  }
+               }
+            }
+            {$this set_focus $focus}
+            ; Lit: the panel's own focus is not lit again.
+            {$focus set_state kFocused}
+         }
+      )
+      ; Each time the scene loads, a step under the second as that is under
+      ; the first.
+      (third_row
+         {if {! {exists ghc_part2.btn}}
+            {do
+               ($x0 0) ($x1 0) ($y 0) ($z0 0) ($z1 0)
+               {new {part1.btn class_name} ghc_part2.btn}
+               {ghc_part2.btn copy part1.btn 0}
+               {ghc_part2.btn set trans_parent {part1.btn get trans_parent}}
+               {{part1.btn get trans_parent} insert (objects {{part1.btn get trans_parent} size objects}) ghc_part2.btn}
+               {part0.btn get_local_pos $x0 $y $z0}
+               {part1.btn get_local_pos $x1 $y $z1}
+               {ghc_part2.btn set_local_pos {'-' {'*' 2 $x1} $x0} $y {'-' {'*' 2 $z1} $z0}}
+               {{$this loaded_dir} sync_objects}
+            }
+         }
+      )
+      (SELECT_START_MSG
+         {foreach_int $i 0 {size [parts]}
+            {if {== $component {elem [rows] $i}} {set $ghc_part_last {elem [parts] $i}}}
+         }
+         {custom play $ghc_part_last}
+         {ghc_part_picked}
+         kDataUnhandled
+      )
+   )
+}
+{if {! {exists ghc_part_screen}} {new GHScreen ghc_part_screen}}
+{retype ghc_part_screen
+   (
+      (panels meta selpart_bg_panel ghc_part_panel helpbar)
+      (focus ghc_part_panel)
+      (helpbar (default ((fret1 help_continue) (fret2 help_back) (strum help_updown))))
+   )
+}
+; The list's next instrument: a custom list's guitar, rhythm and bass, but
+; for one no song would be listed on; another's, guitar and bass.
+{func ghc_instrument_next
+   {do
+      ($custom {== {setlist shown} custom})
+      ($next {switch {custom listed} (guitar {if_else $custom rhythm bass}) (rhythm {if_else $custom bass guitar}) guitar})
+      {if $custom
+         {if {&& {== $next rhythm} {! {custom listed rhythm}}} {set $next bass}}
+         {if {&& {== $next bass} {! {custom listed bass}}} {set $next guitar}}
+      }
+      $next
+   }
+}
+; Whether a disc song has a bass or rhythm: none of GH1's do.
+{func ghc_second_part ($song) {!= {song_provider get_instrument $song 1} ""}}
 ; Select's menu's rows: a custom setlist's opens on RANDOM SONG, green
 ; straight away jumping to one; another's has the note engine quickplay
-; judges by, where there is more than one. Practice's speed is its pause
-; menu's, and it has no song defaults or high scores.
+; judges by, where there is more than one, and the instrument where the song
+; has more than a guitar. Practice's speed is its pause menu's, and it has no
+; song defaults or high scores.
 {func ghc_qp_options
    {do
       ($options {array 0})
@@ -732,24 +862,28 @@
          {push_back $options song_defaults}
       }
       {if {&& {!= {setlist shown} custom} {> {note_engine choices} 1}} {push_back $options engine}}
-      {push_back $options instrument}
+      {if {|| {== {setlist shown} custom} {ghc_second_part {game get_song}}} {push_back $options instrument}}
       $options
    }
 }
+; Whether a song's scores are the online board, for a player signed in (where
+; its art is there to draw it), else the local table.
+{func ghc_online_board {&& {exists leaderboards_screen} {ghc_signed_in}}}
 ; Select's menu (picker.dta): each row a setting, green flips it, or a
 ; thing to do.
 {func ghc_qp_option_text ($option)
    {switch $option
       (random "RANDOM SONG")
-      (scores "HIGH SCORES")
+      (scores {if_else {ghc_online_board} "LEADERBOARD" "HIGH SCORES"})
       ; Changed as practice's is (ghc_pick_edit, content/song_speed.h).
       (speed {sprint "SPEED: " {song_speed} "%"})
       (song_defaults
          {sprint "SONG DEFAULTS: " {if_else {quickplay song_defaults} "ON" "OFF"}})
-      ; The part a custom song plays (custom/songs.h); one without it
-      ; plays the part it has.
+      ; The part the list's scores are of, and on bass or rhythm the custom
+      ; songs it has (custom/songs.h).
       (instrument
-         {sprint "INSTRUMENT: " {if_else {== {custom instrument} bass} "BASS" "GUITAR"}})
+         {sprint "INSTRUMENT: "
+            {switch {custom listed} (bass "BASS") (rhythm {if_else {== {setlist shown} custom} "RHYTHM" "BASS"}) "GUITAR"}})
       (engine {localize {sprint "ghc_engine_" {note_engine}}})
       (sort_folder "FOLDER")
       (sort_artist "ARTIST")
@@ -770,16 +904,25 @@
       ({== $option scores}
          {ghc_pick_panel shut}
          {ghc_select}
-         {ghc_scores_panel open}
+         {if_else {ghc_online_board}
+            {ghc_board_open}
+            {ghc_scores_panel open}
+         }
       )
       (TRUE
          {switch $option
             (song_defaults {quickplay song_defaults {! {quickplay song_defaults}}})
-            (instrument {custom instrument {if_else {== {custom instrument} bass} guitar bass}})
+            (instrument {custom instrument {ghc_instrument_next}} {set $ghc_part_last {custom listed}})
             (engine {note_engine set {note_engine next {note_engine}}})
          }
          {ghc_select}
          {ghc_pick_panel relabel}
+         ; The rows and their scores are the part's: the list filled again
+         ; with the same song on, where the part has it.
+         {if {== $option instrument}
+            {if {== {setlist shown} custom} {$c_panel ghc_renew} {ghc_search_panel show}}
+            {$c_panel refresh}
+         }
       )
    }
 }
@@ -880,15 +1023,16 @@
       )
    )
 }
+{if {! {exists ghc_players_panel}} {new GHPanel ghc_players_panel}}
 {retype qp_selsong_screen
    (
-      (panels meta sel_song_panel ghc_scores_panel helpbar ghc_pick_panel)
+      (panels meta sel_song_panel ghc_players_panel ghc_scores_panel helpbar ghc_search_panel ghc_pick_panel)
       (focus sel_song_panel)
       (sel_song_career FALSE)
       ; Back from a song in another game's venue (quickplay_pickers.dta), the
       ; next is GH2's again, and the 360's looks of a 360 song are let go.
       (enter {campaigns venues_from {campaigns live}} {quickplay next_gen_song 0} {ghc_qp_helpbar})
-      (SELECT_START_MSG {ui goto_screen qp_diff_screen} kDataUnhandled)
+      (SELECT_START_MSG {ghc_song_picked} kDataUnhandled)
       (BUTTON_DOWN_MSG {ghc_qp_button $button})
       (ghc_picked ($game) {ghc_qp_picked sel_song_panel qp_selsong_twin_screen $game})
       (ghc_option_text ($option) {ghc_qp_option_text $option})
@@ -896,18 +1040,20 @@
       (ghc_section_text ($tier) {setlist tier_name $tier})
       (ghc_section_picked ($tier) {sel_song_panel ghc_jump $tier})
       (ghc_section_next {ghc_qp_section_next sel_song_panel})
+      (ghc_search {ghc_search_panel start sel_song_panel})
+      (ghc_search_help {ghc_qp_search_help})
    )
 }
 {if {! {exists qp_selsong_twin_screen}} {new GHScreen qp_selsong_twin_screen}}
 {retype qp_selsong_twin_screen
    (
-      (panels meta sel_song_twin_panel ghc_scores_panel helpbar ghc_pick_panel)
+      (panels meta sel_song_twin_panel ghc_players_panel ghc_scores_panel helpbar ghc_search_panel ghc_pick_panel)
       (focus sel_song_twin_panel)
       (sel_song_career FALSE)
       ; Back from a song in another game's venue (quickplay_pickers.dta), the
       ; next is GH2's again, and the 360's looks of a 360 song are let go.
       (enter {campaigns venues_from {campaigns live}} {quickplay next_gen_song 0} {ghc_qp_helpbar})
-      (SELECT_START_MSG {ui goto_screen qp_diff_screen} kDataUnhandled)
+      (SELECT_START_MSG {ghc_song_picked} kDataUnhandled)
       (BUTTON_DOWN_MSG {ghc_qp_button $button})
       (ghc_picked ($game) {ghc_qp_picked sel_song_twin_panel qp_selsong_screen $game})
       (ghc_option_text ($option) {ghc_qp_option_text $option})
@@ -915,29 +1061,33 @@
       (ghc_section_text ($tier) {setlist tier_name $tier})
       (ghc_section_picked ($tier) {sel_song_twin_panel ghc_jump $tier})
       (ghc_section_next {ghc_qp_section_next sel_song_twin_panel})
+      (ghc_search {ghc_search_panel start sel_song_twin_panel})
+      (ghc_search_help {ghc_qp_search_help})
    )
 }
 ; Practice's song list is quickplay's, every setlist and custom songs. A
-; custom song plays the part Select's menu set, as in quickplay. A song
-; picked here is practice's own: Return comes back to this list.
+; custom song's part is picked as in quickplay (ghc_part_screen), a disc
+; song's on practice's own SELECT PART (practice_mode.dta), passed by with
+; only a guitar to pick (GH1's). A song picked here is practice's own: Return comes
+; back to this list.
 {func ghc_practice_part
    {set $ghc_practice_from FALSE}
    {practice_sel_section_screen set career_mode FALSE}
-   {if_else {custom ours {game get_song}}
+   {if_else {|| {custom ours {game get_song}} {! {ghc_second_part {game get_song}}}}
       {do {gamecfg set_track 0 0} {ghc_custom_start FALSE} {ui goto_screen practice_diff_screen}}
       {ui goto_screen practice_selpart_screen}
    }
 }
-; Practice's speed, set in its pause menu (game_settings.dta), for every
+; Practice's speed, set in its pause menu (practice_mode.dta), for every
 ; practice after.
 {set $ghc_practice_pct 100}
 {retype practice_selsong_screen
    (
-      (panels meta sel_song_panel helpbar ghc_pick_panel)
+      (panels meta sel_song_panel helpbar ghc_search_panel ghc_pick_panel)
       (focus sel_song_panel)
       (sel_song_career FALSE)
       (enter {song_speed set $ghc_practice_pct} {ghc_qp_helpbar})
-      (SELECT_START_MSG {ghc_practice_part} kDataUnhandled)
+      (SELECT_START_MSG {ghc_song_picked} kDataUnhandled)
       (BUTTON_DOWN_MSG {ghc_qp_button $button})
       (ghc_picked ($game) {ghc_qp_picked sel_song_panel ghc_practice_selsong_twin_screen $game})
       (ghc_option_text ($option) {ghc_qp_option_text $option})
@@ -945,16 +1095,18 @@
       (ghc_section_text ($tier) {setlist tier_name $tier})
       (ghc_section_picked ($tier) {sel_song_panel ghc_jump $tier})
       (ghc_section_next {ghc_qp_section_next sel_song_panel})
+      (ghc_search {ghc_search_panel start sel_song_panel})
+      (ghc_search_help {ghc_qp_search_help})
    )
 }
 {if {! {exists ghc_practice_selsong_twin_screen}} {new GHScreen ghc_practice_selsong_twin_screen}}
 {retype ghc_practice_selsong_twin_screen
    (
-      (panels meta sel_song_twin_panel helpbar ghc_pick_panel)
+      (panels meta sel_song_twin_panel helpbar ghc_search_panel ghc_pick_panel)
       (focus sel_song_twin_panel)
       (sel_song_career FALSE)
       (enter {song_speed set $ghc_practice_pct} {ghc_qp_helpbar})
-      (SELECT_START_MSG {ghc_practice_part} kDataUnhandled)
+      (SELECT_START_MSG {ghc_song_picked} kDataUnhandled)
       (BUTTON_DOWN_MSG {ghc_qp_button $button})
       (ghc_picked ($game) {ghc_qp_picked sel_song_twin_panel practice_selsong_screen $game})
       (ghc_option_text ($option) {ghc_qp_option_text $option})
@@ -962,5 +1114,7 @@
       (ghc_section_text ($tier) {setlist tier_name $tier})
       (ghc_section_picked ($tier) {sel_song_twin_panel ghc_jump $tier})
       (ghc_section_next {ghc_qp_section_next sel_song_twin_panel})
+      (ghc_search {ghc_search_panel start sel_song_twin_panel})
+      (ghc_search_help {ghc_qp_search_help})
    )
 }

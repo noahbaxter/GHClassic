@@ -11,6 +11,7 @@
 #include "disc/ark.h"
 
 #include "disc/crypt.h"
+#include "disc/disc_reads.h"
 #include "disc/volume.h"
 #include "guest.h"
 #include "ps2_runtime.h"
@@ -39,6 +40,7 @@ namespace gh2::ark
             std::function<size_t(uint64_t offset, uint8_t *dst, size_t size)> read;
             uint64_t length = 0u;
             uint32_t size = 0u; // from the header, what IsValidBlock bounds by
+            bool onDisc = false; // read from a disc image: may take a while, and from any thread
         };
 
         struct Entry
@@ -166,7 +168,7 @@ namespace gh2::ark
                 const uint64_t base = file->offset;
                 s_parts.push_back({[from, base](uint64_t offset, uint8_t *dst, size_t size)
                                    { return from->read(base + offset, dst, size); },
-                                   file->size, partSizes[i]});
+                                   file->size, partSizes[i], true});
             }
 
             const uint32_t stringBytes = word(hdr, at);
@@ -380,6 +382,42 @@ namespace gh2::ark
             return nullptr;
         }
 
+        // A song's music just opened, to play or preview, or one of a venue's
+        // crowd loops, kept in memory (disc_reads::keep). All of the venue's
+        // loops, which lie together on the disc, as the crowd turns from one
+        // to another mid-song.
+        void keepStream(uint8_t *rdram, const std::string &name, const Entry &opened)
+        {
+            const Part &p = s_parts[opened.part];
+            const uint64_t block = load<uint32_t>(rdram, s_blockSizeAddress);
+            const bool song = name.compare(0u, 6u, "songs/") == 0;
+            if (!p.onDisc || block == 0u || (!song && name.compare(0u, 6u, "world/") != 0))
+                return;
+            uint64_t from = opened.offset;
+            uint64_t end = from + opened.size;
+            if (!song)
+                for (const Disc &disc : s_discs)
+                {
+                    const auto own = std::find_if(disc.files.begin(), disc.files.end(), [&](const auto &file) {
+                        return file.second.part == opened.part && file.second.offset == opened.offset;
+                    });
+                    if (own == disc.files.end())
+                        continue;
+                    const std::string dir = own->first.substr(0u, own->first.rfind('/') + 1u);
+                    for (const auto &[path, file] : disc.files)
+                        if (file.part == opened.part && path.compare(0u, dir.size(), dir) == 0)
+                        {
+                            from = std::min<uint64_t>(from, file.offset);
+                            end = std::max<uint64_t>(end, uint64_t{file.offset} + file.size);
+                        }
+                }
+            // Whole blocks, as the game reads them.
+            from = from / block * block;
+            end = std::min<uint64_t>((end + block - 1u) / block * block, p.length);
+            disc_reads::keep(song ? disc_reads::Keep::Song : disc_reads::Keep::Crowd, opened.part, p.read, from,
+                             static_cast<size_t>(end - from));
+        }
+
         // Archive::GetFileInfo(this, path, &part, &offset, &size,
         // &uncompressedSize), true when found.
         void getFileInfo(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
@@ -390,6 +428,8 @@ namespace gh2::ark
             {
                 const std::string name = key(reinterpret_cast<const char *>(getMemPtr(rdram, path)));
                 found = find(name);
+                if (found && name.size() > 4u && name.compare(name.size() - 4u, 4u, ".vgs") == 0)
+                    keepStream(rdram, name, *found);
                 // Retail asks only for files it has, so a miss is news.
                 static std::unordered_set<std::string> s_missed;
                 if (!found && s_missed.insert(name).second)
@@ -420,9 +460,16 @@ namespace gh2::ark
             ctx->pc = GPR_U32(ctx, 31);
         }
 
-        // CDRead(part, sector, count, buffer), sectors within the part. The
-        // read finishes before returning, as the runtime's sceCdRead does,
-        // so CDReadDone (sceCdSync) finds it done. Returns true on failure.
+        // CDReadDone(): the game asks once a frame, or in a loop as it loads.
+        void cdReadDone(uint8_t *, R5900Context *ctx, PS2Runtime *)
+        {
+            SET_GPR_U32(ctx, 2, disc_reads::done() ? 1u : 0u);
+            ctx->pc = GPR_U32(ctx, 31);
+        }
+
+        // CDRead(part, sector, count, buffer), sectors within the part. A
+        // disc's read goes on after returning (disc_reads.h), until
+        // CDReadDone; one of made bytes is done here. Returns true on failure.
         void cdRead(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
             const uint32_t part = GPR_U32(ctx, 4);
@@ -435,7 +482,14 @@ namespace gh2::ark
                 // The last block runs past the part's end; the disc beyond
                 // it is never used, so only the file's bytes are read.
                 const size_t want = std::min<uint64_t>(bytes, p.length - offset);
-                failed = p.read(offset, getMemPtr(rdram, GPR_U32(ctx, 7)), want) != want;
+                uint8_t *to = getMemPtr(rdram, GPR_U32(ctx, 7));
+                if (p.onDisc)
+                {
+                    disc_reads::start(part, p.read, offset, to, want);
+                    failed = false;
+                }
+                else
+                    failed = p.read(offset, to, want) != want;
             }
             if (failed)
                 std::cerr << "[ark] read failed: part " << part << " sector " << GPR_U32(ctx, 5) << std::endl;
@@ -741,5 +795,6 @@ namespace gh2::ark
         runtime.replaceFunction(addresses.archiveGetFileInfo, getFileInfo);
         runtime.replaceFunction(addresses.archiveIsValidBlock, isValidBlock);
         runtime.replaceFunction(addresses.cdRead, cdRead);
+        runtime.replaceFunction(addresses.cdReadDone, cdReadDone);
     }
 }

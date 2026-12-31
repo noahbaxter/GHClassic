@@ -1,0 +1,24 @@
+; A gamepad's chord waits 50 ms from its first fret for the rest: up to 44 ms,
+; whichever side of the frame they fall, none is a miss.
+#include common/first_boot.dta
+(device pad)
+(press down pad)
+(expect {seat_has 0 pad} 1)
+{no_fail 1}
+{latency set audio 0}
+{latency set video 0}
+{gamecfg set mode quickplay}
+{game set_num_players 1}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(wait_until {> {taskmgr seconds} 1} 60)
+{ghc_bot_live late_frets 44}
+{ghc_bot_live pad}
+(wait_until {> {taskmgr seconds} 60} 120)
+(expect {> {ghc_bot_live wait hit} 40} 1)
+(expect {ghc_bot_live misses} 0 0)
+(expect {ghc_play count twice} 0)
+(quit)

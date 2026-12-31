@@ -1,0 +1,46 @@
+; A Pro Face-Off paused mid-song posts neither player's run. Run on
+; board_online_faceoff.dta's saves (GHC_KEEP_RUN=1, its folder copied to this
+; one's), both players signed in.
+#include common/first_boot.dta
+(device guitar)
+(device guitar2)
+(press green guitar)
+(wait 0.5)
+{ghc_profile pick 0 0}
+{ui goto_screen multi_screen}
+(wait_screen multi_screen)
+(press start guitar2)
+(wait 0.5)
+{ghc_profile pick 1 1}
+(press red guitar2)
+(wait 0.8)
+(expect {ghc_profile current 0} 0)
+(expect {ghc_profile current 1} 1)
+{gamecfg set mode multi_fo}
+{game set_num_players 2}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 1} set_difficulty expert}
+{game set_quickplay}
+; Autoplay, not bots: theirs would press on through the pause menu.
+{{game get_player_config 0} set autoplay TRUE}
+{{game get_player_config 1} set autoplay TRUE}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(wait_until {> {taskmgr seconds} 1} 60)
+(wait 40)
+(press start guitar)
+(wait 2)
+(shot paused)
+; Resume, the pause menu's first row.
+(press green guitar)
+(wait_screen game_screen 20)
+(wait 2)
+; On to the last notes.
+{beatmatch jump 150000}
+{game set_paused TRUE}
+(wait 0.5)
+{game set_paused FALSE}
+(wait_screen multi_compete_fo_screen 300)
+(wait 5)
+(quit)

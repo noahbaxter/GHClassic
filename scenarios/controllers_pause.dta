@@ -1,7 +1,7 @@
 ; A gamepad as P1 finds its way by A, B and the D-pad in every menu, as on a
 ; console, Y, X and LB are a menu's yellow, blue and orange, and its other
 ; frets (RB) do nothing there. From a song's pause
-; menu, in GH2's scenes and then GH1's, Settings' fourth row is Controllers,
+; menu, in GH2's scenes and then GH1's, Settings' last row is Controllers,
 ; which leads back there.
 (needs gh1)
 #include common/first_boot.dta
@@ -76,7 +76,7 @@
 (wait_screen pause_settings_screen 10)
 (wait 1)
 (shot gh2_pause_settings)
-; Up from Audio round to Controllers, on up to Game and back down.
+; Up from Audio round to Controllers, on up to Gameplay and back down.
 (hold dualsense dpup)
 (wait 0.3)
 (hold dualsense)

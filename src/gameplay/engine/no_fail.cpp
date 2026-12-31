@@ -5,6 +5,7 @@
 #include "dev/timing.h"
 #include "dta.h"
 #include "guest.h"
+#include "highway/retrack.h"
 #include "hook.h"
 #include "ps2_runtime.h"
 #include "script.h"
@@ -26,15 +27,27 @@ namespace gh2
         constexpr float kRailRed = 0.75f;
 
         const Addresses *s_addresses = nullptr;
-        bool s_on = false; // the modifier, ticked until the game closes
+        constexpr int kNoFail = 0, kNormal = 1, kFcOnly = 2;
+        int s_mode = kNormal; // until the game closes
         bool s_failed = false;
 
-        // {no_fail}, whether it's ticked; {no_fail <0|1>} ticks it.
-        script::Node noFailCommand(const script::Call &call)
+        // {fail_mode}, the mode; {fail_mode <0|1|2>} sets it.
+        script::Node failModeCommand(const script::Call &call)
         {
             if (call.size() > 1)
-                s_on = call.number(1) != 0.0f;
-            return {s_on ? 1u : 0u, script::kInt};
+                s_mode = static_cast<int>(call.number(1));
+            return {static_cast<uint32_t>(s_mode), script::kInt};
+        }
+
+        // {no_fail}, whether it is No Fail's; {no_fail <0|1>} sets that or
+        // Normal.
+        script::Node noFailCommand(const script::Call &call)
+        {
+            if (call.symbol(1) == "failed")
+                return {s_failed ? 1u : 0u, script::kInt};
+            if (call.size() > 1)
+                s_mode = call.number(1) != 0.0f ? kNoFail : kNormal;
+            return {s_mode == kNoFail ? 1u : 0u, script::kInt};
         }
 
         bool quickplay(uint8_t *rdram)
@@ -48,7 +61,7 @@ namespace gh2
         struct LoseTag;
         bool onLose(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            if (!s_on || !quickplay(rdram))
+            if (s_mode != kNoFail || !quickplay(rdram))
                 return false;
             if (!s_failed)
             {
@@ -126,12 +139,24 @@ namespace gh2
             return true;
         }
 
+        // HudPanel::Enter, a quick play song's matchers there to take FC
+        // Only's sinks.
+        struct HudTag;
+        void onHudEnter(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            if (s_mode != kFcOnly || !quickplay(rdram))
+                return;
+            const EntryArgs args(ctx);
+            script::run(rdram, ctx, runtime, "{fc_only_enter}");
+            args.restore(ctx);
+        }
+
         // TrackPanel::Reset, as a song starts and on each restart: the meter
         // on again and the crowd back.
         struct ResetTag;
         void onReset(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            if (!s_failed)
+            if (!s_failed || remakingTracks)
                 return;
             s_failed = false;
             crowd_presence::setCrowd(rdram, ctx, runtime, true);
@@ -146,8 +171,9 @@ namespace gh2
         s_addresses = &addresses;
         script::runWhenUiReady(kNoFailDta);
         script::addCommand("no_fail", noFailCommand);
-        locale::add("ghc_no_fail", "No Fail");
+        script::addCommand("fail_mode", failModeCommand);
         crowd_presence::install(runtime, addresses);
+        EntryHook<HudTag>::install(runtime, addresses.hudPanelEnter, onHudEnter);
         Override<LoseTag>::install(runtime, addresses.performerLoseGame, onLose);
         Override<MeterPollTag>::install(runtime, addresses.crowdMeterPoll, onMeterPoll);
         Override<RailTypeTag>::install(runtime, addresses.sideRailAnimGetType, onRailType);
@@ -159,5 +185,10 @@ namespace gh2
     bool failedThisPlay()
     {
         return s_failed;
+    }
+
+    bool noFailTicked()
+    {
+        return s_mode == kNoFail;
     }
 }

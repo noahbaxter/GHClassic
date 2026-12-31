@@ -1,0 +1,573 @@
+; The 360's leaderboard screen (its ui/leaderboards.dta), on the PS2's UI,
+; its two scenes from mods/ghc/leaderboards. {leaderboards ...} stands in for
+; its Xbox Live object (ui/leaderboards.cpp). The 360's list has set_dirty,
+; set_first_showing and is_scrolling, which the PS2's has not: set_data fills
+; it again.
+;
+; Past the 360's: a board is one part, controller, speed and engine, every
+; difficulty on it. The scrap says which, the part first over its icon, and
+; yellow or Start moves the highlighter onto it, where green changes a line,
+; as the 360's focus went between the two. On the list strum moves, green goes
+; on past a song, to the top and back from a song list. The name card is the
+; song's: its game, title and artist. A failed run has a red highlighter
+; across it.
+{if {! {exists leaderboards_panel}} {new UIPanel leaderboards_panel}}
+{retype leaderboards_panel
+   (
+      (file ui/leaderboards.milo)
+      ; Opened past a song (ghc_board_after_screen), green going on from it.
+      (after FALSE)
+      (list_dirty TRUE)
+      (read_done FALSE)
+      (new_leaderboard TRUE)
+      (display_goto_top TRUE)
+      (user_index -1)
+      (enter
+         {set [user_index] -1}
+         {$this start_read}
+         {$this make_fails}
+         {thisweek.chk set_showing FALSE}
+         {friendsonly.chk set_showing FALSE}
+         {foreach $b (position.btn gotolist.btn thisweek.btn friendsonly.btn)
+            {{$this find $b} set_showing FALSE}
+            {$this disable {$this find $b}}
+         }
+         {$this set_focus leaderboard.lst}
+         {set [line] -1}
+         {$this card}
+         {$this note}
+         {headline.lbl set_text lb_charts_alltime}
+         {leaderboard.lst set_data {leaderboards rows}}
+         {$this update_display}
+         {set [help_up] FALSE}
+      )
+      ; The title's and the artist's heights on the card, once worked out.
+      (title_z none)
+      (artist_z none)
+      ; The name card: the song's game, title and artist, on the scene's
+      ; labels for your name, your band and its career score.
+      (card
+         ; A long artist on one line narrowed to the card, a short one never
+         ; widened to it (fit_text 1).
+         {careerscore.lbl set wrap_width 4000}
+         {careerscore.lbl set width 170}
+         {careerscore.lbl set fit_text 2}
+         {percentile.lbl set_text ""}
+         ; A short title stays off the lines above and below it.
+         {bandname.lbl set_local_scale 1 1 1}
+         {bandname.lbl set width 178}
+         {bandname.lbl set height 54}
+         {bandname.lbl set fit_text 2}
+         ; The artist on the card's last line, the title in the room that
+         ; leaves.
+         {do
+            ($x 0) ($y 0) ($z 0) ($last 0)
+            {if {== [title_z] none}
+               {percentile.lbl get_local_pos $x $y $last}
+               {set [artist_z] {'+' $last 2}}
+               {careerscore.lbl get_local_pos $x $y $z}
+               {set [title_z] {/ {'-' $z $last} 2.0}}
+               {bandname.lbl get_local_pos $x $y $z}
+               {set [title_z] {'-' $z [title_z]}}
+            }
+            {bandname.lbl get_local_pos $x $y $z}
+            {bandname.lbl set_local_pos $x $y [title_z]}
+            {careerscore.lbl get_local_pos $x $y $z}
+            {careerscore.lbl set_local_pos $x $y [artist_z]}
+         }
+         {yourname.lbl set color {pack_color 0.3 0.3 0.32}}
+         {yourname.lbl set_localized_text {ghc_board_game}}
+         {bandname.lbl set_localized_text {game get_song_text}}
+         {careerscore.lbl set_localized_text {game get_song_artist_text}}
+      )
+      (start_read
+         {set [list_dirty] TRUE}
+         {set [new_leaderboard] TRUE}
+         {set [display_goto_top] TRUE}
+         {$this show_async_read}
+      )
+      (show_async_read
+         {set [read_done] FALSE}
+         {loading.grp set_showing TRUE}
+         ; Its range and clock named, as the game's own loops (tutorial.dta):
+         ; a bare (loop) holds it on one frame.
+         {loading.grp animate (loop 0 {loading.grp end_frame}) (units k30_fps_ui)}
+      )
+      ; The scrap's lines down it, each an option and its height from the
+      ; 360's top one: the board's instrument, its name over its icon, then
+      ; a row each for the rest, named at the left with its setting at the
+      ; right.
+      (lines ((board_part 0) (board_engine -74) (board_controller -108) (board_speed -142) (board_failed -176)))
+      ; The one the highlighter is on, -1 with it on the list.
+      (line -1)
+      ; The 360's top line's place, and across from it the rows' left edge and
+      ; the middle of their settings.
+      (note_x 0)
+      (note_z 0)
+      (left -73)
+      (right 57)
+      (note
+         {song_name.lbl set_localized_text ""}
+         {ghc_note_part.lbl set_localized_text {leaderboards label part_name}}
+         {ghc_note_percent.lbl set_localized_text {leaderboards label speed}}
+         {{$this find ghc_part.tex} set_bitmap {sprint "ui/image/ghc_icon_" {leaderboards part} ".png"}}
+         {{$this find ghc_note_box.tex} set_bitmap
+            {if_else {leaderboards shows_failed} "ui/image/ghc_board_box_on.png" "ui/image/ghc_board_box.png"}}
+         {ghc_eng_num.lbl set_localized_text {if_else {== {leaderboards engine} gh1} "I" "II"}}
+         {foreach $device (guitar gamepad keyboard)
+            {{$this find {sprint "ghc_note_" $device ".mesh"}} set_showing {== {leaderboards controller} {sprint $device}}}
+         }
+         {ghc_note_any.lbl set_showing {== {leaderboards controller} "all"}}
+      )
+      ; A picture's middle at $x and $z from the top line. A mesh's own place
+      ; is one edge's middle, and it draws its picture mirrored: turned back.
+      (put_picture
+         ($name $x $z $s)
+         {{$this find {sprint $name ".mesh"}} set_local_scale {'*' -1 $s} 1 $s}
+         {{$this find {sprint $name ".mesh"}} set_local_pos {'+' [note_x] {'+' $x {'*' 8 $s}}} -1 {'+' [note_z] $z}}
+      )
+      ; Its labels, in the scene's rows' pen, its pictures, the engine's mark,
+      ; the career poster's, and the scene's own lines put between them.
+      (make_note
+         {do
+            ($x 0) ($y 0) ($z 0) ($group {gotolist.btn get trans_parent})
+            {gotolist.btn get_local_pos $x $y $z}
+            {set [note_x] $x}
+            {set [note_z] $z}
+            {foreach $line
+               ((part 0 0 1.05 34 150) (engine -73 -74 0.55 33 100) (device -73 -108 0.55 33 100) (speed -73 -142 0.55 33 100)
+                  (failed -73 -176 0.55 33 112) (percent 71 -142 0.55 36 70) (any 71 -108 0.55 36 70))
+               {do
+                  ($lbl {new {song_name.lbl class_name} {sprint "ghc_note_" {elem $line 0} ".lbl"}})
+                  {$lbl copy song_name.lbl 0}
+                  {$lbl set trans_parent $group}
+                  {$lbl set_local_rot 0 0 0}
+                  {$lbl set alignment {elem $line 4}}
+                  {$lbl set width {elem $line 5}}
+                  {$lbl set wrap_width 1000}
+                  {$lbl set fit_text 2}
+                  {$lbl set text_size {'*' {gotolist.btn get text_size} {elem $line 3}}}
+                  {$lbl set_local_pos {'+' $x {elem $line 1}} -1 {'+' $z {elem $line 2}}}
+                  {$lbl set draw_order 0.8}
+               }
+            }
+            {ghc_note_engine.lbl set_localized_text "ENGINE"}
+            {ghc_note_device.lbl set_localized_text "DEVICE"}
+            {ghc_note_speed.lbl set_localized_text "SPEED"}
+            {ghc_note_failed.lbl set_localized_text "FAILED RUNS"}
+            {ghc_note_any.lbl set_localized_text "ANY"}
+            {foreach $mark ((ghc_eng_disc.mesh ghc_disc.mesh 13 -1 0.9) (ghc_eng_ring.mesh ghc_engine_ring.mesh 11.2 -1.5 1))
+               {do
+                  ($mesh {new Mesh {elem $mark 0}})
+                  {$mesh copy {helpbar find {elem $mark 1}} 1}
+                  {$mesh set_mat {helpbar find ghc_ring.mat}}
+                  {$mesh set trans_parent $group}
+                  {$mesh set draw_order {elem $mark 4}}
+                  {$mesh set_local_rot 0 0 0}
+                  {$mesh set_local_pos {'+' $x [right]} {elem $mark 3} {'-' $z 74}}
+                  {$mesh set_local_scale {elem $mark 2} 1 {elem $mark 2}}
+                  {$mesh set_showing TRUE}
+               }
+            }
+            {{helpbar find ghc_ring.mat} set prelit TRUE}
+            {ghc_eng_num.lbl set trans_parent $group}
+            {ghc_eng_num.lbl set_local_pos {'+' $x [right]} -2 {'-' $z 74}}
+            {foreach $picture (guitar gamepad keyboard box)
+               {{ghc_image_make $this {sprint "ghc_note_" $picture} {$this find leaderboard.lst} 0.9
+                   {sprint "ui/image/ghc_board_" $picture ".png"}} set trans_parent $group}
+            }
+            {foreach $picture ((ghc_note_guitar 56 -108 2.3) (ghc_note_gamepad 57 -108 1.75) (ghc_note_keyboard 57 -108 1.75) (ghc_part 0 -35 3.3) (ghc_note_box 57 -176 1.3))
+               {{$this find {sprint {elem $picture 0} ".mesh"}} set trans_parent $group}
+               {{$this find {sprint {elem $picture 0} ".mesh"}} set_showing TRUE}
+               {$this put_picture {elem $picture 0} {elem $picture 1} {elem $picture 2} {elem $picture 3}}
+            }
+            ; The paper's lines, one over each row, a fourth added to the scene's.
+            {new Mesh ghc_divider.mesh}
+            {ghc_divider.mesh copy divider.mesh 1}
+            {foreach $line ((divider.mesh -57) (divider2.mesh -91) (divider3.mesh -125) (ghc_divider.mesh -159))
+               {do
+                  ($mesh {$this find {elem $line 0}}) ($lx 0) ($ly 0) ($lz 0)
+                  {$mesh get_local_pos $lx $ly $lz}
+                  {$mesh set_local_pos $lx $ly {'+' $z {elem $line 1}}}
+               }
+            }
+            {$this make_marker ghc_line 0.6}
+            {ghc_box_color $this ghc_line 1 0.9 0.28 1}
+            {foreach $part ("_mid.mesh" "_left.mesh" "_right.mesh")
+               {{$this find {sprint "ghc_line" $part}} set trans_parent $group}
+            }
+         }
+      )
+      ; The highlighter onto the scrap's top line, or back to the list.
+      (scrap_toggle
+         {if_else {>= [line] 0}
+            {do {set [line] -1} {$this show_line}}
+            {$this line_step 1}
+         }
+      )
+      ; To the next line up or down, past those with nothing else to pick.
+      (line_step
+         ($by)
+         {do
+            ($n {size [lines]})
+            {set [line] {mod {'+' {'+' [line] $by} $n} $n}}
+            {while {! {leaderboards offers {elem {elem [lines] [line]} 0}}}
+               {set [line] {mod {'+' {'+' [line] $by} $n} $n}}
+            }
+         }
+         {$this show_line}
+      )
+      (show_line
+         {if {>= [line] 0}
+            {ghc_box_put $this ghc_line {'-' [note_x] 79} -0.5 {'+' [note_z] {elem {elem [lines] [line]} 1}}
+               158 {if_else {== [line] 0} 34 25} 1 1}
+         }
+         {ghc_box_show $this ghc_line {>= [line] 0}}
+         {$this show_fails}
+         {$this update_help}
+      )
+      ; Green on it: its next setting, and the board read again.
+      (line_change
+         {leaderboards cycle {elem {elem [lines] [line]} 0}}
+         {$this option_changed}
+      )
+      (poll {$this update_display})
+      (update_display
+         ; Past a song the venue's camera is still running behind the page,
+         ; and its depth of field would blur the page with it (the newspaper
+         ; turns it off as it goes, endgame.dta).
+         {if [after] {rnd unset_depth_of_field}}
+         {$this check_read}
+         {$this check_list}
+         {$this show_fails}
+         ; The help bar puts up the screen's default through the transition
+         ; in: the board's own goes up on the first poll past it.
+         {if {! {|| {ui in_transition} [help_up]}}
+            {set [help_up] TRUE}
+            {$this update_help}
+         }
+      )
+      (help_up FALSE)
+      (check_read
+         {do
+            ($done {leaderboards read_done})
+            {if_else {&& {! [read_done]} $done}
+               {do {set [read_done] TRUE} {loading.grp set_showing FALSE} {loading.grp stop_animation}}
+               {if {&& [read_done] {! $done}} {$this show_async_read}}
+            }
+         }
+      )
+      (valid_user_index {>= [user_index] 0})
+      (check_new_leaderboard
+         {if [new_leaderboard]
+            {set [new_leaderboard] FALSE}
+            {set [user_index] {leaderboards user_index}}
+            {leaderboard.lst set_selected
+               {if_else {&& [display_goto_top] {$this valid_user_index}} [user_index] 0}
+            }
+         }
+      )
+      (check_list
+         {if_else [read_done]
+            {if [list_dirty]
+               {set [list_dirty] FALSE}
+               {leaderboard.lst set_data {leaderboards rows}}
+               {$this check_new_leaderboard}
+            }
+            {set [list_dirty] TRUE}
+         }
+      )
+      ; A highlighter, multiplied over the paper so the ink stays black.
+      (make_marker
+         ($box $order)
+         {ghc_box_make $this $box {$this find leaderboard.lst} $order}
+         {{$this find {sprint $box ".mat"}} set blend 6}
+         {{$this find {sprint $box "_end.mat"}} set blend 6}
+      )
+      ; A red highlighter for each row of the page, over a failed run, and for
+      ; the one more it shows part of as it scrolls.
+      (make_fails
+         {if {! {$this find ghc_fail0_mid.mesh FALSE}}
+            {foreach_int $i 0 11
+               {$this make_marker {sprint "ghc_fail" $i} 0.5}
+               {ghc_box_color $this {sprint "ghc_fail" $i} 1 0.42 0.38 1}
+            }
+            ; The selected row's highlighter.
+            {$this make_marker ghc_sel 0.6}
+            {ghc_box_color $this ghc_sel 1 0.9 0.28 1}
+            ; A full combo's crown for each row of the page, the one with a
+            ; black edge, to read on the highlighter.
+            {foreach_int $i 0 11
+               {do
+                  ($crown {ghc_crown_make $this {sprint "ghc_row_fc" $i} {$this find leaderboard.lst} 0.7})
+                  {{$this find {sprint "ghc_row_fc" $i ".tex"}} set_bitmap "ui/image/ghc_crown_outlined.png"}
+                  {$crown set_local_scale 1.6 1 1.6}
+                  ; What each was played on, on a board of every controller
+                  ; (put_picture has why it is turned).
+                  {ghc_image_make $this {sprint "ghc_row_on" $i} {$this find leaderboard.lst} 0.7 "ui/image/ghc_board_guitar.png"}
+               }
+            }
+            {ghc_image_make $this ghc_part {$this find leaderboard.lst} 0.9 "ui/image/ghc_icon_guitar.png"}
+            ; Your name, in the headline's pen and red.
+            {do
+               ($lbl {new {headline.lbl class_name} ghc_you_name.lbl})
+               {$lbl copy headline.lbl 0}
+               {$lbl set trans_parent {$this find leaderboard.lst}}
+               {$lbl set_local_rot 0 0 0}
+               {$lbl set alignment 33}
+               {$lbl set width 405}
+               {$lbl set fit_text 0}
+               {$lbl set_local_scale 0.42 0.42 0.42}
+               {$lbl set color {pack_color 0.78 0.06 0.05}}
+               {$lbl set draw_order 0.8}
+            }
+            {do
+               ($num {new {headline.lbl class_name} ghc_eng_num.lbl})
+               {$num copy headline.lbl 0}
+               {$num set_type clarendon}
+               {$num set trans_parent {$this find leaderboard.lst}}
+               {$num set_local_rot 0 0 0}
+               {$num set alignment 34}
+               {$num set width 40}
+               {$num set fit_text 0}
+               {$num set_local_scale 0.235 0.235 0.235}
+               {$num set color {pack_color 0.56 0.66 0.76}}
+               {$num set draw_order 2}
+            }
+            {$this make_note}
+            {{$this loaded_dir} sync_objects}
+         }
+      )
+      (show_fails
+         {do
+            ($top {leaderboards top_row leaderboard.lst {taskmgr ui_seconds}})
+            ($first {int $top})
+            {foreach_int $i 0 11
+               {do
+                  ($at {'-' {'+' $first $i} $top})
+                  ($z {'*' $at -30.13})
+                  ($box {sprint "ghc_fail" $i})
+                  ($failed {&& {< $at 10} {leaderboards failed {'+' $first $i}}})
+                  ($crown {$this find {sprint "ghc_row_fc" $i ".mesh"}})
+                  ($fc {&& {< $at 10} {leaderboards full_combo {'+' $first $i}}})
+                  {if $failed {ghc_box_put $this $box -222 -0.5 $z 366 27 1 1}}
+                  {ghc_box_show $this $box $failed}
+                  {if $fc {$crown set_local_pos 23.5 -0.5 $z}}
+                  {$crown set_showing $fc}
+                  {do
+                     ($on {if_else {< $at 10} {leaderboards row_controller {'+' $first $i}} ""})
+                     {if {!= $on ""}
+                        {{$this find {sprint "ghc_row_on" $i ".tex"}} set_bitmap {sprint "ui/image/ghc_board_" $on ".png"}}
+                        ; The guitar is slight beside the other two: drawn larger.
+                        {do
+                           ($s {if_else {== $on "guitar"} 1.4 1.05})
+                           {{$this find {sprint "ghc_row_on" $i ".mesh"}} set_local_scale {'*' -1 $s} 1 $s}
+                           {{$this find {sprint "ghc_row_on" $i ".mesh"}} set_local_pos {'+' -168.4 {'*' 8 $s}} -0.5 $z}
+                        }
+                     }
+                     {{$this find {sprint "ghc_row_on" $i ".mesh"}} set_showing {!= $on ""}}
+                  }
+               }
+            }
+            ; It holds still at either end of the page as the rows go by under
+            ; it. A failed run under it is a deeper red.
+            {do
+               ($show {&& {< [line] 0} {! {leaderboards empty}}})
+               {if $show
+                  {if_else {leaderboards failed {leaderboard.lst selected_pos}}
+                     {ghc_box_color $this ghc_sel 1 0.62 0.6 1}
+                     {ghc_box_color $this ghc_sel 1 0.9 0.28 1}
+                  }
+                  {ghc_box_put $this ghc_sel -222 -0.5 {'*' {leaderboards picked_slot leaderboard.lst} -30.13} 366 27 1 1}
+               }
+               {ghc_box_show $this ghc_sel $show}
+            }
+            {do
+               ($row {'-' {leaderboards user_index} $top})
+               ($show {&& {! {leaderboards empty}} {>= {leaderboards user_index} 0} {> $row -1} {< $row 10}})
+               {if $show
+                  {ghc_you_name.lbl set_local_pos -152 -1 {'*' $row -30.13}}
+                  {ghc_you_name.lbl set_localized_text {leaderboards user_name}}
+                  ; Your ink is wider than the list's: a long name shrunk to
+                  ; end before the score, 0.81 of 12 W's and "..." wide, or
+                  ; 0.7 before a full combo's crown. It writes in capitals.
+                  {do
+                     ($w {text_fit label_width {text_fit upper {leaderboards user_name}} ghc_you_name.lbl 1})
+                     ($fit {if_else {leaderboards full_combo {leaderboards user_index}} 0.7 0.81})
+                     ($room {'*' $fit {text_fit label_width "WWWWWWWWWWWW..." ghc_you_name.lbl 1}})
+                     ($s {if_else {> $w $room} {'*' 0.42 {/ $room $w}} 0.42})
+                     {ghc_you_name.lbl set_local_scale $s $s $s}
+                  }
+               }
+               {ghc_you_name.lbl set_showing $show}
+            }
+         }
+      )
+      (option_changed
+         {$this note}
+         {$this start_read}
+         {leaderboard.lst set_data {leaderboards rows}}
+         {$this show_fails}
+      )
+      ; Yellow for the scrap and back. The 360's green opens a gamer card,
+      ; which has nothing to open here.
+      (update_help
+         {do
+            ($actions {array 0}) ($scrap {>= [line] 0})
+            {ghc_act $actions TRUE pick {if_else $scrap lb_gotolist lb_options}}
+            {ghc_helpbar
+               {if_else $scrap lb_change
+                  {if_else [after] help_continue {if_else [display_goto_top] lb_move_to_top lb_my_position}}}
+               help_back $actions help_updown}
+         }
+      )
+      (SELECT_START_MSG
+         {if_else [after]
+            ; Forward: the press's own select sound, no back sound over it.
+            {do {set $ghc_board_behind TRUE} {ui goto_screen complete_screen}}
+            ; The cursor to the top of the board, or back to your row: the
+            ; whole board is in the list, so it only moves, with a scroll's sound.
+            {do
+               {leaderboard.lst set_selected
+                  {if_else [display_goto_top] 0 {if_else {$this valid_user_index} [user_index] 0}}}
+               {ghc_toggle}
+               {set [display_goto_top] {! [display_goto_top]}}
+               {$this update_help}
+            }
+         }
+      )
+   )
+}
+; The board's screen, from a song list (the menus' music) and past a song
+; (ghc_board_after_screen: the song's world kept, its crowd still cheering).
+#define GHC_BOARD_SCREEN (
+      (focus leaderboards_panel)
+      (BUTTON_DOWN_MSG
+         {cond
+            ({|| {ghc_pressed $button menu} {ghc_pressed $button pick}}
+               {ghc_select}
+               {leaderboards_panel scrap_toggle}
+               TRUE
+            )
+            ; On the scrap nothing else gets the press.
+            ({>= {leaderboards_panel get line} 0}
+               {switch $button
+                  (kPad_DUp {ghc_toggle} {leaderboards_panel line_step -1})
+                  (kPad_DDown {ghc_toggle} {leaderboards_panel line_step 1})
+                  (kPad_X {ghc_select} {leaderboards_panel line_change})
+                  (kPad_Tri {ghc_back} {leaderboards_panel scrap_toggle})
+               }
+               TRUE
+            )
+            ({!= $button kPad_Tri} kDataUnhandled)
+            (TRUE
+               {$this backwards_anim}
+               {synth play_sequence button_back.cue}
+               {ui goto_screen [back_to]}
+            )
+         }
+      )
+      (helpbar (default ((fret1 help_continue) (fret2 help_back) (strum help_updown))))
+)
+{if {! {exists leaderboards_screen}} {new GHScreen leaderboards_screen}}
+{retype leaderboards_screen
+   (
+      (panels meta leaderboards_panel helpbar)
+      (back_to qp_selsong_screen)
+      GHC_BOARD_SCREEN
+   )
+}
+{if {! {exists ghc_board_after_screen}} {new GHScreen ghc_board_after_screen}}
+{retype ghc_board_after_screen
+   (
+      (panels GAME_PANELS leaderboards_panel helpbar)
+      (in_game TRUE)
+      (allow_back FALSE)
+      (back_to endgame_screen)
+      GHC_BOARD_SCREEN
+   )
+}
+; The game a song's board is of, for its card.
+{func ghc_board_game
+   {switch {setlist shown}
+      (gh1 "GUITAR HERO")
+      (gh2 "GUITAR HERO II")
+      (gh2x "GUITAR HERO II 360")
+      (gh80s "ROCKS THE 80s")
+      (custom "CUSTOM SONG")
+      ""
+   }
+}
+; The song's board on $screen, on what you'd play it with: its bass or rhythm
+; when that's the part picked.
+{func ghc_board_goto ($after $screen)
+   {leaderboards_panel set after $after}
+   {leaderboards reset {game get_song} {game get_difficulty_sym 0} {ghc_board_parts} {ghc_board_playing}}
+   {ui goto_screen $screen}
+}
+; From a song list, and back to the list.
+{func ghc_board_open
+   {leaderboards_screen set back_to {ui current_screen}}
+   {ghc_board_goto FALSE leaderboards_screen}
+}
+; Past the newspaper.
+{func ghc_board_after {ghc_board_goto TRUE ghc_board_after_screen}}
+; Signed in to the boards.
+{func ghc_signed_in {run_overlay wanted}}
+; Whether the final menu (Continue, Replay, Exit) came from that board, which
+; red goes back to; the newspaper is one more back from there.
+{set $ghc_board_behind FALSE}
+{amend complete_screen
+   ; None of its own, which would go up after the enter.
+   (helpbar ())
+   (enter
+      {ghc_helpbar help_continue {if_else $ghc_board_behind help_back none} {array 0} help_updown}
+   )
+   (BUTTON_DOWN_MSG
+      {if {&& $ghc_board_behind {== $button kPad_Tri}}
+         {do {synth play_sequence button_back.cue} {ghc_board_after}}
+      }
+      kDataUnhandled
+   )
+}
+; The local table's last addition: back to the newspaper and on again must not
+; add it twice.
+{set $ghc_added ""}
+; Past the newspaper (the game's own, endgame.dta): a quickplay run signed in
+; goes on the song's local table as the high score screen would put it
+; there, unasked, and then to the song's online board, on to the complete
+; screen from it. Career, and anyone not signed in, as the game had it.
+{func goto_endgame_complete
+   {set $ghc_board_behind FALSE}
+   {if_else {&& {== {gamecfg get mode} quickplay} {ghc_signed_in}}
+      {do
+         ($song {game get_song})
+         ($part {ghc_board_part})
+         ($diff {game get_difficulty_sym 0})
+         ($score {player0 score})
+         ($name {if_else {!= {ghc_profile name 0} ""} {ghc_profile name 0} {highscores get_default_name}})
+         ($run {sprint $song $part $diff $score})
+         {if {&& {== {song_speed} 100} {! $no_fail_quiet} {!= $ghc_added $run}}
+            {set $ghc_added $run}
+            {if_else {ghc_board_ours}
+               {if {!= {ghc_scores place $song $part $diff $score 0} 0}
+                  {ghc_scores add $song $part $diff {symbol $name} $score}}
+               {if {!= {get_highscore_index $score} 0}
+                  {highscores add {symbol $name} $score}}
+            }
+         }
+         {ghc_board_after}
+      }
+      {ui goto_screen
+         {if_else {== {gamecfg get mode} career}
+            {cond
+               ({> {status_panel get new_status} 0} status_screen)
+               ({> {cashaward_screen get new_cash} 0} cashaward_screen)
+               ({campaign num_guitar_awards} unlock_guitar_screen)
+               (TRUE complete_screen)
+            }
+            highscore_screen
+         }
+      }
+   }
+}

@@ -1,0 +1,36 @@
+; Every settings page and settings list under GH2's look and GH1's with one
+; controller plugged in, one shot each, named <group>-<page>-<look>, for
+; tools/settings_sheets.py to lay out: the menus, then each kind of song's
+; pause menu.
+(needs gh1)
+(record off)
+(device guitar)
+#include ../../scenarios/common/first_boot.dta
+(press green guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{quickplay song_defaults 0}
+
+{set $look gh2}
+#include menus.dta
+{set $look gh1}
+#include menus.dta
+
+{set $who guitar}
+{set $look gh2}
+{set $group quickplay}
+{set $mode quickplay}
+#include song.dta
+{set $group career}
+{set $mode career}
+#include song.dta
+#include practice.dta
+{set $look gh1}
+{set $group quickplay}
+{set $mode quickplay}
+#include song.dta
+{set $group career}
+{set $mode career}
+#include song.dta
+#include practice.dta
+(quit)

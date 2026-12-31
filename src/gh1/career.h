@@ -1,8 +1,10 @@
 #pragma once
 
 #include "gh1/guitarist.h"
+#include "render/scene.h"
 
 #include <cstddef>
+#include <memory>
 #include <vector>
 
 namespace gh2::gh1
@@ -18,4 +20,9 @@ namespace gh2::gh1
     // After every other maker or fix of those (the streak counter's, the
     // fonts', the 360's), so it starts from them and is served over them.
     void addHighway(size_t disc);
+
+    // gem.tex as GH2's or GH1's highway has it, decoded once, whichever the
+    // song's highway is, for a player's own note style. Null if that game's
+    // disc can't give it.
+    std::shared_ptr<const TextureData> highwayGemArt(bool fromGh1);
 }

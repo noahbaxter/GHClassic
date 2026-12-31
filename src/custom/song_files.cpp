@@ -155,8 +155,9 @@ namespace gh2::custom
             return ark::held(sung ? withMouth(*s_blink, mouthShapes(*sung)) : *s_blink);
         }
 
-        // songs/<id>/<id>[_bass].<mid|vgs|voc>: its chart, audio and lip
-        // sync for its own part, or for the bass where it has one besides.
+        // songs/<id>/<id>[_bass|_rhythm].<mid|vgs|voc>: its chart, audio and
+        // lip sync for its own part, or for the bass or rhythm where it has
+        // one besides.
         std::optional<ark::Made> fileOf(const std::string &path)
         {
             const size_t slash = path.find('/', 6u), dot = path.rfind('.');
@@ -167,12 +168,11 @@ namespace gh2::custom
             if (!song)
                 return std::nullopt;
             const std::string name = path.substr(slash + 1u, dot - slash - 1u), ext = path.substr(dot);
-            const bool bass = name == id + "_bass";
-            if (!bass && name != id)
+            const Part part = name == id + "_bass"     ? Part::Bass
+                              : name == id + "_rhythm" ? Part::Rhythm
+                                                       : playedPart(song->parts);
+            if (!hasPart(song->parts, part) || (name != id && name != id + '_' + kPartNames[static_cast<int>(part)]))
                 return std::nullopt;
-            if (bass && !hasPart(song->parts, Part::Bass))
-                return std::nullopt;
-            const Part part = bass ? Part::Bass : playedPart(song->parts);
             if (ext == ".mid")
                 return chartOf(path, id, *song, part);
             if (ext == ".vgs")
@@ -242,12 +242,49 @@ namespace gh2::custom
         s_playing = std::move(song);
         s_playingId = id;
         // Its audio opened again, read whole (audio.h), if a preview had it.
-        for (const char *suffix : {".vgs", "_bass.vgs"})
+        for (const char *suffix : {".vgs", "_bass.vgs", "_rhythm.vgs"})
             vgs::reopen("songs/" + id + "/" + id + suffix);
         return base(id, s_playing->parts, part);
     }
 
     std::shared_ptr<const Song> playingSong() { return s_playing; }
+
+    board_client::Chart sentChart(const Song &song)
+    {
+        board_client::Chart out;
+        out.name = lower(song.chart).ends_with(".mid") ? "notes.mid" : "notes.chart";
+        out.bytes = songFile(songPath(song, song.chart));
+        out.ini = songFile(songPath(song, "song.ini"));
+        if (out.ini.empty())
+        {
+            out.ini = "[song]\n";
+            for (const auto &[key, value] : song.tags)
+                out.ini += key + " = " + value + "\n";
+        }
+        return out;
+    }
+
+    std::string boardName(const Song &song)
+    {
+        const Options said = options(song.tags);
+        std::string name = song.chartMd5;
+        if (said.hopoFrequency || said.eighthNoteHopo)
+        {
+            // In the chart's own ticks, so the chart is read for it, once.
+            static std::map<std::string, std::string> s_names;
+            const std::string key = name + " " + std::to_string(said.hopoFrequency.value_or(0u)) + (said.eighthNoteHopo ? "e" : "");
+            const auto [known, added] = s_names.try_emplace(key, name);
+            if (added)
+            {
+                std::string why;
+                const auto chart = parseSongChart(song.chart, songFile(songPath(song, song.chart)), said, why);
+                if (chart && chart->hopoThreshold)
+                    known->second += "-h" + std::to_string(*chart->hopoThreshold);
+            }
+            name = known->second;
+        }
+        return name + (said.starPowerOn103 && lower(song.chart).ends_with(".mid") ? "-s103" : "");
+    }
 
     void installSongFiles()
     {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -16,6 +17,17 @@ namespace gh2
         // press strumming (pad.cpp), its frets L2 L1 R1 R2 X, whatever plays
         // for the seat. A seat's mode is its controller's, set as it sits.
         bool joypad = false;
+        // A ring of the last changes: SDL ns and the buttons held after.
+        // changes[n % kChanges] is the nth.
+        struct Change
+        {
+            uint64_t ns = 0;
+            uint16_t pressed = 0;
+        };
+        static constexpr uint32_t kChanges = 32;
+        std::array<Change, kChanges> changes{};
+        uint32_t changeCount = 0;
+        uint64_t polledNs = 0; // the last poll: no change to come is stamped before it
         // --timing: the last poll that saw a button go down, counted, with
         // the OS's time for the press (0 if it gave none) and the poll's.
         uint32_t pressCount = 0;
@@ -33,6 +45,8 @@ namespace gh2
         constexpr uint16_t kUp = 1u << 4, kRight = 1u << 5, kDown = 1u << 6, kLeft = 1u << 7;
         constexpr uint16_t kL2 = 1u << 8, kR2 = 1u << 9, kL1 = 1u << 10, kR1 = 1u << 11;
         constexpr uint16_t kTriangle = 1u << 12, kCircle = 1u << 13, kCross = 1u << 14, kSquare = 1u << 15;
+        // A guitar's five frets, green to orange (host/bindings.h's actions).
+        constexpr uint16_t kGuitarFrets[5] = {kR2, kCircle, kTriangle, kCross, kSquare};
     }
 
     // The frontend's side, on the thread that pumps SDL events. Poll after

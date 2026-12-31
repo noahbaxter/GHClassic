@@ -1,0 +1,38 @@
+; Calibration from a song's pause menu puts the venue, highway and HUD away,
+; and they are back behind Settings after it, and in the song resumed.
+#include common/first_boot.dta
+{gamecfg set mode quickplay}
+{game set_song newblack}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{game set_quickplay}
+{game set_venue theatre}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait 8)
+(press start)
+(wait_screen pause_screen 10)
+(wait 1)
+{ui goto_screen pause_settings_screen}
+(wait_screen pause_settings_screen 10)
+(wait 1)
+{lag_panel set from_panel pause_settings_panel}
+{ui goto_screen pause_lag_screen}
+(wait_screen pause_lag_screen 10)
+(wait 1)
+(expect {world_panel showing} 0)
+(press red)
+(wait_screen pause_settings_screen 10)
+(wait 1)
+(expect {world_panel showing} 1)
+(expect {track_panel showing} 1)
+(expect {hud showing} 1)
+(shot settings)
+(press red)
+(wait_screen pause_screen 10)
+(wait 1)
+(press start)
+(wait_screen game_screen 10)
+(wait 4)
+(shot resumed)
+(quit)

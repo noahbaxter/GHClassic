@@ -110,23 +110,69 @@ namespace gh2::save
         dropSections("profile " + std::to_string(profile + 1) + " ");
     }
 
-    std::optional<int> profilePref(int profile, const std::string &key)
+    std::optional<std::string> profilePrefText(int profile, const std::string &key)
     {
         // The profiles first: their first read can add sections, moving this.
         if (!profiles().here(profile))
             return std::nullopt;
         const Section *section = keptSection("profile " + std::to_string(profile + 1) + " prefs");
         const std::string *value = section ? section->get(key) : nullptr;
-        if (!value)
-            return std::nullopt;
-        return std::atoi(value->c_str());
+        return value ? std::optional<std::string>(*value) : std::nullopt;
+    }
+
+    void keepProfilePrefText(int profile, const std::string &key, const std::string &value)
+    {
+        if (profiles().here(profile))
+            keepSection("profile " + std::to_string(profile + 1) + " prefs",
+                        [&](Section &section) { section.set(key, value); });
+    }
+
+    std::optional<int> profilePref(int profile, const std::string &key)
+    {
+        const auto value = profilePrefText(profile, key);
+        return value ? std::optional<int>(std::atoi(value->c_str())) : std::nullopt;
     }
 
     void keepProfilePref(int profile, const std::string &key, int value)
     {
-        if (profiles().here(profile))
-            keepSection("profile " + std::to_string(profile + 1) + " prefs",
-                        [&](Section &section) { section.set(key, std::to_string(value)); });
+        keepProfilePrefText(profile, key, std::to_string(value));
+    }
+
+    namespace
+    {
+        constexpr const char *kAccount = "@account"; // no preference's key
+
+        Prefs sectionPrefs(int profile, const std::string &name)
+        {
+            if (!profiles().here(profile))
+                return {};
+            const Section *section = keptSection("profile " + std::to_string(profile + 1) + name);
+            return section ? Prefs(section->values.begin(), section->values.end()) : Prefs{};
+        }
+
+        void keepSectionPrefs(int profile, const std::string &name, const Prefs &prefs)
+        {
+            if (profiles().here(profile))
+                keepSection("profile " + std::to_string(profile + 1) + name,
+                            [&](Section &section) { section.values.assign(prefs.begin(), prefs.end()); });
+        }
+    }
+
+    Prefs profilePrefs(int profile) { return sectionPrefs(profile, " prefs"); }
+
+    void keepProfilePrefs(int profile, const Prefs &prefs) { keepSectionPrefs(profile, " prefs", prefs); }
+
+    std::optional<Prefs> syncedPrefs(int profile, const std::string &account)
+    {
+        Prefs prefs = sectionPrefs(profile, " synced");
+        const auto its = prefs.extract(kAccount);
+        return its && its.mapped() == account ? std::optional(std::move(prefs)) : std::nullopt;
+    }
+
+    void keepSyncedPrefs(int profile, const std::string &account, Prefs prefs)
+    {
+        prefs[kAccount] = account;
+        keepSectionPrefs(profile, " synced", prefs);
     }
 
     namespace
@@ -159,6 +205,40 @@ namespace gh2::save
             if (profile && deviceProfile(now, seatDevice(before)) == profile)
                 return std::nullopt;
         return profile;
+    }
+
+    std::string seatName(int seat)
+    {
+        const Profiles now = profiles();
+        const auto profile = seatProfile(seat);
+        return now.here(profile) ? now.names[static_cast<size_t>(*profile)] : "GUEST";
+    }
+
+    std::optional<std::string> seatPrefText(int seat, const std::string &key)
+    {
+        if (const auto profile = seatProfile(seat))
+            return profilePrefText(*profile, key);
+        const std::string kept = state("guest", key + " p" + std::to_string(seat + 1));
+        return kept.empty() ? std::nullopt : std::optional<std::string>(kept);
+    }
+
+    void keepSeatPrefText(int seat, const std::string &key, const std::string &value)
+    {
+        if (const auto profile = seatProfile(seat))
+            keepProfilePrefText(*profile, key, value);
+        else
+            keepState("guest", key + " p" + std::to_string(seat + 1), value);
+    }
+
+    std::optional<int> seatPref(int seat, const std::string &key)
+    {
+        const auto value = seatPrefText(seat, key);
+        return value ? std::optional<int>(std::atoi(value->c_str())) : std::nullopt;
+    }
+
+    void keepSeatPref(int seat, const std::string &key, int value)
+    {
+        keepSeatPrefText(seat, key, std::to_string(value));
     }
 
     void keepSeatProfile(int seat, std::optional<int> profile)

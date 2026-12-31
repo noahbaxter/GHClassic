@@ -1,7 +1,8 @@
 ; A song loading in GH1's look: GH1's poster turns its knobs (gh1/menus.dta's
-; loading_panel), as GH1's own does, where GH2's script finds none of its
-; own tape and word to animate. All three turned and the light on before
-; the song's screen comes.
+; loading_panel) over GH1's own 9 s, where GH2's script finds none of its own
+; tape and word to animate. Its light is off from when it comes up, and stays
+; off until the knobs are all turned, after the song has come.
+(setting song_loading true)
 (needs gh1)
 #include common/first_boot.dta
 {quickplay song_defaults 0}
@@ -12,11 +13,13 @@
 {game set_venue battle}
 {campaigns venues_from gh1}
 {ui goto_screen loading_screen}
+(wait_until {== {ui current_screen} loading_screen} 10)
 (wait 0.5)
 (expect {campaigns look} gh1)
-(wait_until {{loading_panel find load_blink.view} showing} 10)
-(expect {== {ui current_screen} loading_screen} 1)
-(expect {{loading_panel find knobturn1.mnm} frame} 10.0)
-(expect {{loading_panel find knobturn2.mnm} frame} 21.0)
-(expect {{loading_panel find knobturn3.mnm} frame} 32.0)
+(expect {{loading_panel find load_blink.view} showing} 0)
+(wait 1.75)
+; A quarter of the way round: frame 8 of 32.
+(expect {{loading_panel find load_poster.view} frame} 8.0 2.0)
+(expect {{loading_panel find load_blink.view} showing} 0)
+(wait_screen game_screen 20)
 (quit)

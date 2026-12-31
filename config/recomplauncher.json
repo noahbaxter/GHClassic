@@ -1,0 +1,63 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Guitar Hero Classic",
+  "repo": "noahbaxter/GHClassic",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Guitar Hero II PS2 disc image, USA (SLUS-21447) or Europe (SLES-54442), .iso or .chd",
+      "formats": [{ "type": "file", "extensions": ["iso", "chd", "bin"] }],
+      "into": "PUT_DISC_HERE"
+    },
+    {
+      "id": "dlc1",
+      "label": "Your Guitar Hero PS2 disc image, any region, .iso or .chd",
+      "role": "dlc",
+      "optional": true,
+      "formats": [{ "type": "file", "extensions": ["iso", "chd", "bin"] }],
+      "into": "PUT_DISC_HERE"
+    },
+    {
+      "id": "dlc2",
+      "label": "Your Guitar Hero II Xbox 360 disc image, any region, .iso",
+      "role": "dlc",
+      "optional": true,
+      "formats": [{ "type": "file", "extensions": ["iso"] }],
+      "into": "PUT_DISC_HERE"
+    },
+    {
+      "id": "dlc3",
+      "label": "Your Guitar Hero Encore: Rocks the 80s PS2 disc image, any region, .iso or .chd",
+      "role": "dlc",
+      "optional": true,
+      "formats": [{ "type": "file", "extensions": ["iso", "chd", "bin"] }],
+      "into": "PUT_DISC_HERE"
+    }
+  ],
+  "games": [
+    { "id": "gh2", "name": "Guitar Hero II", "inputs": ["dlc2"] },
+    { "id": "gh1", "name": "Guitar Hero", "inputs": ["dlc1"] },
+    { "id": "gh80s", "name": "Guitar Hero Encore: Rocks the 80s", "inputs": ["dlc3"] }
+  ],
+  "start": {
+    "program": ["GHClassic.exe", "GHClassic"],
+    "args": ["--data", "{data}"]
+  },
+  "config": [
+    {
+      "format": "ini",
+      "file": [{ "path": "{data}/settings.ini" }],
+      "always": { "system/check_updates": "false" }
+    }
+  ],
+  "folders": {
+    "saves": [{ "path": "{data}" }],
+    "logs": [{ "path": "{data}" }]
+  },
+  "saves": ["{data}/save.bin", "{data}/state.ini", "{data}/input.ini", "{data}/settings.ini"],
+  "system": {
+    "windows": { "graphics": { "vulkan": "1.0" } },
+    "linux": { "graphics": { "vulkan": "1.0" } }
+  }
+}

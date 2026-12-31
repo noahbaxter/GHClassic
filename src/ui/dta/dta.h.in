@@ -3,10 +3,14 @@
 // The port's scripts, from src/ui/dta/ and src/gh1/, compiled in by CMake.
 
 inline constexpr const char kLagPanelDta[] = R"dta(@GHC_LAG_PANEL_DTA@)dta";
+inline constexpr const char kLeaderboardsDta[] = R"dta(@GHC_LEADERBOARDS_DTA@)dta";
+inline constexpr const char kRunOverlayDta[] = R"dta(@GHC_RUN_OVERLAY_DTA@)dta";
 inline constexpr const char kMenuRulesDta[] = R"dta(@GHC_MENU_RULES_DTA@)dta";
 inline constexpr const char kSfxDta[] = R"dta(@GHC_SFX_DTA@)dta";
 inline constexpr const char kFretsDta[] = R"dta(@GHC_FRETS_DTA@)dta";
 inline constexpr const char kPickerDta[] = R"dta(@GHC_PICKER_DTA@)dta";
+inline constexpr const char kSearchDta[] = R"dta(@GHC_SEARCH_DTA@)dta";
+inline constexpr const char kRowsDta[] = R"dta(@GHC_ROWS_DTA@)dta";
 inline constexpr const char kMainMenuDta[] = R"dta(@GHC_MAIN_MENU_DTA@)dta";
 inline constexpr const char kHighscorePanelDta[] = R"dta(@GHC_HIGHSCORE_PANEL_DTA@)dta";
 inline constexpr const char kFastBootDta[] = R"dta(@GHC_FAST_BOOT_DTA@)dta";
@@ -24,11 +28,20 @@ inline constexpr const char kQuickplaySetupDta[] = R"dta(@GHC_QUICKPLAY_SETUP_DT
 inline constexpr const char kMultiplayerDta[] = R"dta(@GHC_MULTIPLAYER_DTA@)dta";
 inline constexpr const char kPreshowGuitaristDta[] = R"dta(@GHC_PRESHOW_GUITARIST_DTA@)dta";
 inline constexpr const char kInSongDta[] = R"dta(@GHC_IN_SONG_DTA@)dta";
+inline constexpr const char kAudioSettingsDta[] = R"dta(@GHC_AUDIO_SETTINGS_DTA@)dta";
+inline constexpr const char kOptionsMenuDta[] = R"dta(@GHC_OPTIONS_MENU_DTA@)dta";
+inline constexpr const char kBonusVideosDta[] = R"dta(@GHC_BONUS_VIDEOS_DTA@)dta";
+inline constexpr const char kPauseMenuDta[] = R"dta(@GHC_PAUSE_MENU_DTA@)dta";
+inline constexpr const char kResultsScreenDta[] = R"dta(@GHC_RESULTS_SCREEN_DTA@)dta";
+inline constexpr const char kPracticeModeDta[] = R"dta(@GHC_PRACTICE_MODE_DTA@)dta";
+inline constexpr const char kPauseSettingsDta[] = R"dta(@GHC_PAUSE_SETTINGS_DTA@)dta";
+inline constexpr const char kSettingsPagesDta[] = R"dta(@GHC_SETTINGS_PAGES_DTA@)dta";
 inline constexpr const char kGameSettingsDta[] = R"dta(@GHC_GAME_SETTINGS_DTA@)dta";
 inline constexpr const char kBoxDta[] = R"dta(@GHC_BOX_DTA@)dta";
 inline constexpr const char kPhotoModeDta[] = R"dta(@GHC_PHOTO_MODE_DTA@)dta";
 inline constexpr const char kPlayersDta[] = R"dta(@GHC_PLAYERS_DTA@)dta";
 inline constexpr const char kProfilesDta[] = R"dta(@GHC_PROFILES_DTA@)dta";
+inline constexpr const char kFretColorsDta[] = R"dta(@GHC_FRET_COLORS_DTA@)dta";
 inline constexpr const char kControllersDta[] = R"dta(@GHC_CONTROLLERS_DTA@)dta";
 inline constexpr const char kNoteStreakDta[] = R"dta(@GHC_NOTE_STREAK_DTA@)dta";
 inline constexpr const char kStreakCounterDta[] = R"dta(@GHC_STREAK_COUNTER_DTA@)dta";

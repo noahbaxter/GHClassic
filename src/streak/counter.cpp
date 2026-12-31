@@ -60,7 +60,7 @@ namespace gh2
                 Counter &counter = s_counters[display];
                 counter.streak = static_cast<int32_t>(call.number(2));
                 counter.shown = call.number(3) != 0.0f;
-                counter.fullCombo = call.size() > 4 && call.number(4) != 0.0f;
+                counter.run = call.size() > 4 ? static_cast<int>(call.number(4)) : 0;
             }
             return {};
         }
@@ -80,12 +80,18 @@ namespace gh2
             return {};
         }
 
-        // {ghc_streak_counter_icon <display> <streak_icon.mat>}. A Mat as
-        // script finds it is the RndMat a display keeps.
+        // {ghc_streak_counter_icon <display> <streak_icon.mat> <streak_icon.tex>
+        // <streak_icon_1.tex> <streak_icon_2.tex> <streak_icon_3.tex>}. A Mat
+        // as script finds it is the RndMat a display keeps.
         script::Node streakCounterIcon(const script::Call &call)
         {
-            if (const uint32_t display = displayOf(call))
-                s_counters[display].icon = call.object(2);
+            if (const uint32_t display = displayOf(call); display && call.size() > 6)
+            {
+                Counter &counter = s_counters[display];
+                counter.icon = call.object(2);
+                for (int n = 0; n < 4; ++n)
+                    counter.iconTex[n] = call.object(3 + n);
+            }
             return {};
         }
 
@@ -159,6 +165,22 @@ namespace gh2
             script::run(rdram, ctx, runtime, "{streak_counter_enter}");
             args.restore(ctx);
         }
+
+        // A restart, which leaves the HUD up: no streak, each counter in
+        // behind its shell at once, not sliding there as the song begins.
+        struct HudResetTag;
+        void onHudReset(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const EntryArgs args(ctx);
+            for (auto &[display, counter] : s_counters)
+            {
+                counter.streak = counter.showing = counter.run = 0;
+                counter.shown = false;
+                counter.out = 0.0f;
+            }
+            script::run(rdram, ctx, runtime, "{streak_counter_clear}");
+            args.restore(ctx);
+        }
     }
 
     void installStreakCounter(PS2Runtime &runtime, const Addresses &addresses)
@@ -170,6 +192,7 @@ namespace gh2
         script::addCommand("ghc_streak_counter_icon", streakCounterIcon);
         script::addCommand("ghc_streak_counter_digit", streakCounterDigit);
         EntryHook<HudEnterTag>::install(runtime, addresses.hudPanelEnter, onHudEnter);
+        EntryHook<HudResetTag>::install(runtime, addresses.hudPanelReset, onHudReset);
         EntryHook<SetScoreTag>::install(runtime, addresses.bandScoreDisplaySetScore, onSetScore);
         EntryHook<SetDigitMatTag>::install(runtime, addresses.bandScoreDisplaySetDigitMat, onSetDigitMat);
         ark::addMade(streak_counter::kScenePath, streak_counter::makeScene);
@@ -182,8 +205,7 @@ namespace gh2
                                     auto scene = milo::read(file);
                                     if (!scene)
                                         return;
-                                    const bool added = streak_counter::addCounter(*scene);
-                                    if (streak_counter::raiseMeters(*scene) || added)
+                                    if (streak_counter::addCounter(*scene))
                                         file = milo::write(*scene);
                                 });
     }

@@ -1,0 +1,19 @@
+; saving true (campaigns.dta's autosave_goto): GH2's autosave screen, a
+; second on "Checking status" before the write and a second on its result
+; after (mem_card.dta), then the screen asked for, the save made. Saving
+; false is the card icon in the corner and no screen (unlock_all.dta).
+(setting saving true)
+#include common/first_boot.dta
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{highscores add SAVED 654321}
+{campaign mark_needs_save}
+{autosave_goto main_screen}
+(wait_until {== {{ui current_screen} name} autosave} 5)
+(wait 0.6)
+(expect {campaign needs_save} 1)
+(wait 1.2)
+(expect {campaign needs_save} 0)
+(expect {== {{ui current_screen} name} autosave} 1)
+(wait_screen main_screen 5)
+(quit)

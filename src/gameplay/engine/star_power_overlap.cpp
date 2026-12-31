@@ -7,6 +7,11 @@
 // from, so it lasts longer) and phrase_captured plays its sound; star power
 // stays on, as the flag is put back. Off, none of this is installed. Its
 // gems look a phrase's under star power (highway/cyan_stars.h).
+//
+// Whammy on such a phrase's sustain fills the bar under star power too.
+// StarPower::Poll (0x11dd30) adds the whammy's worth only with star power
+// off (0x11df5c); on, it drains and skips it. So the same fill is added on
+// entry, before the drain.
 
 #include "gameplay/engine/star_power_overlap.h"
 
@@ -34,6 +39,22 @@ namespace gh2
             callOriginal(rdram, ctx, runtime, s_addresses->starPowerHit, s_hit);
             star.setActive(active);
         }
+
+        // StarPower::Poll(const SongPos &): the whammy's fill, as retail
+        // works it out at 0x11df68, by the ticks since the last poll.
+        struct PollTag;
+        void onPoll(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const guest::StarPower star(rdram, GPR_U32(ctx, 4));
+            if (!star.enabled() || !star.active() || !star.whammying())
+                return;
+            constexpr float kTicksPerBeat = 480.0f;
+            const EntryArgs args(ctx);
+            const float beats = (load<float>(rdram, args.a[1]) - star.lastPolled()) / kTicksPerBeat;
+            ctx->f[12] = star.whammyRate() * beats;
+            runtime->callGuestFunction(rdram, ctx, s_addresses->starPowerAddValue, {star.address});
+            args.restore(ctx);
+        }
     }
 
     void installStarPowerOverlap(PS2Runtime &runtime, const Addresses &addresses)
@@ -42,5 +63,6 @@ namespace gh2
             return;
         s_addresses = &addresses;
         replaceKeeping(runtime, addresses.starPowerHit, &hit, s_hit);
+        EntryHook<PollTag>::install(runtime, addresses.starPowerPoll, onPoll);
     }
 }

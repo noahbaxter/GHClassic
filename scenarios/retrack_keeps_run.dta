@@ -1,0 +1,38 @@
+; The highway made again mid-song (its length changed from the pause menu)
+; is no restart: a run the pause voided stays void, and one failed under No
+; Fail stays failed. A restart is a new run.
+#include common/first_boot.dta
+{run_overlay on}
+{fail_mode 0}
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {no_fail failed} 120)
+(press start)
+(wait_screen pause_screen 10)
+(wait 0.5)
+(expect {run_overlay voided} 1)
+{track_remake}
+(wait 0.5)
+(expect {run_overlay voided} 1)
+(expect {no_fail failed} 1)
+(press start)
+(wait_screen game_screen 10)
+(wait 1)
+(expect {run_overlay voided} 1)
+(expect {no_fail failed} 1)
+(press start)
+(wait_screen pause_screen 10)
+(wait 1)
+(press down)
+(wait 0.5)
+(expect {pause_panel focus_name} restart.btn)
+(press green)
+(wait_until {< {taskmgr seconds} 5} 60)
+(wait_until {> {taskmgr seconds} 3} 60)
+(expect {run_overlay voided} 0)
+(expect {no_fail failed} 0)
+(quit)

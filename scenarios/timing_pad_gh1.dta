@@ -1,0 +1,27 @@
+; A gamepad's presses judged at their own time under GH1's note engine, which
+; plays it on the guitar's watcher (common/timing_play.dta's checks).
+(needs gh1)
+#include common/first_boot.dta
+(device pad)
+(press down pad)
+(expect {seat_has 0 pad} 1)
+{note_engine set gh1}
+{no_fail 1}
+{gamecfg set mode quickplay}
+{game set_num_players 1}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(wait_until {> {taskmgr seconds} 1} 60)
+(expect {game get_controller 0} joypad_guitar)
+{ghc_bot_live pad}
+(wait 90)
+{ghc_bot_live report}
+(expect {ghc_play count twice} 0)
+(expect {ghc_bot_live misses} 0 0)
+(expect {> {ghc_bot_live hits} 100} 1)
+(expect {ghc_bot_live mean} 0 1)
+(expect {< {ghc_bot_live spread} 4} 1)
+(quit)

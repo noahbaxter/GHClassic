@@ -1,0 +1,7 @@
+; Every line for a run sent to the board, on GH2's newspaper
+; (common/board_lines.dta).
+(songs songs)
+#include common/first_boot.dta
+{set $ghc_switch gh2}
+#include common/board_lines.dta
+(quit)

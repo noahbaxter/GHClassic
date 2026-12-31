@@ -1,0 +1,65 @@
+; What INSTRUMENT leaves of the custom list: a search kept counts the songs of
+; the part now listed; and Face-Off, which plays the lead, lists every song
+; with the row left on bass, quickplay's list its own again after.
+(songs parts)
+#include common/first_boot.dta
+(device p1)
+(device p2)
+{gamecfg set mode quickplay}
+{setlist select custom}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+(press blue p1)
+(wait 0.6)
+{search_box type "parts"}
+(wait 0.5)
+{search_box key enter}
+(wait 0.5)
+(expect {search_box found} "2 SONGS")
+{ghc_qp_chose sel_song_panel instrument}
+(wait 0.5)
+(expect {custom listed} rhythm)
+(expect {search_box found} "1 SONG")
+(shot kept_rhythm)
+{ghc_qp_chose sel_song_panel instrument}
+(wait 0.5)
+(expect {custom listed} bass)
+(expect {search_box found} "2 SONGS")
+(shot kept_bass)
+{search_box clear}
+
+(press start p1)
+{ui goto_screen multi_screen}
+(wait_screen multi_screen)
+(press start p2)
+(wait 0.5)
+{gamecfg set mode multi_vs}
+{game set_num_players 2}
+{setlist select custom}
+{ui goto_screen multi_vs_selsong_screen}
+(wait_screen multi_vs_selsong_screen)
+(wait 3)
+(expect {custom listed} bass)
+{sel_song_panel ghc_jump 0}
+(wait 0.5)
+(expect {custom tag {game get_song} name} "All Parts")
+(press down p1)
+(wait 0.5)
+(expect {custom tag {game get_song} name} "Lead and Rhythm")
+(shot faceoff_list)
+
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+{game set_num_players 1}
+{gamecfg set mode quickplay}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+{sel_song_panel ghc_jump 0}
+(wait 0.5)
+(expect {custom tag {game get_song} name} "All Parts")
+(press down p1)
+(wait 0.5)
+(expect {custom tag {game get_song} name} "Some Parts")
+(quit)

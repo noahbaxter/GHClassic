@@ -10,11 +10,11 @@
 {ui goto_screen video_settings_screen}
 (wait_screen video_settings_screen)
 (wait 1.5)
-(expect {video_settings_screen focus_name} widescreen.btn)
+(expect {video_settings_screen focus_name} vs_full.btn)
 (hold pad dpdown)
 (wait 0.8)
 (hold pad)
 (wait 1)
 (print pad_held {video_settings_screen focus_name})
-(expect {|| {== {video_settings_screen focus_name} widescreen.btn} {== {video_settings_screen focus_name} vs_vfont.btn}} 0)
+(expect {|| {== {video_settings_screen focus_name} vs_full.btn} {== {video_settings_screen focus_name} widescreen.btn}} 0)
 (quit)

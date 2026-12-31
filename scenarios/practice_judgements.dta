@@ -1,0 +1,87 @@
+; Practice judges only the notes of the sections picked, as it draws only
+; those: none in the bar ahead of them, hit or gone by, at 100% and 50%,
+; started or restarted, nor the one past their end hit early. The first
+; section's first note, hit early, is judged.
+(setting judgement_ms true)
+#include common/first_boot.dta
+{ghc_judgements shown 0 TRUE}
+{gamecfg set mode practice}
+{game set_song shoutatthedevil}
+{gamecfg set_track 0 0}
+{{game get_player_config 0} set_difficulty expert}
+{ghc_practice_whole}
+{ui goto_screen practice_loading_screen}
+(wait_screen practice_game_screen 60)
+(wait 1)
+{func judged_hits
+   {do ($n 0)
+      {foreach $l (judgement_1 judgement_2 judgement_3 judgement_4 judgement_5)
+         {set $n {'+' $n {ghc_judgements count $l}}}}
+      {int $n}}
+}
+{func judged {'+' {judged_hits} {int {ghc_judgements count judgement_miss}}
+   {int {ghc_judgements count judgement_held}} {int {ghc_judgements count judgement_dropped}}}}
+; Sections 4 and 5, ms, and the gems at their edges: in the lead-in, the
+; first inside, the first past.
+{do ($a 0) ($b 0) {gamecfg get_section_bounds 4 $a $b} {set $from $a}}
+{do ($a 0) ($b 0) {gamecfg get_section_bounds 5 $a $b} {set $to $b}}
+{set $first -1}
+{set $past -1}
+{foreach_int $i 0 {ghc_play gems}
+   {if {&& {== $first -1} {>= {ghc_play gem $i ms} {'-' $from 1}}} {set $first $i}}
+   {if {&& {== $past -1} {>= {ghc_play gem $i ms} {'-' $to 1}}} {set $past $i}}
+}
+(print "sections " $from " to " $to ", gems " $first " to " $past ", at " {ghc_play gem $first ms} " and " {ghc_play gem $past ms})
+
+; Nothing played: the lead-in's notes go by, no miss for them, then the
+; section's own each a miss.
+{ghc_practice_jump 4 5}
+(wait_screen practice_game_screen 10)
+(wait_until {&& {> {ghc_play now} {'-' $from 1000}} {< {ghc_play now} $from}} 20)
+(expect {> {ghc_play gem {'-' $first 1} ms} {'-' $from 1500}} 1)
+(wait_until {> {ghc_play now} {'+' {ghc_play gem {'-' $first 1} ms} 130}} 10)
+(expect {judged} 0)
+(shot lead_in_missed)
+(wait_until {> {ghc_play now} {'+' $from 1500}} 10)
+(expect {> {int {ghc_judgements count judgement_miss}} 0} 1)
+(expect {int {ghc_judgements count judgement_miss}} {player0 gems_passed})
+
+; Restarted: a lead-in note hit, not judged, then the first inside, 40 ms
+; early.
+{ghc_practice_again}
+(wait_screen practice_game_screen 10)
+(wait_until {< {ghc_play now} {'-' {ghc_play gem {'-' $first 1} ms} 100}} 5)
+{ghc_play strum {'-' $first 1} 0}
+{ghc_play strum $first -40}
+(wait_until {> {ghc_play now} {'+' {ghc_play gem {'-' $first 1} ms} 50}} 10)
+(expect {ghc_play gem {'-' $first 1} played} 1)
+(expect {judged} 0)
+(shot lead_in_hit)
+(wait_until {> {ghc_play now} {'+' $from 60}} 10)
+(expect {judged_hits} 1)
+(expect {player0 gems_hit} 1)
+(expect {/ {ghc_judgements offset} 10} -40 10)
+(shot first_hit)
+
+; To its end, the first note past it hit early, then round to its start.
+(wait_until {> {ghc_play now} {'-' {ghc_play gem $past ms} 400}} 90)
+{ghc_play strum $past -70}
+(wait_until {> {ghc_play now} {'-' {ghc_play gem $past ms} 50}} 10)
+(expect {ghc_play gem $past played} 1)
+(expect {judged_hits} 1)
+(wait_until {< {ghc_play now} $from} 10)
+(wait_until {> {ghc_play now} {'+' {ghc_play gem {'-' $first 1} ms} 130}} 10)
+(expect {judged} 0)
+
+; At half speed.
+{song_speed set 50}
+{ghc_practice_jump 4 5}
+(wait_until {< {ghc_play now} {'-' {ghc_play gem {'-' $first 1} ms} 100}} 10)
+{ghc_play strum {'-' $first 1} 0}
+(wait_until {> {ghc_play now} {'+' {ghc_play gem {'-' $first 1} ms} 50}} 10)
+(expect {ghc_play gem {'-' $first 1} played} 1)
+(expect {judged} 0)
+(wait_until {> {ghc_play now} {'+' $from 1500}} 10)
+(expect {int {ghc_judgements count judgement_miss}} {player0 gems_passed})
+(expect {> {player0 gems_passed} 0} 1)
+(quit)

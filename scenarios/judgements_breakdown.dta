@@ -1,0 +1,44 @@
+; The breakdown's judgement score and timing counts, under their header, while
+; judgements show; Accuracy and the average offset either way. The live bot
+; strumming around each gem, for counts in more than one tier.
+#include common/first_boot.dta
+{ghc_judgements shown 0 TRUE}
+{ghc_bot_live jitter 30}
+#include common/timing_start.dta
+(wait_screen endgame_screen 500)
+(wait 2)
+; To hold the breakdown's d-pad with.
+(controller pad "045e:028e" pad)
+(wait 0.5)
+(press dpdown pad)
+{endgame_stats_screen set prev_screen {ui current_screen}}
+{ui goto_screen endgame_stats_screen}
+(wait_screen endgame_stats_screen)
+(wait 1)
+(expect {{endgame_stats_panel find ghc_timing_accuracy.lbl} showing} 1)
+(expect {{endgame_stats_panel find ghc_timing_score.lbl} showing} 1)
+(expect {> {ghc_judgements count judgement_3} 0} 1)
+(shot gh2_top)
+(record on scroll)
+(hold pad dpdown)
+(wait 3)
+(hold pad)
+(wait 1)
+(record off)
+(shot gh2_bottom)
+; Off: the judgements gone, the sections up under what is left.
+{ghc_judgements shown 0 FALSE}
+{ui goto_screen endgame_screen}
+(wait_screen endgame_screen)
+(wait 1)
+{endgame_stats_screen set prev_screen {ui current_screen}}
+{ui goto_screen endgame_stats_screen}
+(wait_screen endgame_stats_screen)
+(wait 1)
+(expect {{endgame_stats_panel find ghc_timing_accuracy.lbl} showing} 1)
+(expect {{endgame_stats_panel find ghc_timing_offset.lbl} showing} 1)
+(expect {{endgame_stats_panel find ghc_timing_offset_value.lbl} showing} 1)
+(expect {{endgame_stats_panel find ghc_timing_head.lbl} showing} 0)
+(expect {{endgame_stats_panel find ghc_timing_score.lbl} showing} 0)
+(shot gh2_off)
+(quit)

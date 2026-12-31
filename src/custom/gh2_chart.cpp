@@ -9,11 +9,10 @@ namespace gh2::custom
 {
     namespace
     {
-        // A gem this short is no sustain to either engine (GH1's from 121 at
-        // 480, GH2's 161; each cuts its own as the song loads,
-        // gameplay/extended/guitar/gem_kinds.h), and a short note is written
-        // this long.
-        constexpr uint32_t kSustainFrom = 121u, kTap = 60u;
+        // A gem is a sustain from this long at 480 a beat, to GH2 (SongParser,
+        // 0x245ff8) and GH1 (gameplay/engine/gh1/watcher.cpp) alike, and a
+        // short note is written this long.
+        constexpr uint32_t kSustainFrom = 161u, kTap = 60u;
         // A big note (midi_parsers.dta's big_note_parser_guitar).
         constexpr uint8_t kBigNote = 110u;
 

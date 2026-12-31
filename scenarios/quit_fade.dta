@@ -1,0 +1,23 @@
+; Quitting from the main menu puts the players' bar away with the help bar,
+; before the fade.
+#include common/first_boot.dta
+{ghc_profile make 0 "Alpha"}
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(wait 1)
+(expect {ghc_players_panel showing} 1)
+(shot menu)
+(press down)
+(wait 0.3)
+(press down)
+(wait 0.3)
+(press down)
+(wait 0.3)
+(press down)
+(wait 0.3)
+(expect {main_screen focus_name} quit.btn)
+(press green)
+(wait_until {! {ghc_players_panel showing}} 1)
+(expect {ghc_players_panel showing} 0)
+(shot leaving)
+(quit)

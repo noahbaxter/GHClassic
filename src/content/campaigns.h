@@ -109,6 +109,8 @@ namespace gh2::campaigns
 
     // The active campaign's game: the career's in one, else gh2.
     const std::string &active();
+    // The game whose screens are around the song in play.
+    const std::string &look();
     // Whether a career is being played.
     bool career();
     // Every campaign's game, gh2 first.

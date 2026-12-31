@@ -1,0 +1,67 @@
+; Practice from its own menu with quickplay's INSTRUMENT row at BASS: SELECT
+; PART opens on a disc song's bass or rhythm, which then plays alone, and on
+; guitar once the row is; a song of one part (GH1's) goes past it, on guitar.
+(needs gh1)
+#include common/first_boot.dta
+{gamecfg set mode practice}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{custom instrument bass}
+
+{game set_song shoutatthedevil}
+{ghc_practice_part}
+(wait_screen practice_selpart_screen)
+(wait 1)
+(shot bass_part)
+(expect {practice_selpart_panel focus_name} part1.btn)
+(press green)
+(wait_screen practice_diff_screen)
+(wait 1)
+(press green)
+(wait_screen practice_game_screen 60)
+(wait 4)
+(expect {gamecfg get_track_sym 0} bass)
+(expect $ghc_practice_solo 1)
+(expect {song_volume 0} 0)
+(expect {> {song_volume 4} 0} 1)
+{ghc_practice_exit}
+(wait_screen practice_selsong_screen 60)
+
+{game set_song mother}
+{ghc_practice_part}
+(wait_screen practice_selpart_screen)
+(wait 1)
+(shot rhythm_part)
+(expect {practice_selpart_panel focus_name} part1.btn)
+(press green)
+(wait_screen practice_diff_screen)
+(wait 1)
+(press green)
+(wait_screen practice_game_screen 60)
+(wait 4)
+(expect {gamecfg get_track_sym 0} rhythm)
+(expect $ghc_practice_solo 1)
+(expect {song_volume 0} 0)
+(expect {song_volume 2} 0)
+(expect {> {song_volume 3} 0} 1)
+{ghc_practice_exit}
+(wait_screen practice_selsong_screen 60)
+
+{game set_song ironman}
+{ghc_practice_part}
+(wait_screen practice_diff_screen)
+(wait 1)
+(press green)
+(wait_screen practice_game_screen 60)
+(wait 4)
+(expect {gamecfg get_track_sym 0} guitar)
+{ghc_practice_exit}
+(wait_screen practice_selsong_screen 60)
+
+{custom instrument guitar}
+{game set_song shoutatthedevil}
+{ghc_practice_part}
+(wait_screen practice_selpart_screen)
+(wait 1)
+(expect {practice_selpart_panel focus_name} part0.btn)
+(quit)

@@ -1,0 +1,15 @@
+; Shout at the Devil on Expert, played on the computer's clock from its
+; start (dev/bot_live.h).
+(device guitar)
+(press down guitar)
+(expect {seat_has 0 guitar} 1)
+{no_fail 1}
+{gamecfg set mode quickplay}
+{game set_num_players 1}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(wait_until {> {taskmgr seconds} 1} 60)
+{ghc_bot_live guitar}

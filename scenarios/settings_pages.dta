@@ -1,0 +1,110 @@
+; A two-player pause menu is the player's who paused: P2 pausing sees P2's
+; own Highway and HUD, from Settings, and what they change is P2's, P1's left
+; as it was. Select opens no player's menu in a song.
+#include common/first_boot.dta
+(device guitar)
+(device guitar2)
+(press green guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{ui goto_screen multi_screen}
+(wait_screen multi_screen)
+(press start guitar2)
+(wait 0.5)
+(press red guitar2)
+(wait 0.5)
+{ghc_profile make 1 "Beta"}
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+{ghc_judgements shown 0 TRUE}
+{ghc_judgements shown 1 FALSE}
+{gamecfg set mode multi_vs}
+{game set_num_players 2}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set autoplay TRUE}
+{{game get_player_config 1} set autoplay TRUE}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(wait 3)
+{set $p1_speed {ghc_profile pref 0 speed}}
+(press start guitar2)
+(wait_screen pause_screen 20)
+(expect {== $ghc_pauser 1} 1)
+
+(wait 1.5)
+(press star_power guitar2)
+(wait 1)
+(expect {{ui current_screen} name} pause_screen)
+(press down guitar2)
+(wait 0.3)
+(press down guitar2)
+(wait 0.3)
+(press green guitar2)
+(wait_screen pause_settings_screen)
+(wait 1)
+(shot settings)
+; Highway: P2's speed, length and box.
+(press down guitar2)
+(wait 0.3)
+(press down guitar2)
+(wait 0.3)
+(expect {pause_settings_panel focus_name} ghc_highway.btn)
+(press green guitar2)
+(wait_screen pause_highway_screen)
+(wait 1)
+(expect {== $ghc_pauser 1} 1)
+(expect {{pause_highway_panel find gs_band.sld} showing} 1)
+(expect {{pause_highway_panel find gs_guitar.sld} showing} 0)
+(expect {{pause_highway_panel find gs_sfx.sld} showing} 1)
+(expect {{pause_highway_panel find gm_p1.btn} showing} 1)
+(expect {{pause_highway_panel find gm_p1.chk} showing} 1)
+; Judgements are set before a song.
+(expect {{pause_highway_panel loaded_dir} exists gm_jp1.btn} 0)
+{pause_highway_panel keep gs_band.sld 10}
+(expect {ghc_profile pref 1 speed} 95)
+(expect {ghc_profile pref 0 speed} $p1_speed)
+{pause_highway_panel keep gs_sfx.sld 4}
+(expect {ghc_profile pref 1 length} 70)
+; Down past the length to the lefty box, and on it.
+(press down guitar2)
+(wait 0.3)
+(press down guitar2)
+(wait 0.3)
+(expect {pause_highway_panel focus_name} gm_p1.btn)
+(press green guitar2)
+(wait 0.5)
+(expect {options get_lefty 1} 1)
+(expect {options get_lefty 0} 0)
+; Off again, as it flips the menus' strum too.
+{options set_lefty 1 FALSE}
+; Red is back to Settings. HUD: P2's judgements.
+(press red guitar2)
+(wait_screen pause_settings_screen 10)
+(wait 1)
+(press down guitar2)
+(wait 0.3)
+(press down guitar2)
+(wait 0.3)
+(press down guitar2)
+(wait 0.3)
+(expect {pause_settings_panel focus_name} ghc_hud.btn)
+(press green guitar2)
+(wait_screen pause_hud_screen 10)
+(wait 1)
+(press down guitar2)
+(wait 0.3)
+(shot hud_two)
+(press green guitar2)
+(wait 0.3)
+(expect {!= {ghc_judgements shown 1} 0} 1)
+(press green guitar2)
+(wait 0.3)
+(expect {ghc_judgements shown 1} 0)
+(expect {!= {ghc_judgements shown 0} 0} 1)
+(press red guitar2)
+(wait_screen pause_settings_screen 10)
+(wait 0.5)
+(press red guitar2)
+(wait_screen pause_screen 10)
+(quit)

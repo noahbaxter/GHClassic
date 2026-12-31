@@ -25,7 +25,7 @@
 (expect {ghc_profile name 1} Beta)
 
 ; P2's DROP OUT, the poster's last row.
-(press start guitar2)
+(press star_power guitar2)
 (wait 0.6)
 (expect {ghc_profile_panel get seat} 1)
 (press down guitar2)

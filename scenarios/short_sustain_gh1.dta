@@ -1,0 +1,21 @@
+; A custom song's note held 140 ticks (of 480 a beat), past the next one, is
+; no sustain on GH1's note engine, as none under 161 is to retail GH1.
+(songs short_sustain)
+#include common/first_boot.dta
+{note_engine set gh1}
+{gamecfg set mode quickplay}
+{setlist select custom}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+(press green)
+#include common/pick_part.dta
+(wait_screen qp_diff_screen)
+(wait 1)
+(press green)
+(wait_screen game_screen 60)
+(expect {note_engine} gh1)
+(wait_until {> {ghc_play gems} 0} 30)
+(expect {ghc_play gem 0 nosustain} 1)
+(expect {ghc_play gem 2 nosustain} 1)
+(quit)

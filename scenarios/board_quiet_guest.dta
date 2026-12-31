@@ -1,0 +1,17 @@
+; A quickplay song finished as a guest: nothing about the boards shows, the
+; newspaper is as it always was, the streak in its place (no service needed).
+#include common/first_boot.dta
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{song_speed set 200}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_screen endgame_screen 600)
+(wait 1.5)
+; -1: the streak (run_log.cpp's placeOf).
+(expect {ghc_board_place 0} -1)
+(shot quiet_guest)
+(quit)

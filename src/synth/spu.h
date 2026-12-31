@@ -1,6 +1,6 @@
 #pragma once
 
-// The SPU2 as SYNTH_S drives it through libsd: 2 MB of sound RAM, two cores
+// The SPU2 as SYNTH_S drives it through libsd: sound RAM, two cores
 // of 24 voices, and a reverb unit per core. Voices walk PS-ADPCM in sound
 // RAM at a pitch, through the 4-point gaussian filter, shaped by an ADSR
 // envelope, at 48 kHz.
@@ -20,7 +20,7 @@ namespace gh2::synth
     class Spu
     {
     public:
-        static constexpr uint32_t kRamBytes = 2u * 1024u * 1024u;
+        static constexpr uint32_t kRamBytes = 8u * 1024u * 1024u; // a PS2's 2 MB (synth/sound_banks.h)
         static constexpr uint32_t kRate = 48000u; // Hz
         static constexpr uint32_t kCores = 2u;
         static constexpr uint32_t kVoicesPerCore = 24u;

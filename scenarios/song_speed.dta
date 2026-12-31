@@ -12,7 +12,7 @@
 {ui goto_screen qp_selsong_screen}
 (wait_screen qp_selsong_screen)
 (wait 2)
-(press star_power)
+(press start)
 (wait 0.5)
 (expect {ghc_pick_panel get open} TRUE)
 (press green)
@@ -32,7 +32,7 @@
 (expect {song_speed} 95)
 (expect {ghc_pick_panel get editing} FALSE)
 (shot speed_menu)
-(press star_power)
+(press start)
 (wait 0.5)
 {quickplay song_defaults 0}
 {gamecfg set mode quickplay}

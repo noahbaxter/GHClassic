@@ -9,7 +9,9 @@
 
 #include "ui/song_crown.h"
 
+#include "content/setlists.h"
 #include "crown_bitmap.h"
+#include "custom/songs.h"
 #include "disc/ark.h"
 #include "formats/dtb.h"
 #include "gh1/scene.h"
@@ -45,6 +47,16 @@ namespace gh2
         // is 32 by 32.
         constexpr float kX = 157.0f, kSide = 26.0f;
 
+        // Whether a song is full combo'd on the part it plays from this list:
+        // with INSTRUMENT on bass, a disc song's bass or rhythm, whichever it has.
+        bool crowned(uint8_t *rdram, const std::string &song, int difficulty)
+        {
+            const bool lists = setlists::modeIs(rdram, "quickplay") || setlists::modeIs(rdram, "practice");
+            if (!lists || std::strcmp(custom::instrumentName(), "guitar") == 0)
+                return save::hasFullCombo(song, difficulty);
+            return save::hasFullCombo(song, difficulty, "bass") || save::hasFullCombo(song, difficulty, "rhythm");
+        }
+
         // A row's Mat for slot 7: the crown where the row's song is full
         // combo'd on player 1's difficulty, the career's in a career, the one
         // last picked in quickplay.
@@ -62,8 +74,8 @@ namespace gh2
             const uint32_t player = song ? call(s_addresses->gameConfigPlayerConfig,
                                                 {load<uint32_t>(rdram, s_addresses->theGameConfig), 0u})
                                          : 0u;
-            if (player && save::hasFullCombo(reinterpret_cast<const char *>(getMemPtr(rdram, song)),
-                                             static_cast<int>(load<uint32_t>(rdram, player + kDifficulty))))
+            if (player && crowned(rdram, reinterpret_cast<const char *>(getMemPtr(rdram, song)),
+                                  static_cast<int>(load<uint32_t>(rdram, player + kDifficulty))))
                 if (const uint32_t object =
                         call(s_addresses->objectDirFindObject, {dir, script::symbol(rdram, ctx, runtime, "crown.mat"), 0u}))
                 {
@@ -155,6 +167,8 @@ namespace gh2
         // The crown as a file too, for a Tex the script makes
         // ({set_bitmap "ui/image/ghc_crown.png"}): practice's stats.
         ark::addFile("ui/image/gen/ghc_crown.png_ps2", std::vector<uint8_t>(std::begin(kCrown), std::end(kCrown)));
+        ark::addFile("ui/image/gen/ghc_crown_outlined.png_ps2",
+                     std::vector<uint8_t>(std::begin(kCrownOutlined), std::end(kCrownOutlined)));
         ark::addFix(0u, "ui/gen/ui_objects.dtb", [](std::vector<uint8_t> &file)
                     {
                         auto root = dtb::raw(file);
