@@ -53,7 +53,7 @@ namespace gh2::custom
         std::optional<save::Best> bestOf(const std::string &id, std::optional<int> profile, const std::string &controller)
         {
             for (const char *difficulty : {"expert", "hard", "medium", "easy"})
-                if (const auto best = save::keptBest(save::playedKey(id, difficulty, "guitar", controller), profile))
+                if (const auto best = save::localBest(save::playedKey(id, difficulty, "guitar", controller), profile))
                     return best;
             return std::nullopt;
         }

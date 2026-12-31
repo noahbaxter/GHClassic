@@ -988,16 +988,31 @@ namespace gh2::save
     bool anyFullCombo(const std::string &song, const std::string &difficulty)
     {
         for (const std::string &played : {playedKey(song, difficulty), playedKey(song, difficulty, "guitar", "gamepad")})
-            for (int profile = 0; profile < kProfiles; ++profile)
-                if (const auto best = keptBest(played, profile); best && best->fullCombo)
-                    return true;
+            if (const auto best = localBest(played, std::nullopt); best && best->fullCombo)
+                return true;
         return false;
+    }
+
+    std::optional<Best> localBest(const std::string &key, std::optional<int> profile)
+    {
+        if (const auto own = keptBest(key, profile))
+            return own;
+        std::optional<Best> top;
+        const auto add = [&](std::optional<int> whose)
+        {
+            const Section *section = keptSection(bestSection(whose));
+            const std::string *text = section ? section->get(key) : nullptr;
+            if (const auto best = text ? parseBest(*text) : std::nullopt)
+                top = top ? better(*top, *best) : *best;
+        };
+        add(std::nullopt);
+        for (int whose = 0; whose < kProfiles; ++whose)
+            add(whose);
+        return top;
     }
 
     void keepBest(const std::string &key, std::optional<int> profile, const Best &best, const std::string &mode)
     {
-        if (!profile)
-            return;
         // Each the better of its own and the new: the disk's may be behind
         // this run's where a write failed.
         keepSection(bestSection(profile, mode),

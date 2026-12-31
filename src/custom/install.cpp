@@ -253,7 +253,7 @@ namespace gh2
             constexpr const char *kDifficulties[] = {"easy", "medium", "hard", "expert"};
             if (difficulty < 0 || difficulty > 3 || save::hasFullCombo(id, difficulty))
                 return std::string();
-            const auto best = save::keptBest(
+            const auto best = save::localBest(
                 save::playedKey(id, kDifficulties[difficulty], "guitar", save::seatController(0)), save::seatProfile(0));
             return best ? std::to_string(best->percent) + "%" : std::string();
         };
