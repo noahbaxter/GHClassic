@@ -41,21 +41,20 @@
     { "id": "gh80s", "name": "Guitar Hero Encore: Rocks the 80s", "inputs": ["dlc3"] }
   ],
   "start": {
-    "program": ["GHClassic.exe", "GHClassic"],
-    "args": ["--data", "{data}"]
+    "program": ["GHClassic.exe", "GHClassic"]
   },
   "config": [
     {
       "format": "ini",
-      "file": [{ "path": "{data}/settings.ini" }],
+      "file": [{ "path": "{install}/settings.ini" }],
       "always": { "system/check_updates": "false" }
     }
   ],
   "folders": {
-    "saves": [{ "path": "{data}" }],
-    "logs": [{ "path": "{data}" }]
+    "saves": [{ "path": "{install}" }],
+    "logs": [{ "path": "{install}" }]
   },
-  "saves": ["{data}/save.bin", "{data}/state.ini", "{data}/input.ini", "{data}/settings.ini"],
+  "saves": ["{install}/save.bin", "{install}/state.ini", "{install}/input.ini", "{install}/settings.ini"],
   "system": {
     "windows": { "graphics": { "vulkan": "1.0" } },
     "linux": { "graphics": { "vulkan": "1.0" } }
