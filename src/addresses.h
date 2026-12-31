@@ -302,6 +302,9 @@ namespace gh2
         uint32_t taskMgrSetSecondsBeat;
         uint32_t taskMgrSeconds; // TaskMgr::Seconds() const
         uint32_t taskMgrBeat;    // TaskMgr::Beat() const
+        uint32_t trackHit;        // Track::Hit(float ms, int gem, PhraseState)
+        uint32_t trackMiss;       // Track::Miss(float ms, int gem, int slot)
+        uint32_t trackReleaseGem; // Track::ReleaseGem(float ms, int gem)
         uint32_t midiParserMgrPoll; // MidiParserMgr::Poll(float): the venue's events up to a tick
         uint32_t beatMatchUpdateSongPos; // BeatMatch::UpdateSongPos(SongPos &): sends beat and downbeat, then keeps it
         uint32_t songDataCalcSongPos; // SongData::CalcSongPos(float ms), a SongPos in $a0
@@ -768,6 +771,9 @@ namespace gh2
         .taskMgrSetSecondsBeat = 0x2c6798u,
         .taskMgrSeconds = 0x2c67e0u,
         .taskMgrBeat = 0x2c6808u,
+        .trackHit = 0x151820u,
+        .trackMiss = 0x151840u,
+        .trackReleaseGem = 0x1518a0u,
         .midiParserMgrPoll = 0x23fb00u,
         .beatMatchUpdateSongPos = 0x121e78u,
         .songDataCalcSongPos = 0x244d80u,

@@ -202,6 +202,14 @@ namespace gh2
                 onPictureClock(s_clockNs, ctx->f[12]);
         }
 
+        // The highway starts a hit's flames, a miss's smoke and a let go
+        // sustain's end at the song's time, but runs them on the picture's:
+        // unmoved, their first frames, a flame's sparks, were already past.
+        struct TrackHitTag;
+        struct TrackMissTag;
+        struct TrackReleaseTag;
+        void onTrackEffect(uint8_t *, R5900Context *ctx, PS2Runtime *) { ctx->f[12] += s_leadS * 1000.0f; }
+
         struct VenueEventsTag;
         void onVenueEvents(uint8_t *, R5900Context *ctx, PS2Runtime *)
         {
@@ -343,6 +351,9 @@ namespace gh2
         runtime.replaceFunction(addresses.taskMgrSeconds, &taskSeconds);
         runtime.replaceFunction(addresses.taskMgrBeat, &taskBeat);
         EntryHook<SetSecondsBeatTag>::install(runtime, addresses.taskMgrSetSecondsBeat, onSetSecondsBeat);
+        EntryHook<TrackHitTag>::install(runtime, addresses.trackHit, onTrackEffect);
+        EntryHook<TrackMissTag>::install(runtime, addresses.trackMiss, onTrackEffect);
+        EntryHook<TrackReleaseTag>::install(runtime, addresses.trackReleaseGem, onTrackEffect);
         EntryHook<VenueEventsTag>::install(runtime, addresses.midiParserMgrPoll, onVenueEvents);
         replaceKeeping(runtime, addresses.beatMatchUpdateSongPos, updateSongPos, s_updateSongPos);
     }
