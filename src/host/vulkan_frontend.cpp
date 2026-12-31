@@ -13,6 +13,7 @@
 #include "host/screen_delay.h"
 #include "host/song_log.h"
 #include "host/text_entry.h"
+#include "host/window_place.h"
 #include "movie/screen.h"
 #include "render/frame.h"
 #include "render/texture_store.h"
@@ -818,7 +819,8 @@ namespace gh2
         if (s.hidden)
             flags |= SDL_WINDOW_HIDDEN;
         const int width = settings::get(settings::kWidescreen) ? kWindowWidthWide : kWindowWidth;
-        s.window = SDL_CreateWindow(title, width, kWindowHeight, flags);
+        s.window = s.hidden ? SDL_CreateWindow(title, width, kWindowHeight, flags)
+                            : host::window_place::open(title, width, kWindowHeight, flags);
         if (!s.window)
         {
             std::cerr << "[sdl] window: " << SDL_GetError() << std::endl;
@@ -1057,6 +1059,7 @@ namespace gh2
                 notePressEvent(event.common.timestamp);
             if (event.type == SDL_EVENT_QUIT)
                 return false;
+            host::window_place::event(event);
             if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
                 s.swapchainStale = true;
             if (event.type == SDL_EVENT_WINDOW_DISPLAY_CHANGED)
@@ -1083,6 +1086,8 @@ namespace gh2
                 cheats::key(event.key.key);
             }
         }
+        if (s.window && !s.hidden)
+            host::window_place::keep(s.window, false);
         // Video Settings' row, taken as it changes. Only a change of the
         // setting: the window going either way by itself writes it above.
         static int asked = settings::get(settings::kFullscreen);
@@ -1456,6 +1461,8 @@ namespace gh2
             vkb::destroy_instance(s.instance);
         closeAudio();
         closeInput();
+        if (s.window && !s.hidden)
+            host::window_place::keep(s.window, true);
         if (s.window)
             SDL_DestroyWindow(s.window);
         SDL_Quit();

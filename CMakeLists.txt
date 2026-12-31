@@ -600,6 +600,7 @@ set(GHC_GAME_SOURCES
     src/host/update.cpp
     src/host/boot_picture.cpp
     src/host/vulkan_frontend.cpp
+    src/host/window_place.cpp
     src/host/vma.cpp
     src/host/scene_renderer.cpp
     src/render/camera.cpp
