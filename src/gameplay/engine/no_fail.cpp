@@ -5,6 +5,7 @@
 #include "dev/timing.h"
 #include "dta.h"
 #include "guest.h"
+#include "highway/retrack.h"
 #include "hook.h"
 #include "ps2_runtime.h"
 #include "script.h"
@@ -42,6 +43,8 @@ namespace gh2
         // Normal.
         script::Node noFailCommand(const script::Call &call)
         {
+            if (call.symbol(1) == "failed")
+                return {s_failed ? 1u : 0u, script::kInt};
             if (call.size() > 1)
                 s_mode = call.number(1) != 0.0f ? kNoFail : kNormal;
             return {s_mode == kNoFail ? 1u : 0u, script::kInt};
@@ -153,7 +156,7 @@ namespace gh2
         struct ResetTag;
         void onReset(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            if (!s_failed)
+            if (!s_failed || remakingTracks)
                 return;
             s_failed = false;
             crowd_presence::setCrowd(rdram, ctx, runtime, true);

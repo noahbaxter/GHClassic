@@ -7,6 +7,7 @@
 #include "formats/bitmap.h"
 #include "guest.h"
 #include "guest/beatmatch.h"
+#include "highway/retrack.h"
 #include "hook.h"
 #include "milo/milo.h"
 #include "milo/objects.h"
@@ -445,7 +446,7 @@ namespace gh2::run_overlay
         struct ResetTag;
         void onReset(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            if (!s_made)
+            if (!s_made || remakingTracks)
                 return;
             const EntryArgs args(ctx);
             startRun();

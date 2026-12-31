@@ -320,9 +320,8 @@
       }
    )
    ; In a song its tracks are made again as they are set, where the song
-   ; has got to: as the game makes them when its intro is skipped
-   ; (track_panel.dta's intro_skip).
-   (retrack {if {$this in_song} {track_panel intro_skip}})
+   ; has got to (highway/retrack.cpp).
+   (retrack {if {$this in_song} {track_remake}})
    ; In a song the page stands beside the pauser's track, so a change is
    ; seen as it is made: no poster, the title and rows on a dark box on the
    ; side away from that track.
