@@ -133,7 +133,6 @@ namespace gh2::settings
         kLadderFull,    // the runs above you and yours
     };
 
-    // kTapRope's: the line joining a run of taps.
     enum MissMute
     {
         kMissMuteOff,
