@@ -302,6 +302,9 @@ namespace gh2
         uint32_t taskMgrSetSecondsBeat;
         uint32_t taskMgrSeconds; // TaskMgr::Seconds() const
         uint32_t taskMgrBeat;    // TaskMgr::Beat() const
+        uint32_t midiParserMgrPoll; // MidiParserMgr::Poll(float): the venue's events up to a tick
+        uint32_t beatMatchUpdateSongPos; // BeatMatch::UpdateSongPos(SongPos &): sends beat and downbeat, then keeps it
+        uint32_t songDataCalcSongPos; // SongData::CalcSongPos(float ms), a SongPos in $a0
         uint32_t systemPoll;  // SystemPoll(bool): pads, files, the loader
         uint32_t synthPoll;   // Synth::Poll
         uint32_t synthEEPoll; // SynthEE::Poll
@@ -765,6 +768,9 @@ namespace gh2
         .taskMgrSetSecondsBeat = 0x2c6798u,
         .taskMgrSeconds = 0x2c67e0u,
         .taskMgrBeat = 0x2c6808u,
+        .midiParserMgrPoll = 0x23fb00u,
+        .beatMatchUpdateSongPos = 0x121e78u,
+        .songDataCalcSongPos = 0x244d80u,
         .systemPoll = 0x2a85d0u,
         .synthPoll = 0x225cc8u,
         .synthEEPoll = 0x22cc80u,

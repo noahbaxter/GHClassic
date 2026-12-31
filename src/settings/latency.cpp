@@ -48,6 +48,7 @@
 #include "ps2_runtime_macros.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <iostream>
@@ -83,10 +84,14 @@ namespace gh2
             ctx->f[12] = syncOffset();
         }
 
+        using SongPos = std::array<uint8_t, 0x14>;
+        std::optional<SongPos> s_picturePos; // the last beats were sent for, none for BeatMatch's own
+
         // A card with no save never calls SetSyncOffset.
         struct BeatMatchTag;
         void onBeatMatch(uint8_t *rdram, R5900Context *, PS2Runtime *)
         {
+            s_picturePos.reset();
             store<float>(rdram, load<uint32_t>(rdram, s_addresses->theOptions) + kSyncOffset, syncOffset());
         }
 
@@ -137,8 +142,15 @@ namespace gh2
 
         // The highway runs ahead by the screen delay. GamePanel::Poll never lets
         // TaskMgr's time go back, so its reads get the lead taken off and its
-        // set gets it added. Judging never reads these.
+        // set gets it added. Judging never reads these. The venue's events (band,
+        // lights, cameras, lips) and beats go by BeatMaster::Poll's own song
+        // time, so they get it too.
         constexpr uint32_t kPollReadsSeconds = 0x106f80u, kPollReadsBeat = 0x106f98u, kPollSets = 0x106fb8u;
+        constexpr uint32_t kPollVenue = 0x233f2cu, kPanelPollVenue = 0x107000u;
+        constexpr float kTicksPerBeat = 480.0f;
+        constexpr uint32_t kPollTellsPos = 0x233ef4u;
+        constexpr uint32_t kMasterSong = 0x8u, kMasterPos = 0x20u, kMatchPos = 0x2cu; // BeatMaster's, BeatMatch's
+        PS2Runtime::RecompiledFunction s_updateSongPos = nullptr;
         // A changing lead moves the highway at most 2% fast or slow.
         constexpr float kSlew = 0.02f;
         float s_leadMs = 0.0f;                    // in real ms
@@ -192,6 +204,35 @@ namespace gh2
             ctx->f[13] += s_leadBeats;
             if (onPictureClock)
                 onPictureClock(s_clockNs, ctx->f[12]);
+        }
+
+        struct VenueEventsTag;
+        void onVenueEvents(uint8_t *, R5900Context *ctx, PS2Runtime *)
+        {
+            if (GPR_U32(ctx, 31) == kPollVenue || GPR_U32(ctx, 31) == kPanelPollVenue)
+                ctx->f[12] += s_leadBeats * kTicksPerBeat;
+        }
+
+        // Its beats sent for the picture's time. BeatMatch still keeps the
+        // song's own, which its players go by.
+        void updateSongPos(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const uint32_t returnTo = GPR_U32(ctx, 31), match = GPR_U32(ctx, 4), given = GPR_U32(ctx, 5);
+            if (returnTo != kPollTellsPos || (s_leadS == 0.0f && !s_picturePos))
+                return s_updateSongPos(rdram, ctx, runtime);
+            uint8_t *const pos = getMemPtr(rdram, given), *const kept = getMemPtr(rdram, match + kMatchPos);
+            SongPos song;
+            std::memcpy(song.data(), pos, song.size());
+            if (s_picturePos)
+                std::memcpy(kept, s_picturePos->data(), song.size());
+            ctx->f[12] = ctx->f[20] + s_leadS * 1000.0f; // the ms BeatMaster::Poll was given
+            runtime->callGuestFunction(rdram, ctx, s_addresses->songDataCalcSongPos,
+                                       {given, load<uint32_t>(rdram, given - kMasterPos + kMasterSong)});
+            runtime->callGuestFunction(rdram, ctx, s_addresses->beatMatchUpdateSongPos, {match, given}, s_updateSongPos);
+            std::memcpy(s_picturePos.emplace().data(), kept, song.size());
+            std::memcpy(kept, song.data(), song.size());
+            std::memcpy(pos, song.data(), song.size());
+            ctx->pc = returnTo;
         }
 
         // DataArray: nodes at +0, size at +8; a node is {value, type}.
@@ -321,5 +362,7 @@ namespace gh2
         runtime.replaceFunction(addresses.taskMgrSeconds, &taskSeconds);
         runtime.replaceFunction(addresses.taskMgrBeat, &taskBeat);
         EntryHook<SetSecondsBeatTag>::install(runtime, addresses.taskMgrSetSecondsBeat, onSetSecondsBeat);
+        EntryHook<VenueEventsTag>::install(runtime, addresses.midiParserMgrPoll, onVenueEvents);
+        replaceKeeping(runtime, addresses.beatMatchUpdateSongPos, updateSongPos, s_updateSongPos);
     }
 }
