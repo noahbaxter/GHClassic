@@ -993,9 +993,10 @@
       photo_screen play_bonus_video_screen credits_screen)
 }
 ; Nor over anything with a song or tutorial up, the results and fail
-; screens too: HIGHWAY would play its preview in that song's own panel.
+; screens too: HIGHWAY would play its preview in that song's own panel. Nor
+; over the open search box, which has the keyboard (shared/search.dta).
 {func ghc_user_menu_shut ($over)
-   {|| {find_elem $ghc_no_user_menu {$over name}} {game is_up}}
+   {|| {find_elem $ghc_no_user_menu {$over name}} {game is_up} {ghc_search_panel get open}}
 }
 ; The screens the menu's rows go to. However one is left for the screen the
 ; menu was over, the menu comes back up there, its full list; Select on one

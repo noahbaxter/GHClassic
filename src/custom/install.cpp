@@ -7,6 +7,7 @@
 #include "custom/command.h"
 #include "custom/index.h"
 #include "custom/scan_status.h"
+#include "custom/search.h"
 #include "custom/song_files.h"
 #include "custom/songs.h"
 #include "custom/stage/stage.h"
@@ -152,6 +153,7 @@ namespace gh2
                         }
                     });
         installCommand();
+        installSearch();
         installSongFiles();
         save::nameSongs(bestName);
         const fs::path own = ownFolder(), index = own / "index.txt";

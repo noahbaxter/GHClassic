@@ -394,6 +394,7 @@ set(GHC_GAME_SOURCES
     src/custom/lipsync.cpp
     src/custom/notes_chart.cpp
     src/custom/notes_mid.cpp
+    src/custom/search.cpp
     src/custom/song_facts.cpp
     src/custom/song_files.cpp
     src/custom/song_ini.cpp
@@ -588,6 +589,7 @@ set(GHC_GAME_SOURCES
     src/host/profiles.cpp
     src/host/record.cpp
     src/host/song_log.cpp
+    src/host/text_entry.cpp
     src/host/releases.cpp
     src/host/scripted_devices.cpp
     src/host/sdl_devices.cpp
@@ -695,6 +697,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS config/menus.toml
 file(READ src/ui/dta/shared/sfx.dta GHC_SFX_DTA)
 file(READ src/ui/dta/shared/frets.dta GHC_FRETS_DTA)
 file(READ src/ui/dta/shared/picker.dta GHC_PICKER_DTA)
+file(READ src/ui/dta/shared/search.dta GHC_SEARCH_DTA)
 file(READ src/ui/dta/quickplay_pickers.dta GHC_QUICKPLAY_PICKERS_DTA)
 file(READ src/ui/dta/quickplay_setup.dta GHC_QUICKPLAY_SETUP_DTA)
 file(READ src/ui/dta/multiplayer.dta GHC_MULTIPLAYER_DTA)
@@ -702,6 +705,7 @@ file(READ src/ui/dta/preshow_guitarist.dta GHC_PRESHOW_GUITARIST_DTA)
 file(READ src/ui/dta/in_song.dta GHC_IN_SONG_DTA)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     src/ui/dta/shared/sfx.dta src/ui/dta/shared/frets.dta src/ui/dta/shared/picker.dta src/ui/dta/shared/box.dta
+    src/ui/dta/shared/search.dta
     src/ui/dta/lag_panel.dta src/ui/dta/leaderboards.dta src/ui/dta/run_overlay.dta src/ui/dta/highscore_panel.dta src/ui/dta/main_menu.dta src/ui/dta/fast_boot.dta
     src/ui/dta/locale.dta src/ui/dta/crowd.dta src/ui/dta/sel_character.dta src/ui/dta/quickplay.dta
     src/ui/dta/campaigns.dta src/gh1/menus.dta src/gh1/scripts.dta src/ui/dta/quickplay_pickers.dta

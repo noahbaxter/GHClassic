@@ -53,6 +53,14 @@ namespace gh2::custom
         return std::nullopt;
     }
 
+    // What a search looks in.
+    enum class Field
+    {
+        Title,
+        Artist,
+        Album,
+    };
+
     class Catalog
     {
     public:
@@ -72,6 +80,11 @@ namespace gh2::custom
         // (song.ini's diff_<part>).
         void sortBy(Sort sort, const std::string &part = "guitar");
         Sort sort() const;
+        // Only the songs whose title, artist or album has `text` in it,
+        // whatever its case, accents and punctuation ("acdc", "motley");
+        // every song for none. How many do; with none the list stays as it
+        // was.
+        size_t search(Field field, const std::string &text);
 
         // The list as last made, made here only when there is none (at
         // first, or after a new sort): songs put in since wait for
@@ -95,6 +108,8 @@ namespace gh2::custom
         bool m_showCopies = false;
         Sort m_sort = Sort::Folder;
         std::string m_part = "guitar";
+        Field m_field = Field::Title;
+        std::string m_search; // folded, "" for every song
     };
 
     // Its name as the list shows it: its song.ini's, else its folder's.

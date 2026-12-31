@@ -88,6 +88,7 @@ namespace gh2
         script::patchUi(kSfxDta);
         script::patchUi(kFretsDta);
         script::patchUi(kPickerDta);
+        script::patchUi(kSearchDta);
         script::patchUi(kRowsDta);
         // Before the screens that hold its panel (ui/players.h).
         script::patchUi(kProfilesDta);
@@ -121,7 +122,8 @@ namespace gh2
         locale::add("campaign_gh80s", "ROCKS THE 80S");
         locale::add("ghc_theme", "THEME");
         locale::add("ghc_setlist", "SETLIST");
-        locale::add("ghc_sort", "SORT");
+        locale::add("ghc_sort", "SEARCH/SORT");
+        locale::add("ghc_search_in", "SEARCH BY");
         locale::add("ghc_section", "SECTION");
         locale::add("ghc_map", "MAP");
         locale::add("ghc_hd", "HD");

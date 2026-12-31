@@ -238,6 +238,8 @@
          {set $ghc_practice_from FALSE}
          ; Song speed is quickplay's and practice's alone.
          {song_speed set 100}
+         ; A search of the custom songs is over (shared/search.dta).
+         {search_box clear}
          {$this ghc_help}
          ; A controller's Start joins (profiles.dta).
          {ghc_profile joins 1}
