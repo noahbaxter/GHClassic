@@ -9,9 +9,9 @@
 // Traps: TryToHopo (+0x94) and Swing (+0x90) compare to now with ==, so a
 // value set this frame moves to the press's ms. A track's presses never go
 // back in time (the strum limit and SendMiss's 50 ms assume it). The frame's
-// CheckForPasses runs before presses are read, and its clock can be ahead of
-// theirs, so it stops where every press is known. Each press then passes the
-// gems closed before it.
+// checks (gems passed, a strum's wait for its fret, a chord's for the rest)
+// run before presses are read, and its clock can be ahead of theirs, so they
+// stop where every press is known. Each press then runs them to its own time.
 
 #include "addresses.h"
 

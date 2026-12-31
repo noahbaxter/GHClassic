@@ -80,6 +80,7 @@ namespace gh2::bot_live
         int s_misses = 0; // not near a stall
         int s_measured = 0;
         float s_jitterMs = 0.0f; // each strum's spread off its gem, sd
+        float s_fretsLateMs = 0.0f; // the frets down this long after it, or up to 10 ms less
         // {ghc_bot_live even}: strums spread evenly this far either side, one a
         // gem and none for a gem close behind another, its pair's.
         float s_evenMs = 0.0f;
@@ -91,6 +92,7 @@ namespace gh2::bot_live
             bool pair; // a gem close behind it, so late ends halfway to that
         };
         std::map<int, Aim> s_aims; // the gems struck at, under s_mutex
+        std::map<int, std::pair<uint64_t, uint64_t>> s_waits; // and when each was struck and its frets came
         float s_mean = 0.0f, s_spread = 0.0f, s_worst = 0.0f;
         std::vector<Heard> s_pictures; // each frame's highway clock, less the latency shift
 
@@ -201,7 +203,7 @@ namespace gh2::bot_live
             std::uniform_real_distribution<float> even(-s_evenMs, s_evenMs);
             for (size_t i = 0; i < gems.size() && !s_stop; ++i)
             {
-                if (s_evenMs > 0.0f && i > 0 && gems[i].ms - gems[i - 1].ms < kPairMs)
+                if ((s_evenMs > 0.0f || s_fretsLateMs > 0.0f) && i > 0 && gems[i].ms - gems[i - 1].ms < kPairMs)
                     continue;
                 float by = s_evenMs > 0.0f ? even(rng) : s_jitterMs > 0.0f ? off(rng) : 0.0f;
                 // Half of the even ones within 8 ms of where the window should end.
@@ -223,15 +225,30 @@ namespace gh2::bot_live
                 if (s_stop)
                     break;
                 frets = gems[i].buttons;
+                // A gamepad's chord a fret at a time, the rest late.
+                const uint32_t first = gems[i].strum ? 0u : frets & (0u - frets);
+                const bool late = s_fretsLateMs > 0.0f && first != frets;
+                uint64_t struck = 0u;
+                if (late)
+                {
+                    setScriptedDevice(device, static_cast<uint16_t>(first | (gems[i].strum ? pad::kDown : 0u)));
+                    struck = SDL_GetTicksNS();
+                    waitUntil(when(due + std::uniform_real_distribution<float>(s_fretsLateMs - 10.0f, s_fretsLateMs)(rng)));
+                }
                 setScriptedDevice(device, static_cast<uint16_t>(frets | (gems[i].strum ? pad::kDown : 0u)));
                 {
                     std::lock_guard lock(s_mutex);
                     s_strums[gems[i].index] = SDL_GetTicksNS();
+                    if (late)
+                        s_waits[gems[i].index] = {struck, s_strums[gems[i].index]};
                     s_aims[gems[i].index] = {gems[i].ms, i + 1 < gems.size() && gems[i + 1].ms - gems[i].ms < kPairMs};
                 }
                 // Held long enough for a poll at 30 fps.
                 const float gapMs = i + 1 < gems.size() ? gems[i + 1].ms - gems[i].ms : 1000.0f;
-                waitUntil(at + static_cast<uint64_t>(std::min(40.0f, gapMs / 2.0f) * 1.0e6f));
+                if (s_fretsLateMs > 0.0f)
+                    waitUntil(when(due + s_fretsLateMs + 40.0f));
+                else
+                    waitUntil(at + static_cast<uint64_t>(std::min(40.0f, gapMs / 2.0f) * 1.0e6f));
                 setScriptedDevice(device, static_cast<uint16_t>(gems[i].strum ? frets : 0u));
             }
             setScriptedDevice(device, 0u);
@@ -305,6 +322,26 @@ namespace gh2::bot_live
             }
             std::cerr << "[bot_live] " << (pair ? "pair" : "lone") << (late ? " late " : " early ")
                       << (hit ? "furthest hit " : "nearest miss ") << found << " ms" << std::endl;
+            return found;
+        }
+
+        // The longest a gem waited for its frets under {ghc_bot_live late_frets}
+        // and hit, or the shortest one that did not.
+        float wait(bool hit)
+        {
+            std::lock_guard lock(s_mutex);
+            float found = hit ? 0.0f : 1000.0f;
+            for (const auto &[gem, ns] : s_waits)
+            {
+                double from = 0.0, to = 0.0;
+                const bool was = std::any_of(s_hits.begin(), s_hits.end(), [&](const auto &h) { return h.first == gem; });
+                if (was != hit || nearStall(ns.first) || !songAt(ns.first, from) || !songAt(ns.second, to))
+                    continue;
+                const auto ms = static_cast<float>(to - from);
+                found = hit ? std::max(found, ms) : std::min(found, ms);
+            }
+            std::cerr << "[bot_live] " << s_waits.size() << " waits, " << (hit ? "longest hit " : "shortest miss ") << found
+                      << " ms" << std::endl;
             return found;
         }
 
@@ -568,6 +605,7 @@ namespace gh2::bot_live
                     s_heard.clear();
                     s_strums.clear();
                     s_aims.clear();
+                    s_waits.clear();
                 }
                 s_hits.clear();
                 s_missNs.clear();
@@ -646,6 +684,10 @@ namespace gh2::bot_live
 #endif
             else if (call.symbol(1) == "jitter")
                 s_jitterMs = call.number(2);
+            else if (call.symbol(1) == "late_frets")
+                s_fretsLateMs = call.number(2);
+            else if (call.symbol(1) == "wait")
+                return script::floatNode(wait(call.symbol(2) == "hit"));
             else if (call.symbol(1) == "even")
             {
                 s_evenMs = call.number(2);

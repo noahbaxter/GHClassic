@@ -177,6 +177,8 @@ namespace gh2
         uint32_t guitarWatcherSlop;
         uint32_t guitarWatcherTryToHopo;
         uint32_t guitarWatcherCheckForFretTimeout;
+        uint32_t guitarWatcherCheckForHopoTimeout;
+        uint32_t joypadWatcherCheckForChordTimeout;
         uint32_t guitarWatcherCanHopo;
         uint32_t controllerTypeToTrackWatcherType; // ControllerTypeToTrackWatcherType(Symbol)
         uint32_t theSongDb;              // SongDB *
@@ -653,6 +655,8 @@ namespace gh2
         .guitarWatcherSlop = 0x24da50u,
         .guitarWatcherTryToHopo = 0x24dc20u,
         .guitarWatcherCheckForFretTimeout = 0x24de48u,
+        .guitarWatcherCheckForHopoTimeout = 0x24deb8u,
+        .joypadWatcherCheckForChordTimeout = 0x24e408u,
         .guitarWatcherCanHopo = 0x24df30u,
         .controllerTypeToTrackWatcherType = 0x247900u,
         .theSongDb = 0x3da2f8u,

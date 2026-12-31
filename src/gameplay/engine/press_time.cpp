@@ -29,7 +29,7 @@ namespace gh2::press_time
 
         const Addresses *s_addresses = nullptr;
         uint64_t s_frame = 0;
-        bool s_atPress = false; // passes run for a press, not the frame
+        bool s_atPress = false; // the checks run for a press, not the frame
 
         struct SameFrame
         {
@@ -93,14 +93,25 @@ namespace gh2::press_time
             const uint32_t chordWas = load<uint32_t>(rdram, watcher.address + kChordDoneMs);
 
             store<float>(rdram, matcher + kNow, ms);
-            // The gems whose windows closed before the press pass first, or it
-            // would aim at one: the frame's check may have stopped short of it.
+            // What ran out before the press goes first, gems and waits, or it
+            // would aim at one: the frame's checks may have stopped short of it.
             {
                 const EntryArgs args(ctx);
                 const uint32_t returnTo = GPR_U32(ctx, 31);
-                ctx->f[12] = ms;
                 s_atPress = true;
-                runtime->callGuestFunction(rdram, ctx, s_addresses->trackWatcherCheckForPasses, {watcher.address});
+                const auto check = [&](uint32_t function)
+                {
+                    ctx->f[12] = ms;
+                    runtime->callGuestFunction(rdram, ctx, function, {watcher.address});
+                };
+                check(s_addresses->trackWatcherCheckForPasses);
+                if (guitar)
+                {
+                    check(s_addresses->guitarWatcherCheckForFretTimeout);
+                    check(s_addresses->guitarWatcherCheckForHopoTimeout);
+                }
+                else
+                    check(s_addresses->joypadWatcherCheckForChordTimeout);
                 s_atPress = false;
                 args.restore(ctx);
                 SET_GPR_U32(ctx, 31, returnTo);
@@ -135,23 +146,43 @@ namespace gh2::press_time
             inline static PS2Runtime::RecompiledFunction s_original = nullptr;
         };
 
-        // CheckForPasses(float ms), held back to where every press is known.
-        PS2Runtime::RecompiledFunction s_checkForPasses = nullptr;
-        void checkForPasses(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        // How far every press of the watcher's player is known, one answer
+        // for all of a poll's checks, as the run log holds one.
+        float knownMs(const GuitarTrackWatcherImpl &watcher, float now)
         {
-            const GuitarTrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
-            if (on && !s_atPress)
-            {
-                const bool guitar = watcher.vtable() == s_addresses->guitarWatcherVtable;
-                uint16_t bits = guitar ? static_cast<uint16_t>(pad::kUp | pad::kDown) : 0u;
-                for (int slot = 0; slot < 5; ++slot)
-                    bits |= guitar ? pad::kGuitarFrets[slot] : kJoypadFrets[slot];
-                const float known = pressesKnownMs(watcher.player(), bits, ctx->f[12]);
-                if (!std::isnan(known))
-                    ctx->f[12] = std::min(ctx->f[12], known);
-            }
-            s_checkForPasses(rdram, ctx, runtime);
+            static uint64_t frame = 0;
+            static int player = -1;
+            static float known = 0.0f;
+            if (frame == s_frame && player == watcher.player())
+                return known;
+            const bool guitar = watcher.vtable() == s_addresses->guitarWatcherVtable;
+            uint16_t bits = guitar ? static_cast<uint16_t>(pad::kUp | pad::kDown) : 0u;
+            for (int slot = 0; slot < 5; ++slot)
+                bits |= guitar ? pad::kGuitarFrets[slot] : kJoypadFrets[slot];
+            frame = s_frame;
+            player = watcher.player();
+            return known = pressesKnownMs(player, bits, now);
         }
+
+        // A watcher's check(float ms) each poll, held back to there.
+        template <uint32_t Addresses::*At>
+        struct Check
+        {
+            static void install(PS2Runtime &runtime, const Addresses &addresses)
+            {
+                replaceKeeping(runtime, addresses.*At, &run, s_original);
+            }
+
+        private:
+            static void run(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+            {
+                if (on && !s_atPress)
+                    if (const float known = knownMs(GuitarTrackWatcherImpl(rdram, GPR_U32(ctx, 4)), ctx->f[12]); !std::isnan(known))
+                        ctx->f[12] = std::min(ctx->f[12], known);
+                s_original(rdram, ctx, runtime);
+            }
+            inline static PS2Runtime::RecompiledFunction s_original = nullptr;
+        };
 
         struct SwingTag;
         struct FretDownTag;
@@ -177,7 +208,10 @@ namespace gh2::press_time
         Entry<FretDownTag, false>::install(runtime, addresses.beatMatcherFretButtonDown);
         Entry<FretUpTag, false>::install(runtime, addresses.beatMatcherFretButtonUp);
         Entry<NonStrumTag, false>::install(runtime, addresses.beatMatcherNonStrumSwing);
-        replaceKeeping(runtime, addresses.trackWatcherCheckForPasses, checkForPasses, s_checkForPasses);
+        Check<&Addresses::trackWatcherCheckForPasses>::install(runtime, addresses);
+        Check<&Addresses::guitarWatcherCheckForFretTimeout>::install(runtime, addresses);
+        Check<&Addresses::guitarWatcherCheckForHopoTimeout>::install(runtime, addresses);
+        Check<&Addresses::joypadWatcherCheckForChordTimeout>::install(runtime, addresses);
         EntryHook<PollTag>::install(runtime, addresses.beatMatcherPoll, onPoll);
         EntryHook<DtorTag>::install(runtime, addresses.beatMatcherDtor, onDtor);
         EntryHook<JumpTag>::install(runtime, addresses.trackWatcherJump, onJump);

@@ -190,7 +190,8 @@ namespace gh2
         for (uint32_t n = s_taken[port]; n != pad.changeCount && pad.changeCount - n <= HostPad::kChanges; ++n)
         {
             const HostPad::Change &change = pad.changes[n % HostPad::kChanges];
-            if ((change.pressed & ~shown & bits) && !stale(change.ns))
+            // Let go too: a pull-off is played by it.
+            if (((change.pressed ^ shown) & bits) && !stale(change.ns))
                 first = std::fmin(first, songMs(change.ns));
             shown = change.pressed;
         }
