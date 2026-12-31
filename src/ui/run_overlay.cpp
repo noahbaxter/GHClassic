@@ -5,6 +5,7 @@
 #include "disc/ark.h"
 #include "dta.h"
 #include "formats/bitmap.h"
+#include "gameplay/engine/tally.h"
 #include "guest.h"
 #include "guest/beatmatch.h"
 #include "highway/retrack.h"
@@ -528,7 +529,7 @@ namespace gh2::run_overlay
         {
             const guest::TrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
             const int count = watcher.gems().size();
-            if (watcher.track() != 0u || count == 0)
+            if (tally::playerOf(rdram, watcher.address) != 0 || count == 0)
                 return;
             const guest::GameGem first = watcher.gems()[0], last = watcher.gems()[count - 1];
             s_notesFrom = first.ms() - watcher.slop();

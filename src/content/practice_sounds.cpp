@@ -2,6 +2,7 @@
 
 #include "disc/ark.h"
 #include "formats/midi.h"
+#include "gameplay/engine/tally.h"
 #include "guest/beatmatch.h"
 #include "hook.h"
 #include "milo/milo.h"
@@ -315,7 +316,7 @@ namespace gh2::practice_sounds
         void onPoll(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
             const guest::TrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
-            if (!s_on || watcher.track() != 0u)
+            if (!s_on || tally::playerOf(rdram, watcher.address) != 0)
                 return;
             const uint32_t clocks = load<uint32_t>(rdram, s_addresses->theTaskMgr + 0x28u);
             const double now = load<float>(rdram, clocks + 0xcu) * 1000.0;

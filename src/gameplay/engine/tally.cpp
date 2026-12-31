@@ -96,6 +96,11 @@ namespace gh2::tally
         return isPlayer(player) ? s_tally[player] : Tally{};
     }
 
+    int playerOf(uint8_t *rdram, uint32_t watcher)
+    {
+        return playerOf(guest::TrackWatcherImpl(rdram, watcher));
+    }
+
     void start()
     {
         for (int p = 0; p < kPlayers; ++p)

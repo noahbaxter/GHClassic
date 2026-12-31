@@ -7,6 +7,8 @@
 #include "addresses.h"
 #include "gameplay/engine/tiers.h"
 
+#include <cstdint>
+
 class PS2Runtime;
 
 namespace gh2::tally
@@ -16,6 +18,9 @@ namespace gh2::tally
     // A song starting, or starting over.
     void start();
     void hit(int player, float offsetMs);
+    // The player whose presses this TrackWatcherImpl takes, -1 for none: a disc
+    // song's bass is watched beside its guitar, which goes unplayed.
+    int playerOf(uint8_t *rdram, uint32_t watcher);
     // A label that is no hit's: a miss or a sustain's end.
     void count(int player, tiers::Label label);
     // Told of each label counted, on the game thread, with a hit's offset.

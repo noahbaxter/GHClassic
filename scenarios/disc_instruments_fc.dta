@@ -1,14 +1,22 @@
 ; A disc song's bass full combo'd in quickplay, played whole by autoplay: a
 ; full combo of the bass, not of its guitar (quickplay_fc.dta) or in the
 ; career's number, crowned on the list with INSTRUMENT on bass alone, and
-; there again through a load.
+; there again through a load. FULL COMBO! is up as the bass's last gem is
+; judged.
 #include common/first_boot.dta
+{run_overlay on}
+{set $ghc_popped none}
+{func run_overlay_popup ($p_token $p_sfx) {set $ghc_popped $p_token} {hud show_message 0 $p_token}}
 {ghc_profile make 0 "Tester"}
 {custom instrument bass}
 {set $qp_song shoutatthedevil}
 #include common/qp_expert_song.dta
 (expect {gamecfg get_track_sym 0} bass)
-(wait_screen endgame_screen 900)
+(wait_until {== {player0 current_streak} 597} 900)
+(wait_until {== $ghc_popped run_overlay_full_combo} 5)
+(wait 0.5)
+(shot popup_on_bass)
+(wait_screen endgame_screen 60)
 (wait 1)
 (expect {player0 percent_hit} 100)
 (expect {player0 gems_passed} 0)
