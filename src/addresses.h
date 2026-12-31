@@ -264,6 +264,9 @@ namespace gh2
         uint32_t ghScreenCheckAnimateTransition; // GHScreen::CheckAnimateTransition
         uint32_t ghScreenAnimateTransition;      // GHScreen::AnimateTransition(bool in)
         uint32_t ghScreenForwards;               // bool: the turn on, not back
+        uint32_t ghPanelDraw;                    // GHPanel::Draw
+        uint32_t helpBarDrawHelpBar;             // HelpBarPanel::DrawHelpBar, last in GHScreen::Draw but its fade
+        uint32_t uiChanging;                     // not 0 while one screen gives way to another
         // What holds a screen's input (ui/transitions.h).
         uint32_t uiTriggerIsBlocking;   // UITrigger::IsBlocking
         uint32_t uiComponentSendSelect; // UIComponent::SendSelect(JoypadButton, int)
@@ -741,6 +744,9 @@ namespace gh2
         .ghScreenCheckAnimateTransition = 0x145dc8u,
         .ghScreenAnimateTransition = 0x145e18u,
         .ghScreenForwards = 0x3da34cu,
+        .ghPanelDraw = 0x145338u,
+        .helpBarDrawHelpBar = 0x14a5a0u,
+        .uiChanging = 0x473848u,
         .uiTriggerIsBlocking = 0x21b2a0u,
         .uiComponentSendSelect = 0x20d748u,
         .uiSelectFrames = 0x473228u,

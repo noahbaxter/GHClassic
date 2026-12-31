@@ -99,9 +99,13 @@ namespace gh2::transitions
             }
         }
 
+        // The players' row's panel, on the screen being drawn (drawPanel).
+        uint32_t s_row = 0u;
+
         struct DrawTag;
         bool draw(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
+            s_row = 0u;
             const bool hidden = GPR_U32(ctx, 4) == s_under &&
                                 (s_over == Over::Returning ||
                                  (s_over == Over::Leaving && load<uint32_t>(rdram, s_pushed + kAnimate) != 0u &&
@@ -109,6 +113,37 @@ namespace gh2::transitions
             if (hidden)
                 leave(ctx);
             return hidden;
+        }
+
+        // The players' row (players.dta) stands still as the help bar does,
+        // so it is drawn with it and not in its panel's turn: gone while one
+        // screen gives way to another, then back over the fade. A panel's
+        // first word is its Hmx::Object.
+        bool s_drawingRow = false;
+        struct PanelDrawTag;
+        bool drawPanel(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
+        {
+            const uint32_t panel = GPR_U32(ctx, 4);
+            if (s_drawingRow || nameOf(rdram, load<uint32_t>(rdram, panel)) != "ghc_players_panel")
+                return false;
+            s_row = panel;
+            leave(ctx);
+            return true;
+        }
+
+        PS2Runtime::RecompiledFunction s_drawHelpBar = nullptr;
+        void drawHelpBar(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            callOriginal(rdram, ctx, runtime, s_addresses->helpBarDrawHelpBar, s_drawHelpBar);
+            if (s_row != 0u && load<uint32_t>(rdram, s_addresses->uiChanging) == 0u)
+            {
+                const R5900Context saved = *ctx;
+                s_drawingRow = true;
+                runtime->callGuestFunction(rdram, ctx, s_addresses->ghPanelDraw, {s_row});
+                s_drawingRow = false;
+                *ctx = saved;
+            }
+            s_row = 0u;
         }
 
         // Exit comes first in a change, before the next screen's Enter, and
@@ -211,6 +246,8 @@ namespace gh2::transitions
         EntryHook<BlockingTag>::install(runtime, addresses.uiTriggerIsBlocking, onIsBlocking);
         EntryHook<SelectTag>::install(runtime, addresses.uiComponentSendSelect, onSendSelect);
         Override<DrawTag>::install(runtime, addresses.ghScreenDraw, draw);
+        Override<PanelDrawTag>::install(runtime, addresses.ghPanelDraw, drawPanel);
+        replaceKeeping(runtime, addresses.helpBarDrawHelpBar, &drawHelpBar, s_drawHelpBar);
         script::addCommand("ghc_turn_out", turnOut);
         script::addCommand("ghc_turn_over", turnOver);
     }
