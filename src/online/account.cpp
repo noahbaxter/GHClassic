@@ -2,6 +2,7 @@
 
 #include "online/http.h"
 #include "online/json.h"
+#include "online/loopback.h"
 #include "save/profiles.h"
 #include "save/save.h"
 
@@ -11,6 +12,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <utility>
@@ -61,27 +63,38 @@ namespace gh2::account
             ++s_version;
         }
 
-        // The id the service hands the session to: whoever asks with it.
-        std::string pollId()
+        // GHC_SIGNIN_POLL: a sign-in a scenario finishes itself on a dev
+        // service, without a browser, so with nothing brought back.
+        std::string fixedPoll()
         {
-            // GHC_SIGNIN_POLL: a fixed one, so a scenario can finish its
-            // sign-in on a dev service without a browser.
             const char *fixed = std::getenv("GHC_SIGNIN_POLL");
-            return fixed && *fixed ? fixed : online::randomId();
+            return fixed ? fixed : "";
         }
 
         // Asks the service for the sign-in `poll` until it is done, the
-        // attempt is replaced, or ten minutes pass.
-        void wait(uint64_t gen, std::string url, std::string poll)
+        // attempt is replaced, or ten minutes pass; with `browser`, once that
+        // has brought back the claim the service gives it alone.
+        void wait(uint64_t gen, std::string url, std::string poll, std::shared_ptr<online::Loopback> browser)
         {
             std::optional<Linked> got;
+            std::string claim;
             const auto giveUp = std::chrono::steady_clock::now() + kGiveUp;
             while (!got && std::chrono::steady_clock::now() < giveUp)
             {
-                std::this_thread::sleep_for(kPollEvery);
+                if (!browser)
+                    std::this_thread::sleep_for(kPollEvery);
+                else if (const auto came = browser->wait(std::chrono::milliseconds(kPollEvery).count(), url + "/v1/auth/done"))
+                {
+                    if (came->empty())
+                        break; // turned down in the browser
+                    claim = *came;
+                }
                 if (s_attempt.gen != gen)
                     return;
-                const auto parsed = json::parse(online::get(url + "/v1/auth/poll?poll=" + poll, {}, 5).body);
+                if (browser && claim.empty())
+                    continue;
+                const auto parsed = json::parse(
+                    online::get(url + "/v1/auth/poll?poll=" + poll + (browser ? "&claim=" + claim : ""), {}, 5).body);
                 if (parsed && parsed->text("status") == "ok")
                     got = Linked{parsed->text("token"), parsed->text("pid"), parsed->num("number"),
                                  parsed->text("name")};
@@ -265,8 +278,12 @@ namespace gh2::account
         if (!profiles.here(profile))
             return;
         const std::string &name = profiles.names[static_cast<size_t>(profile)];
-        const std::string url = serviceUrl(), poll = pollId();
-        const std::string open = url + "/v1/auth/discord?poll=" + poll + "&name=" + online::escaped(name);
+        const std::string fixed = fixedPoll(), url = serviceUrl(), poll = fixed.empty() ? online::randomId() : fixed;
+        const auto back = fixed.empty() ? std::make_shared<online::Loopback>() : nullptr;
+        if (back && back->port() == 0)
+            return fail("no port to listen on");
+        const std::string open = url + "/v1/auth/discord?poll=" + poll + "&name=" + online::escaped(name) +
+                                 (back ? "&port=" + std::to_string(back->port()) : "");
         const uint64_t gen = nextAttempt();
         s_attempt.profile = profile;
         s_attempt.waiting = true;
@@ -279,6 +296,6 @@ namespace gh2::account
         std::cerr << "[account] signing in " << name << (browser ? "" : ": " + open) << std::endl;
         if (browser && !SDL_OpenURL(open.c_str()))
             return fail("could not open the browser");
-        std::thread(wait, gen, url, poll).detach();
+        std::thread(wait, gen, url, poll, back).detach();
     }
 }

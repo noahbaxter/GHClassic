@@ -1017,7 +1017,8 @@ def notices():
                   ("sse2neon", src("sse2neon") / "LICENSE")]
     if WINDOWS:
         runtime = BUILD / "toolchain" / LLVM_MINGW / "x86_64-w64-mingw32" / "share" / "mingw32"
-        found += [("mingw-w64 runtime", runtime / "COPYING.MinGW-w64-runtime.txt"),
+        found += [("curl", src("curl") / "COPYING"),
+                  ("mingw-w64 runtime", runtime / "COPYING.MinGW-w64-runtime.txt"),
                   ("winpthreads", runtime / "COPYING.winpthreads.txt")]
     return found
 

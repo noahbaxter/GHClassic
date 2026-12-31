@@ -7,7 +7,13 @@
 #include "save/gh2_text.h"
 #include "save/ps2_card.h"
 #include "save/store.h"
+#include "settings/ini.h"
 
+#ifndef _WIN32
+#include <sys/resource.h>
+#endif
+
+#include <csignal>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -80,6 +86,27 @@ namespace
         const Store twice = Store::parse("[a]\nk = 1\n[b]\nj = 2\n[a]\nk = 3\nl = 4\n");
         CHECK(twice.text() == "[a]\nk = 3\nl = 4\n\n[b]\nj = 2\n");
     }
+
+#ifndef _WIN32
+    // With no room for the new file the old one stays.
+    void fullDisk(const fs::path &dir)
+    {
+        const std::string file = (dir / "full.ini").string();
+        const auto put = [&file](const std::string &text)
+        { return gh2::ini::writeReplacing(file, [&text](std::ofstream &out) { out << text; }); };
+        CHECK(!put("old"));
+        std::signal(SIGXFSZ, SIG_IGN);
+        rlimit was{};
+        getrlimit(RLIMIT_FSIZE, &was);
+        const rlimit none{0, was.rlim_max};
+        setrlimit(RLIMIT_FSIZE, &none);
+        const std::error_code error = put("new");
+        setrlimit(RLIMIT_FSIZE, &was);
+        CHECK(error);
+        const std::vector<uint8_t> left = readBytes(file);
+        CHECK(std::string(left.begin(), left.end()) == "old");
+    }
+#endif
 
     // [best]'s lines: read back as written, the higher scoring run kept
     // whole with a full combo from either, and a line too short none.
@@ -331,6 +358,9 @@ int main()
     bests();
     profileBests();
     storeFile(dir);
+#ifndef _WIN32
+    fullDisk(dir);
+#endif
     gh2Stream();
     gh2Sections();
     ps2Card(dir);

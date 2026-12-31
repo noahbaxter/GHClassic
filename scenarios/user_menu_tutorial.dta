@@ -1,0 +1,17 @@
+; Select in a tutorial is the lesson's (star power's), never the player's menu.
+#include common/first_boot.dta
+(device guitar)
+(press down guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{ui goto_screen tutorials_screen}
+(wait_screen tutorials_screen)
+(wait 2)
+(press green guitar)
+(wait_screen tut_script_screen 60)
+(wait 5)
+(press star_power guitar)
+(wait 1)
+(expect {ghc_profile_panel get seat} -1)
+(shot lesson)
+(quit)

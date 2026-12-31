@@ -215,6 +215,8 @@ namespace gh2
 
     float soundDelayMs()
     {
+        if (forcedSoundMs >= 0.0f)
+            return forcedSoundMs;
         SDL_AudioSpec got{};
         int frames = 0;
         if (!s_stream || !SDL_GetAudioDeviceFormat(SDL_GetAudioStreamDevice(s_stream), &got, &frames) || got.freq <= 0 ||

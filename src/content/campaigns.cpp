@@ -62,7 +62,7 @@ namespace gh2::campaigns
             "main_panel",           "main_screen",           "splash_panel",           "splash_screen",
             "cut_scene_screen",     "guitar_help_panel",     "guitar_help_screen",     "options_panel",
             "options_screen",       "audio_settings_panel",  "audio_settings_screen",  "video_settings_panel",
-            "video_settings_screen", "mem_card_panel",       "mem_card_screen",        "bonus_material_panel",
+            "video_settings_screen", "bonus_material_panel",
             "bonus_material_screen", "play_bonus_video_screen", "credits_panel",       "credits_screen",
             "lag_panel",            "lag_screen",            "pscan_warning_panel",    "pscan_warning_screen",
             "pscan_switching_panel", "pscan_switch_screen",  "boot_pscan_warning_screen", "chooseprof_panel",

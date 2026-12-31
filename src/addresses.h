@@ -275,6 +275,8 @@ namespace gh2
         uint32_t uiScreenLoadPanels;      // UIScreen::LoadPanels, CheckLoad on each
         uint32_t uiScreenUnloadPanels;    // UIScreen::UnloadPanels, CheckUnload on each
         uint32_t uiScreenArePanelsLoaded; // UIScreen::ArePanelsLoaded
+        uint32_t charClipFilterLoad; // CharClipFilter::Load(BinStream &)
+        uint32_t objectLoad;         // Hmx::Object::Load(BinStream &)
         uint32_t uiManagerPoll;
         uint32_t ghScreenOnButtonDown; // GHScreen::OnMsg(ButtonDownMsg)
         uint32_t debugModal; // DebugModal(bool &, char *)
@@ -347,6 +349,7 @@ namespace gh2
         uint32_t archiveGetFileInfo;
         uint32_t archiveIsValidBlock;
         uint32_t cdRead;
+        uint32_t cdReadDone;
         uint32_t profileStateInitChars;
         uint32_t charsysPanelSetTypeDef;
         uint32_t charsysPanelPollCharLoading;
@@ -735,6 +738,8 @@ namespace gh2
         .uiScreenLoadPanels = 0x2134a0u,
         .uiScreenUnloadPanels = 0x213508u,
         .uiScreenArePanelsLoaded = 0x213590u,
+        .charClipFilterLoad = 0x1691b0u,
+        .objectLoad = 0x2c2018u,
         .uiManagerPoll = 0x214510u,
         .ghScreenOnButtonDown = 0x146340u,
         .debugModal = 0x105a88u,
@@ -807,6 +812,7 @@ namespace gh2
         .archiveGetFileInfo = 0x2ac618u,
         .archiveIsValidBlock = 0x2ac9e8u,
         .cdRead = 0x2ae9c0u,
+        .cdReadDone = 0x2ae980u,
         .profileStateInitChars = 0x13ad80u,
         .charsysPanelSetTypeDef = 0x141bf8u,
         .charsysPanelPollCharLoading = 0x142ea8u,
@@ -918,7 +924,7 @@ namespace gh2
         .mcIconSize = 0x3da37cu,
         .mcIconData = 0x3da380u,
         .mcIconSys = 0x46a908u,
-        .arkBlockSize = 0x45f940u,
+        .arkBlockSize = 0x44f940u,
         .swizzle8 = {0x3de1c8u, 0x3de208u},
         .swizzle4 = {0x3de248u, 0x3de2c8u},
         .streamEndMs = 0x43311cu,

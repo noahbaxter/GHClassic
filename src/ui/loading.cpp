@@ -117,12 +117,45 @@ namespace gh2::loading
             std::string panels;
             for (const std::string &panel : song->panels)
                 panels += " " + panel;
+            s_ahead = song;
             script::runKept(call.rdram, call.ctx, call.runtime,
                             std::string("{if {! {exists ") + song->ahead + "}} {new GHScreen " + song->ahead +
                                 " (panels" + panels + ")}} {ghc_preload " + song->ahead + "}");
-            s_ahead = song;
             s_asked = true;
             return {};
+        }
+
+        // CharClipFilter::Load has its clip set delete the clips its song has
+        // no use for (filter_clips, char_objects.dta): the other tempo's, and
+        // of win and win_finals the one a win of it will not play. A set
+        // loading ahead behind a career's song list has no song yet, only the
+        // one the list came up on, and a win whose group was emptied for that
+        // one's plays no clip at all, which stops the game. So the sets
+        // loaded ahead are asked once their song's screen has loaded.
+        std::vector<uint32_t> s_unfiltered; // their Hmx::Objects
+        struct FilterTag;
+        bool onClipFilterLoad(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            if (!s_ahead)
+                return false;
+            const uint32_t object = load<uint32_t>(rdram, GPR_U32(ctx, 4));
+            runtime->callGuestFunction(rdram, ctx, s_addresses->objectLoad, {object, GPR_U32(ctx, 5)});
+            if (const uint32_t set = load<uint32_t>(rdram, object + milo::object::kDir))
+                s_unfiltered.push_back(load<uint32_t>(rdram, set));
+            leave(ctx);
+            return true;
+        }
+        // {ghc_unfiltered}: the next of them, taken off the list.
+        script::Node unfiltered(const script::Call &)
+        {
+            const uint32_t set = s_unfiltered.back();
+            s_unfiltered.pop_back();
+            return {set, script::kObject};
+        }
+        void filterClips(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            while (!s_unfiltered.empty())
+                script::runKept(rdram, ctx, runtime, "{handle ({ghc_unfiltered} filter_clips)}");
         }
 
         // What a song will draw, for the renderer to upload before it does
@@ -230,6 +263,8 @@ namespace gh2::loading
                     walk(rdram, ctx, runtime, panels);
                 }
                 ready = !ahead() || aheadLeft(ahead().get()) == 0u || now - s_gatedSince >= kGateFor;
+                if (ready)
+                    filterClips(rdram, ctx, runtime);
             }
             args.restore(ctx);
             SET_GPR_U32(ctx, 2, ready ? 1u : 0u);
@@ -293,6 +328,7 @@ namespace gh2::loading
             script::runKept(rdram, ctx, runtime, std::string("{ghc_unpreload ") + s_ahead->ahead + "}");
             s_aheadOf = 0u;
             s_ahead = nullptr;
+            s_unfiltered.clear();
             args.restore(ctx);
         }
 
@@ -373,6 +409,7 @@ namespace gh2::loading
         s_addresses = &addresses;
         script::addCommand("ghc_loading", part);
         script::addCommand("ghc_song_ahead", songAhead);
+        script::addCommand("ghc_unfiltered", unfiltered);
         script::addCommand("ghc_warm_mesh", warmMesh);
         script::addCommand("ghc_warm_new", warmNew);
         script::addCommand("ghc_warm_done", warmDone);
@@ -380,6 +417,7 @@ namespace gh2::loading
         script::runWhenUiReady(kWarm);
         s_arePanelsLoaded = runtime.lookupFunction(addresses.uiScreenArePanelsLoaded);
         Override<LoadedTag>::install(runtime, addresses.uiScreenArePanelsLoaded, onArePanelsLoaded);
+        Override<FilterTag>::install(runtime, addresses.charClipFilterLoad, onClipFilterLoad);
         EntryHook<FrameTag>::install(runtime, addresses.uiManagerPoll, onFrame);
         Override<ExitingTag>::install(runtime, addresses.ghScreenExiting, onExiting);
         Override<GotoTag>::install(runtime, addresses.uiGotoScreen, onGoto);

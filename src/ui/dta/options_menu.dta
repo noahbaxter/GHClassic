@@ -1,7 +1,7 @@
 ; The options menu, as the game's own (options.dta) with its Audio and Video
-; rows folded into one Settings row, as the pause menu has, and no Manage
-; Band (the band list renames and deletes, campaigns.dta): Settings, Data
-; Settings, Bonus Videos, Credits. Settings shows the same poster
+; rows folded into one Settings row, as the pause menu has, no Manage Band
+; (the band list renames and deletes, campaigns.dta) and no Data Settings
+; (saves make themselves): Settings, Bonus Videos, Credits. Settings shows the same poster
 ; with the rows Audio, Video, Gameplay, Highway (the profile menu's, for the
 ; player who picked it) and Controllers (controllers.dta), and red goes back
 ; to the first rows. $ghc_options_settings is which shows,
@@ -63,7 +63,7 @@
             ($rows
                {if_else $ghc_options_settings
                   (op_audio.btn video_settings.btn calibration.btn controllers.btn game_settings.btn)
-                  (op_audio.btn memory_card.btn op_bonus.btn op_credit.btn)
+                  (op_audio.btn op_bonus.btn op_credit.btn)
                }
             )
             ($place 0)
@@ -100,7 +100,6 @@
             }
          }
       )
-      (poll {if $disable_save {memory_card.btn set_state kDisabled}})
       (SELECT_START_MSG
          {switch $component
             (op_audio.btn
@@ -113,7 +112,6 @@
             (game_settings.btn {ui goto_screen game_settings_screen})
             (calibration.btn {lag_panel set from_panel $this} {ui goto_screen lag_screen})
             (controllers.btn {ui goto_screen ghc_controllers_screen})
-            (memory_card.btn {ui goto_screen mem_card_screen})
             (op_bonus.btn {ui goto_screen {ghc_bonus_screen {campaigns active}}})
             (op_credit.btn {ui goto_screen credits_screen})
          }

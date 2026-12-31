@@ -7,6 +7,7 @@
 //   online_test <run.ghcrun>... each packed and back, and its size
 #include "online/http.h"
 #include "online/json.h"
+#include "online/loopback.h"
 #include "online/run_pack.h"
 
 #ifdef _WIN32
@@ -301,6 +302,34 @@ namespace
     }
 }
 
+// A sign-in's claim brought back by the browser, and nothing else taken.
+namespace
+{
+    void testLoopback()
+    {
+        gh2::online::Loopback back;
+        check(back.port() > 0, "loopback listens");
+        const std::string at = "http://127.0.0.1:" + std::to_string(back.port());
+        const auto visit = [&](const std::string &path)
+        {
+            std::thread browser([url = at + path] { gh2::online::get(url, {}, 5); });
+            const auto got = back.wait(5000, at + "/done");
+            // The page it goes on to is this port's too: not a claim.
+            const auto after = back.wait(got ? 500 : 0, at + "/done");
+            browser.join();
+            check(!after, "loopback takes one answer for " + path);
+            return got;
+        };
+        const auto claim = visit("/signed-in?claim=abc-DEF_123");
+        check(claim && *claim == "abc-DEF_123", "loopback claim");
+        const auto refused = visit("/signed-in?error=1");
+        check(refused && refused->empty(), "loopback refusal");
+        check(!visit("/favicon.ico"), "loopback other path");
+        check(!visit("/signed-in?claim=a%0d%0ab"), "loopback odd claim");
+        check(!back.wait(50, at), "loopback nothing");
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && std::strncmp(argv[1], "http", 4) == 0)
@@ -333,6 +362,7 @@ int main(int argc, char **argv)
         testPack();
         testJson();
         testRequests();
+        testLoopback();
     }
     std::printf("%d failed\n", s_failed);
     return s_failed ? 1 : 0;

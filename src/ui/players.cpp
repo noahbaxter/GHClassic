@@ -547,9 +547,7 @@ namespace gh2
         locale::add("ghc_signin_ask", "Sign in to the online leaderboards?");
         locale::add("ghc_signin_waiting", "Continue in your browser.");
         locale::add("ghc_signin_no", "NOT NOW");
-        // GH2's own (locale.dta's no_profile and duplicate_profile), of profiles.
-        locale::add("ghc_no_profile", "NO PROFILE");
-        locale::add("ghc_no_profile_msg", "Please enter a PROFILE NAME.");
+        // GH2's own (locale.dta's duplicate_profile), of profiles.
         locale::add("ghc_duplicate_profile", "DUPLICATE PROFILE");
         locale::add("ghc_duplicate_profile_msg",
                     "The PROFILE NAME you entered already exists. Please enter a different PROFILE NAME.");

@@ -48,10 +48,12 @@ still = [
     "ghc_switch_screen",             # a campaign switch, under its own fade
     "ghc_qp_setup_screen",           # quickplay's hub: the turn fights its own view, in place as it fades in
     "photo_screen",                  # in a song
-    "pause_game_settings_screen",    # in a song
+    "pause_highway_screen",          # in a song
+    "pause_hud_screen",              # in a song
     "pause_audio_settings_screen",   # in a song
     "pause_video_settings_screen",   # in a song
-    "ghc_practice_game_screen",      # in practice, the three above's twins
+    "ghc_practice_highway_screen",   # in practice, the four above's twins
+    "ghc_practice_hud_screen",
     "ghc_practice_audio_screen",
     "ghc_practice_video_screen",
 ]

@@ -22,6 +22,7 @@ namespace gh2::script
     };
     constexpr uint32_t kInt = 0x0u;
     constexpr uint32_t kFloat = 0x1u;
+    constexpr uint32_t kObject = 0x4u; // Hmx::Object*
     constexpr uint32_t kSymbol = 0x5u;
     constexpr uint32_t kArray = 0x10u;
     constexpr uint32_t kCommand = 0x11u;  // {...}

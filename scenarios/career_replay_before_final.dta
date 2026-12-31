@@ -1,0 +1,38 @@
+; A passed song won again from a career's song list that came up on the
+; career's final one, the song loaded ahead behind it (ui/loading.h): the
+; guitarist has the win for the song played, not for the one the list came up
+; on, which stopped the game.
+(needs gh1)
+(setting song_loading false)
+{set $pick gh1}
+{set $d1 down}
+{set $d2 none}
+{set $d3 none}
+#include common/first_boot.dta
+#include common/career_start_diff.dta
+{campaign set_all_access 1}
+(press green)
+(wait_screen sel_venue_screen 40)
+(wait 1)
+(expect {game get_venue} arena)
+{campaign cheat_beat_song godzilla 100000}
+{campaign cheat_beat_song texasflood 100000}
+{campaign cheat_beat_song frankenstein 100000}
+(press green)
+(wait_screen sel_song_screen)
+(wait_until {ghc_preloaded ghc_ahead} 20)
+(wait 1)
+(expect {gamecfg get_song} cowboysfromhell)
+(expect {gamecfg win_campaign_song} 1)
+(press up)
+(wait 0.5)
+(press up)
+(wait 1)
+(expect {gamecfg get_song} texasflood)
+(expect {gamecfg win_campaign_song} 0)
+(press green)
+(wait_screen game_screen 60)
+(wait 3)
+{player0 win 5}
+(wait_screen endgame_screen 60)
+(quit)

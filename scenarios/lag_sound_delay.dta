@@ -1,0 +1,25 @@
+; Calibrate keeps only what is past the sound delay the game measures itself,
+; which songs add on their own: strums 100 ms after each click and a forced
+; 60 ms delay leave 40.
+#include common/first_boot.dta
+{func lag_try
+   {do
+      {lag_panel set hits (1.1 1.833 2.566 3.299 4.032 4.765 5.498 6.231 6.964 7.697 8.43)}
+      {lag_panel set seconds (1.0 1.733 2.466 3.199 3.932 4.665 5.398 6.131 6.864 7.597 8.33)}
+      {lag_panel finish_calibrating}
+   }
+}
+{ui goto_screen lag_screen}
+(wait_screen lag_screen)
+(wait 1)
+{ghc_bot_live sound_delay 0}
+{lag_try}
+(expect {lag_panel get result} success)
+(print whole {latency get audio})
+(expect {latency get audio} 100 5)
+{ghc_bot_live sound_delay 60}
+{lag_try}
+(expect {lag_panel get result} success)
+(print past {latency get audio})
+(expect {latency get audio} 40 5)
+(quit)
