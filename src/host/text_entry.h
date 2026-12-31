@@ -1,7 +1,7 @@
 #pragma once
 
-// The keyboard typing text, for a screen's search box (custom/search.h):
-// while it is on, what is typed goes in a queue for the screen, and the keys
+// The keyboard typing text, for the song search (custom/search.h) and names
+// (ui/typed_name.h): while it is on, what is typed goes in a queue for the screen, and the keys
 // play no controller but the arrows, until each is let go again after.
 // Callable from any thread but where it says.
 

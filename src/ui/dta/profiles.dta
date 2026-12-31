@@ -1473,6 +1473,49 @@
       (SCREEN_BACK_MSG {helpbar set_display {nameprof_screen get_help_text ()}} kDataUnhandled)
    )
 }
+; Its panel, a band's name's too: typed as well (ui/typed_name.h), Enter as
+; Start and Esc leaving the name as it was. Off under an error over it, whose
+; keys are its own.
+{amend nameprof_panel
+   (typing FALSE)
+   (exit
+      {typed_name shut}
+      {set [typing] FALSE}
+   )
+   (poll
+      {do
+         ($screen {ui current_screen})
+         ($ten {$this find profile.ten})
+         ($up {&& {! {ui in_transition}} {|| {== $screen nameprof_screen} {== $screen ghc_nameprofile_screen}}})
+         {if {!= $up [typing]}
+            {set [typing] $up}
+            {if_else $up {typed_name open} {typed_name shut}}
+         }
+         {if $up
+            {switch {typed_name poll {$ten get_text}}
+               (text
+                  {nameprof_screen update_nameprof {typed_name length}}
+                  {$ten set_text {typed_name text}}
+                  {helpbar set_display {nameprof_screen get_help_text ()}}
+               )
+               (done {$screen text_entry $ten {$ten get_text}})
+               (cancel
+                  {ghc_back}
+                  {if_else {== $screen nameprof_screen}
+                     {do
+                        {nameprof_screen set profile_slot -1}
+                        {nameprof_screen backwards_anim}
+                        {ui goto_screen {nameprof_screen get back_screen}}
+                     }
+                     {ui goto_screen {ghc_nameprofile_screen get back}}
+                  }
+               )
+               0
+            }
+         }
+      }
+   )
+}
 ; GH2's naming error (error.dta's), of a profile: {ghc_profile_error_screen
 ; show ghc_duplicate_profile} puts up that title over its _msg.
 {if {! {exists ghc_profile_error_screen}} {new GHScreen ghc_profile_error_screen}}

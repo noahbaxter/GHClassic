@@ -9,6 +9,7 @@
 #include "hook.h"
 #include "instrument_icons.h"
 #include "script.h"
+#include "ui/typed_name.h"
 
 #include <SDL3/SDL.h>
 
@@ -81,6 +82,7 @@ namespace gh2
         EntryHook<WatchTag>::install(runtime, addresses.uiManagerPoll, onUiPoll);
         script::addCommand("quit_app", quitApp);
         script::addCommand("ghc_user_watching", userWatching);
+        installTypedName();
         // The main menu's version line (main_menu.dta).
         script::patchUi("{set $ghc_version \"" + build::shownVersion() + "\"}");
         // The menus' rules (config/menus.toml), then what applies them.

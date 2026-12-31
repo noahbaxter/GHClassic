@@ -558,6 +558,7 @@ set(GHC_GAME_SOURCES
     src/ui/screen_loads.cpp
     src/guest/bin_reads.cpp
     src/ui/text_fit.cpp
+    src/ui/typed_name.cpp
     src/ui/menus.cpp
     src/ui/meta_music.cpp
     src/ui/photo_mode.cpp
