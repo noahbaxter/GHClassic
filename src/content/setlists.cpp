@@ -509,19 +509,6 @@ namespace gh2::setlists
             // rows being the window's.
             if (op == "song")
             {
-                // The game's own quickplay list, which it fills itself, by
-                // row ([row_at]); a career's is on its own song.
-                if (selected() == campaigns::active())
-                {
-                    if (!modeIs(call.rdram, "quickplay") || s_provider == 0u)
-                        return rowNode(std::nullopt);
-                    if (call.size() > 2)
-                        save::keepState("row_at", selected(), std::to_string(static_cast<int>(call.number(2))));
-                    const std::string kept = save::state("row_at", selected());
-                    const int last = load<int32_t>(call.rdram, s_provider + 0x48u);
-                    const int row = kept.empty() ? -1 : std::clamp(std::atoi(kept.c_str()), 0, std::max(0, last));
-                    return {static_cast<uint32_t>(row), script::kInt};
-                }
                 // Only on its own list: a career's or co-op's, on the same
                 // panel, neither reads nor moves it.
                 if (s_provider == 0u || !ours(call.rdram, s_provider))
