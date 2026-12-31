@@ -1496,8 +1496,10 @@
          {if $up
             {switch {typed_name poll {$ten get_text}}
                (text
+                  ; A letter sounds as green's does, one taken off as red's.
+                  {if_else {< {typed_name length} {$ten length}} {ghc_back} {ghc_select}}
                   {nameprof_screen update_nameprof {typed_name length}}
-                  {$ten set_text {typed_name text}}
+                  {typed_name put $ten}
                   {helpbar set_display {nameprof_screen get_help_text ()}}
                )
                (done {$screen text_entry $ten {$ten get_text}})
