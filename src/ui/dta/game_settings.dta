@@ -526,12 +526,25 @@
       (file ui/pause_audio_settings.milo)
       (focus gs_stereo.btn)
       (heading "HUD")
-      (rows
-         (
-            (hud_mode.btn none hud_mode hud_mode.val)
-            (hud_judge.btn hud_judge.chk judgements none)
-            (hud_ms.btn hud_ms.chk judgement_ms none)
-         )
+      (rows ())
+      ; The leaderboard ladder's too in a song that has it (run_overlay.dta).
+      (pick_rows
+         {set [rows]
+            {if_else {&& {== {gamecfg get mode} quickplay} {ghc_signed_in}}
+               (
+                  (hud_mode.btn none hud_mode hud_mode.val)
+                  (hud_judge.btn hud_judge.chk judgements none)
+                  (hud_ms.btn hud_ms.chk judgement_ms none)
+                  (hud_ladder.btn none ladder hud_ladder.val)
+                  (hud_pin.btn hud_pin.chk ladder_pin_best none)
+               )
+               (
+                  (hud_mode.btn none hud_mode hud_mode.val)
+                  (hud_judge.btn hud_judge.chk judgements none)
+                  (hud_ms.btn hud_ms.chk judgement_ms none)
+               )
+            }
+         }
       )
       GHC_LIST_HANDLERS
    )

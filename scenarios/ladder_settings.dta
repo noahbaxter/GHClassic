@@ -1,6 +1,6 @@
 ; LADDER stepped in a song: gone at once and back. It is up on full, as a new
-; settings file has it. Its rows are on the profile's menu, LEADERBOARDS
-; (profile_signin_discord.dta).
+; settings file has it. Its rows are on the profile's menu, HUD
+; (profile_signin_discord.dta), and the pause menu's (hud_ladder_rows.dta).
 #include common/first_boot.dta
 {run_overlay on}
 {leaderboards stand_in_percent 25}

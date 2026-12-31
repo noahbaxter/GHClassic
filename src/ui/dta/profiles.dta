@@ -424,8 +424,8 @@
          }
          {if {< [seat] 0} {$this join}}
          {if {ghc_on_screen ghc_signin_screen} {ghc_signin_screen watch}}
-         ; A sign-in moving on: its row and the ladder's under it, the podium
-         ; and the name, which the service can change.
+         ; A sign-in moving on: its row, HUD's ladder rows, the podium and the
+         ; name, which the service can change.
          {if {&& [poster] {>= [seat] 0} {!= {ghc_profile signin_version} [signin_seen]}}
             {set [signin_seen] {ghc_profile signin_version}}
             {set [rows] {$this rows_of [page]}}
@@ -452,9 +452,9 @@
       ; light and stickers, so the screen stays where it is. The profile's
       ; name barred across the face's eyes, the seat's ring on its emblem,
       ; then its rows: PROFILE, to switch, rename or delete it; LEADERBOARDS, the
-      ; sign-in and the ladder; HIGHWAY, the profile's colors, notes,
-      ; note speed and highway length (fret_colors.dta); HUD; then DROP OUT,
-      ; signing out and freeing the
+      ; sign-in; HIGHWAY, the profile's colors, notes, note speed and highway
+      ; length (fret_colors.dta); HUD, with the leaderboard ladder's rows once
+      ; signed in; then DROP OUT, signing out and freeing the
       ; seat, P2 moving up for P1, the last one out back to the splash. This
       ; panel works them, from the seat's controller alone.
       (poster FALSE)
@@ -467,7 +467,7 @@
       ; picked one's scale. PROFILE, LEADERBOARDS and HUD each turn them to
       ; their own ([page]), under that row as their header and [title_gap]
       ; further down, and red turns them back. A guest has only the list to
-      ; go to; LEADERBOARDS' are the sign-in alone until signed in.
+      ; go to.
       (page none)
       (rows_of
          ($page)
@@ -477,16 +477,18 @@
                   (ghc_profile_page ghc_profile_switch ghc_rename ghc_delete)
                   (ghc_profile_page ghc_profile_switch)}
             )
-            (ghc_profile_board
+            (ghc_profile_board (ghc_profile_board board_signin))
+            (ghc_profile_hud
                {if_else {ghc_profile signed_in [seat]}
-                  (ghc_profile_board board_signin ladder ladder_pin_best)
-                  (ghc_profile_board board_signin)}
+                  (ghc_profile_hud hud_mode judgements judgement_ms ladder ladder_pin_best)
+                  (ghc_profile_hud hud_mode judgements judgement_ms)}
             )
-            (ghc_profile_hud (ghc_profile_hud hud_mode judgements judgement_ms))
             [main_rows]
          }
       )
       (main_rows (ghc_profile_page ghc_profile_board ghc_profile_frets ghc_profile_hud ghc_profile_drop))
+      ; The longest of them, HUD's with its header.
+      (most_rows 6)
       (title_gap 18)
       ; The header's width, and its rule's height from the first row's.
       (head_wide 255)
@@ -495,7 +497,8 @@
       (rows ())
       (on_page {!= [page] none})
       (row_top -12)
-      (row_pitch -28)
+      ; Closer when all of them are up, the last clear of the seat's emblem.
+      (row_pitch {if_else {== {size [rows]} [most_rows]} -24 -28})
       (row_size 0.75)
       (row_focus 1.12)
       ; The picked row.
@@ -603,7 +606,7 @@
             {set $labels ()}
             {resize $labels 0}
             {push_back $labels ghc_name.lbl}
-            {foreach_int $i 0 5 {push_back $labels {sprint "ghc_row" $i ".lbl"}}}
+            {foreach_int $i 0 [most_rows] {push_back $labels {sprint "ghc_row" $i ".lbl"}}}
             ; The bar: a strip of the poster's black (ui/players.cpp's
             ; ghc_poster_black), opaque, neither tested against nor written
             ; to the depth buffer, so the name drawn after it shows over it.
@@ -643,7 +646,7 @@
             }
             {if {!= [rows_group] $group} {{$this loaded_dir} sync_objects}}
             {set [rows_group] $group}
-            {foreach_int $k 0 5
+            {foreach_int $k 0 [most_rows]
                {{$this find {sprint "ghc_row" $k ".lbl"}} set trans_parent $group}
             }
          }
@@ -661,7 +664,7 @@
       ; The rows as they stand, under the title. A page's first is its header, [head_lift] up, at the
       ; size LEADERBOARDS is [head_wide] across, with a rule that wide under it.
       (show_rows
-         {foreach_int $k 0 5
+         {foreach_int $k 0 [most_rows]
             {do
                ($l {$this find {sprint "ghc_row" $k ".lbl"}})
                ($on {< $k {size [rows]}})

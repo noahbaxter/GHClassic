@@ -125,8 +125,10 @@
    (picking none)
    (picked_at 0)
    (lists ($key)
-      {find_elem (msaa render_scale high_detail lighting perf_overlay frame_rate_cap gh1_band_shadows hud_mode) $key}
+      {find_elem (msaa render_scale high_detail lighting perf_overlay frame_rate_cap gh1_band_shadows hud_mode ladder) $key}
    )
+   ; Before its rows are made, for a page whose rows change ([rows] set).
+   (pick_rows)
    (title {if_else {$this find vs_title.lbl FALSE} vs_title.lbl gs_title.lbl})
    (in_song {find_elem (pause_video_settings_panel pause_hud_panel ghc_practice_options_panel) {$this name}})
    ; The scene's row and box every other is a copy of: Video Settings' own,
@@ -149,6 +151,7 @@
          }
       }
       {{$this find {$this title}} set_localized {$this get heading}}
+      {$this pick_rows}
       {$this make}
       ; Before any row is placed: they hang from the title it moves.
       {if {&& [gh1_look] {$this in_song} {!= {$this name} pause_hud_panel}}
@@ -321,7 +324,7 @@
    (title_z 0)
    (aside
       {do
-         ($x 0) ($y 0) ($z 0) ($ty 0)
+         ($x 0) ($y 0) ($z 0) ($ty 0) ($more 0)
          ($view {$this find ghc_rows.grp})
          ($wide {== {rnd aspect} kWidescreenAspect})
          ($two {game multiplayer})
@@ -351,8 +354,10 @@
             {{$this loaded_dir} sync_objects}
          }
          {$view get_local_pos $x $y $z}
-         {$view set_local_pos {'+' [title_x] $dx} $y {'+' [title_z] {if_else $two 40 22}}}
-         {ghc_box_put $this gs_side_bg -105 2 -55 210 190 8 8}
+         ; Past three rows it grows, up as far as down.
+         {set $more {'*' {elem {$this look} 0} {'-' {size [rows]} 3}}}
+         {$view set_local_pos {'+' [title_x] $dx} $y {'+' [title_z] {'+' {if_else $two 40 22} {/ $more 2.0}}}}
+         {ghc_box_put $this gs_side_bg -105 2 {'-' -55 {/ $more 2.0}} 210 {'+' 190 $more} 8 8}
          {ghc_box_show $this gs_side_bg TRUE}
       }
    )
