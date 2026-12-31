@@ -1,0 +1,13 @@
+; late_hits_once under GH1's note engine, around its own late edge.
+(needs gh1)
+#include common/first_boot.dta
+{note_engine set gh1}
+(expect {note_engine} gh1)
+{latency set audio -60}
+{latency set video 0}
+{ghc_bot_live jitter 25}
+#include common/timing_start.dta
+(wait_screen endgame_screen 300)
+(expect {ghc_play count twice} 0)
+(expect {- {+ {ghc_play count hit} {ghc_play count pass}} {ghc_play gems}} 0)
+(quit)

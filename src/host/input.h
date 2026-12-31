@@ -27,6 +27,7 @@ namespace gh2
         static constexpr uint32_t kChanges = 32;
         std::array<Change, kChanges> changes{};
         uint32_t changeCount = 0;
+        uint64_t polledNs = 0; // the last poll: no change to come is stamped before it
         // --timing: the last poll that saw a button go down, counted, with
         // the OS's time for the press (0 if it gave none) and the poll's.
         uint32_t pressCount = 0;

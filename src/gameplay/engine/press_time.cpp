@@ -29,6 +29,7 @@ namespace gh2::press_time
 
         const Addresses *s_addresses = nullptr;
         uint64_t s_frame = 0;
+        bool s_atPress = false; // passes run for a press, not the frame
 
         struct SameFrame
         {
@@ -92,14 +93,15 @@ namespace gh2::press_time
             const uint32_t chordWas = load<uint32_t>(rdram, watcher.address + kChordDoneMs);
 
             store<float>(rdram, matcher + kNow, ms);
-            // A press past the frame's clock (after a hitch) passes the gems
-            // whose windows closed before it first, or it would aim at one.
-            if (ms > now)
+            // The gems whose windows closed before the press pass first, or it
+            // would aim at one: the frame's check may have stopped short of it.
             {
                 const EntryArgs args(ctx);
                 const uint32_t returnTo = GPR_U32(ctx, 31);
                 ctx->f[12] = ms;
+                s_atPress = true;
                 runtime->callGuestFunction(rdram, ctx, s_addresses->trackWatcherCheckForPasses, {watcher.address});
+                s_atPress = false;
                 args.restore(ctx);
                 SET_GPR_U32(ctx, 31, returnTo);
             }
@@ -133,20 +135,20 @@ namespace gh2::press_time
             inline static PS2Runtime::RecompiledFunction s_original = nullptr;
         };
 
-        // CheckForPasses(float ms), held back to a press the game has yet to read.
+        // CheckForPasses(float ms), held back to where every press is known.
         PS2Runtime::RecompiledFunction s_checkForPasses = nullptr;
         void checkForPasses(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const GuitarTrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
-            if (on)
+            if (on && !s_atPress)
             {
                 const bool guitar = watcher.vtable() == s_addresses->guitarWatcherVtable;
                 uint16_t bits = guitar ? static_cast<uint16_t>(pad::kUp | pad::kDown) : 0u;
                 for (int slot = 0; slot < 5; ++slot)
                     bits |= guitar ? pad::kGuitarFrets[slot] : kJoypadFrets[slot];
-                const float first = unreadPressMs(watcher.player(), bits);
-                if (!std::isnan(first))
-                    ctx->f[12] = std::min(ctx->f[12], first);
+                const float known = pressesKnownMs(watcher.player(), bits, ctx->f[12]);
+                if (!std::isnan(known))
+                    ctx->f[12] = std::min(ctx->f[12], known);
             }
             s_checkForPasses(rdram, ctx, runtime);
         }

@@ -27,10 +27,10 @@ namespace gh2
     // port's last read, else NaN. A replaying run gives the log's.
     float pressMs(int port, uint16_t bit);
 
-    // The song clock's ms of the first press on `bits` not yet read, else NaN.
-    // Game thread. A replaying run gives the log's, for the frame's calls
-    // before its read.
-    float unreadPressMs(int port, uint16_t bits);
+    // The song clock's ms no press on `bits` still to be read comes before,
+    // where that is earlier than the frame's `now`, else NaN. Game thread. A
+    // replaying run gives the log's, for the frame's calls before its read.
+    float pressesKnownMs(int port, uint16_t bits, float now);
 
     // Every seat's buttons held now, a scripted run's too.
     uint16_t buttonsDown();

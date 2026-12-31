@@ -178,7 +178,7 @@ namespace gh2
         return std::isnan(ms) ? ms : ms + clockShiftMs();
     }
 
-    float unreadPressMs(int port, uint16_t bits)
+    float pressesKnownMs(int port, uint16_t bits, float now)
     {
         float first = std::numeric_limits<float>::quiet_NaN();
         if (port < 0 || port >= kSeats)
@@ -194,8 +194,14 @@ namespace gh2
                 first = std::fmin(first, songMs(change.ns));
             shown = change.pressed;
         }
+        // The frame's clock runs ahead of the presses', so one still to come
+        // before the read can be earlier than the frame.
+        constexpr float kMostMs = 50.0f; // passes wait no longer than this
         if (!std::isnan(first))
             first += clockShiftMs();
+        const float polled = songMs(pad.polledNs) + clockShiftMs();
+        if (polled < now)
+            first = std::fmin(first, std::max(polled, now - kMostMs));
         run_log::unread(port, first);
         return first;
     }

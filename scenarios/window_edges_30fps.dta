@@ -1,0 +1,10 @@
+; window_edges at 30 frames a second, each up to 33 ms from the presses.
+(songs songs_window)
+#include common/first_boot.dta
+{video set frame_rate_cap 30}
+(device guitar)
+(press down guitar)
+(expect {seat_has 0 guitar} 1)
+{set $seed 3}
+{set $device guitar}
+#include common/window_edges.dta

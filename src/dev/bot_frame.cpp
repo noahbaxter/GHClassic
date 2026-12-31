@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -59,6 +60,9 @@ namespace gh2::bot_frame
         uint32_t s_player = 0u;      // the Player the last hit, miss or pass went to
         int s_hits = 0, s_misses = 0, s_passes = 0; // Player::Hit, Miss and Pass calls this song
         bool s_starOn = false;       // its star power, as last logged
+        using Judged = std::map<int, std::pair<int, float>>;
+        std::map<uint32_t, Judged> s_judged; // the gems each Player has hit or passed: which, and when
+        int s_twice = 0;                     // gems hit and passed both, or either twice, any player's this launch
 
         GuitarTrackWatcherImpl watcher(uint8_t *rdram)
         {
@@ -253,6 +257,11 @@ namespace gh2::bot_frame
         void onPoll(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const BeatMatcher matcher(rdram, GPR_U32(ctx, 4));
+            // Back in time: a restart, a practice loop, another song.
+            static float s_polled = 0.0f;
+            if (matcher.now() < s_polled - 100.0f)
+                s_judged.clear();
+            s_polled = matcher.now();
             const GuitarTrackWatcherImpl track(rdram, matcher.swingWatcher());
             if (!track.address || track.vtable() != s_addresses->guitarWatcherVtable || track.player() != 0)
                 return;
@@ -305,6 +314,18 @@ namespace gh2::bot_frame
         void onPlayerEvent(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
             static constexpr const char *kNames[] = {"hit", "miss", "pass", "star missorpass"};
+            if (Kind == 0 || Kind == 2)
+            {
+                Judged &judged = s_judged[GPR_U32(ctx, 4)];
+                const int gem = static_cast<int32_t>(GPR_U32(ctx, 5));
+                const std::pair<int, float> now{Kind, ctx->f[12]};
+                if (const auto [was, first] = judged.emplace(gem, now); !first)
+                {
+                    ++s_twice;
+                    std::cerr << "[play] gem " << gem << " judged twice: " << kNames[was->second.first] << " at "
+                              << was->second.second << " ms, " << kNames[Kind] << " at " << now.second << " ms" << std::endl;
+                }
+            }
             if (!s_matcher)
                 return;
             if (Kind < 3)
@@ -450,7 +471,7 @@ namespace gh2::bot_frame
             if (op == "count")
             {
                 const std::string what = call.symbol(2);
-                return integer(what == "hit" ? s_hits : what == "miss" ? s_misses : s_passes);
+                return integer(what == "hit" ? s_hits : what == "miss" ? s_misses : what == "twice" ? s_twice : s_passes);
             }
             if (op == "star")
             {

@@ -1,0 +1,30 @@
+; late_hits_once for both players of co-op at once.
+#include common/first_boot.dta
+{latency set audio -60}
+{latency set video 0}
+{ghc_bot_live jitter 25}
+(device guitar)
+(device guitar2)
+(press start guitar)
+{ui goto_screen multi_screen}
+(wait_screen multi_screen)
+(press start guitar2)
+(wait 0.5)
+(expect {seat_has 1 guitar2} 1)
+{no_fail 1}
+{gamecfg set mode multi_coop}
+{game set_num_players 2}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 1} set_difficulty expert}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(wait_until {> {taskmgr seconds} 1} 60)
+{ghc_bot_live guitar 0}
+{ghc_bot_live guitar2 1}
+(wait 150)
+; Both players' together.
+(expect {> {ghc_play count hit} 300} 1)
+(expect {> {ghc_play count pass} 20} 1)
+(expect {ghc_play count twice} 0)
+(quit)

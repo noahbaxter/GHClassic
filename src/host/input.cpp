@@ -479,6 +479,7 @@ namespace gh2
         {
             pads[seat].changes = s_pads[seat].changes;
             pads[seat].changeCount = s_pads[seat].changeCount;
+            pads[seat].polledNs = polledNs;
             if (pads[seat].pressed != s_pads[seat].pressed)
                 pads[seat].changes[pads[seat].changeCount++ % HostPad::kChanges] = {changedNs, pads[seat].pressed};
         }

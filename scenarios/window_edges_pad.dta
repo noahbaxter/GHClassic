@@ -1,0 +1,9 @@
+; window_edges on a gamepad.
+(songs songs_window)
+#include common/first_boot.dta
+(device pad)
+(press down pad)
+(expect {seat_has 0 pad} 1)
+{set $seed 4}
+{set $device pad}
+#include common/window_edges.dta
