@@ -15,6 +15,7 @@
 #include "gh1/scene.h"
 #include "gh2x/models.h"
 #include "guest.h"
+#include "hook.h"
 #include "milo/milo.h"
 #include "script.h"
 
@@ -38,6 +39,7 @@ namespace gh2
     namespace
     {
         constexpr uint32_t kProviderText = 0x3773d0u;
+        constexpr uint32_t kListDraw = 0x208ca8u; // UIList::DrawShowing(DrawType)
         constexpr uint32_t kProviderData = 4u; // DataProvider's DataArray
 
         // The 360's two scenes the board is drawn from, shipped apart from
@@ -52,6 +54,7 @@ namespace gh2
             " (highlight (normal 0.1 0.1 0.1) (focused 0.1 0.1 0.1) (disabled 0.5 0.5 0.5) (selecting 1 0 0)))";
 
         PS2Runtime::RecompiledFunction s_text = nullptr;
+        PS2Runtime::RecompiledFunction s_drawList = nullptr;
 
         // The list's rows: a DataArray as long as the list, which is how
         // DataProvider counts them, and each row's columns as Symbols.
@@ -635,6 +638,38 @@ namespace gh2
             ctx->pc = GPR_U32(ctx, 31);
         }
 
+        // UIList::DrawShowing: a row going by fades its columns' pens
+        // (ListElement::Draw, 0x20b8e0), the ones the page's own labels are
+        // written in, so the board's are left solid.
+        void drawList(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            constexpr uint32_t kProvider = 0x178u, kRows = 0x204u, kSlots = 0xc0u, kSlotMat = 0x20u, kMatAlpha = 0x3cu,
+                               kMatDirty = 0x11cu;
+            const uint32_t list = GPR_U32(ctx, 4);
+            callOriginal(rdram, ctx, runtime, kListDraw, s_drawList);
+            const uint32_t provider = load<uint32_t>(rdram, list + kProvider);
+            const uint32_t rows = load<uint32_t>(rdram, list + kRows);
+            if (s_array == 0u || provider == 0u || load<uint32_t>(rdram, provider + kProviderData) != s_array ||
+                rows == load<uint32_t>(rdram, list + kRows + 4u))
+                return;
+            const uint32_t back = GPR_U32(ctx, 31);
+            // Every row's are the same pens: the first one's columns.
+            const uint32_t row = load<uint32_t>(rdram, rows);
+            for (uint32_t at = load<uint32_t>(rdram, row + kSlots); at != load<uint32_t>(rdram, row + kSlots + 4u); at += 4u)
+            {
+                const uint32_t slot = load<uint32_t>(rdram, at), entry = load<uint32_t>(rdram, slot) + kSlotMat;
+                const uint32_t self = slot + static_cast<uint32_t>(int{load<int16_t>(rdram, entry)});
+                const auto mat = static_cast<uint32_t>(
+                    runtime->callGuestFunction(rdram, ctx, load<uint32_t>(rdram, entry + 4u), {self}));
+                if (mat == 0u)
+                    continue;
+                store<float>(rdram, mat + kMatAlpha, 1.0f);
+                store<uint32_t>(rdram, mat + kMatDirty, load<uint32_t>(rdram, mat + kMatDirty) | 1u);
+            }
+            SET_GPR_U32(ctx, 31, back);
+            ctx->pc = back;
+        }
+
         dtb::Node *listTypes(dtb::Node &root)
         {
             auto *list = const_cast<dtb::Node *>(dtb::find(root, "UIList"));
@@ -745,5 +780,6 @@ namespace gh2
         script::patchUi(kLeaderboardsDta);
         s_text = runtime.lookupFunction(kProviderText);
         runtime.replaceFunction(kProviderText, &text);
+        replaceKeeping(runtime, kListDraw, drawList, s_drawList);
     }
 }
