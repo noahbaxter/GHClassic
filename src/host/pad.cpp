@@ -144,8 +144,6 @@ namespace gh2
                     if (!std::isnan(ms))
                         run_log::press(port, bit, ms + clockShiftMs());
                 }
-                if (port == 0)
-                    run_overlay::pad(pressed);
                 ps2_stubs::setPadOverrideState(static_cast<uint16_t>(~pressed), lx, ly, rx, ry);
                 ps2_stubs::scePadRead(rdram, ctx, runtime);
             }

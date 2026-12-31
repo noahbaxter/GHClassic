@@ -5,9 +5,8 @@
 ; above you (with ladder_pin_best, your saved best over a divider and 3) and
 ; you, climbing as you score. The ladder setting minimal shrinks it to your
 ; row alone. It all hides with the meters.
-; Under the meter, in the screen's space, each input's count, lit while
-; held. A pause from the first note to the end of the last voids the run:
-; the other runs go, and your row says so.
+; A pause from the first note to the end of the last voids the run: the
+; other runs go, and your row says so.
 
 ; The ladder in the score meter's space: x right from its middle, y away,
 ; z up. Its left side and width, inside the meter's top corners, and how
@@ -19,15 +18,6 @@
 {set $ro_row_h 56}
 ; Whether your row says why the run is void.
 {set $ro_void FALSE}
-
-; The inputs in the HUD's screen units, the screen's middle 0, z up.
-{set $ro_x -395}
-{set $ro_inputs_z -250}
-{set $ro_input_w 21}
-{set $ro_input_gap 22.5}
-{set $ro_input_colors
-   ((0.1 0.75 0.2) (0.85 0.12 0.12) (0.92 0.8 0.1) (0.15 0.35 0.95) (0.95 0.5 0.08) (0.7 0.7 0.75) (0.7 0.7 0.75))
-}
 
 ; Rows 0 to 7 are other runs (7 your saved best pinned), 8 yours.
 {set $ro_rows 9}
@@ -97,19 +87,13 @@
    {if {== {player0 current_streak} $f_gems} {run_overlay_popup run_overlay_full_combo cheat}}
 }
 
-; $j_obj, which hangs from $j_root, into the Group that draws it: the
-; ladder's into the score meter's, each after the ladder's last and all
-; before the meter's own, so the meter draws over the ladder's foot; the
-; inputs' at the end of the rock meter's.
+; $j_obj into the Group that draws it, the score meter's, each after the
+; ladder's last and all before the meter's own, so the meter draws over the
+; ladder's foot.
 {set $ro_joined 0}
-{func run_overlay_join ($j_obj $j_root)
-   {if_else {== $j_root ro_root.view}
-      {do
-         {{hud find hud1_score_meter0.view} insert (objects $ro_joined) $j_obj}
-         {set $ro_joined {'+' $ro_joined 1}}
-      }
-      {{hud find hud1_rock_meter.view} insert (objects {{hud find hud1_rock_meter.view} size (objects)}) $j_obj}
-   }
+{func run_overlay_join ($j_obj)
+   {{hud find hud1_score_meter0.view} insert (objects $ro_joined) $j_obj}
+   {set $ro_joined {'+' $ro_joined 1}}
 }
 
 ; A label hung from root $l_root, in font $l_font. The labels' rokk
@@ -125,14 +109,14 @@
       {$l set width 300}
       {$l set draw_order 1}
       {$l set color {pack_color 1 1 1}}
-      {run_overlay_join $l $l_root}
+      {run_overlay_join $l}
    }
 }
 
 {func run_overlay_box ($x_name $x_order $x_root)
    {ghc_box_make hud $x_name {hud find $x_root} $x_order}
    {foreach $part ("_mid.mesh" "_left.mesh" "_right.mesh")
-      {run_overlay_join {hud find {sprint $x_name $part}} $x_root}
+      {run_overlay_join {hud find {sprint $x_name $part}}}
    }
 }
 
@@ -156,7 +140,7 @@
       {{hud find $mesh} set_local_rot 0 0 0}
       {{hud find $mesh} set draw_order 1}
       {{hud find $mesh} set_showing FALSE}
-      {run_overlay_join {hud find $mesh} ro_root.view}
+      {run_overlay_join {hud find $mesh}}
    }
 }
 
@@ -166,7 +150,6 @@
       {new {{hud find hud1_rock_meter.view} class_name} ro_root.view}
       {{hud find ro_root.view} set trans_parent {{hud find BandStreakDisplay1} get trans_parent}}
       {{hud find ro_root.view} set_local_pos 0 $ro_y 0}
-      {new {{hud find hud1_rock_meter.view} class_name} ro_screen.view}
       ; The divider, a dark line over a lit one.
       {run_overlay_box ro_div_dark -5 ro_root.view}
       {run_overlay_box ro_div_lit -5 ro_root.view}
@@ -183,7 +166,7 @@
             ; Drawn in order as the rest, not by depth: its face stands
             ; toward the viewer, and the meter would draw behind it.
             {{hud find {sprint "ro_frame" $i ".mat"}} set z_mode 3}
-            {run_overlay_join $frame ro_root.view}
+            {run_overlay_join $frame}
             {run_overlay_box {sprint "ro_well" $i} {if_else $mine -1.9 -2.9} ro_root.view}
             {foreach $part (".mat" "_end.mat")
                {{hud find {sprint "ro_well" $i $part}} set z_mode 1}
@@ -194,29 +177,11 @@
             {run_overlay_crown {sprint "ro_crown" $i}}
          }
       }
-      {foreach_int $i 0 7
-         {run_overlay_box {sprint "ro_in" $i} -2 ro_screen.view}
-         {run_overlay_label {sprint "ro_count" $i ".lbl"} 9 34 ro_screen.view helveticablack}
-      }
       {{hud loaded_dir} sync_objects}
    }
    {ghc_box_color hud ro_div_dark 0 0 0 1}
    {ghc_box_color hud ro_div_lit 0.42 0.42 0.45 1}
    {run_overlay_clear}
-   {foreach_int $i 0 7
-      {do
-         ($x {'+' $ro_x {'*' $i $ro_input_gap}})
-         ($c {elem $ro_input_colors $i})
-         ($box {sprint "ro_in" $i})
-         ($l {hud find {sprint "ro_count" $i ".lbl"}})
-         {ghc_box_put hud $box $x 0 $ro_inputs_z $ro_input_w 24 3 3}
-         {ghc_box_color hud $box {elem $c 0} {elem $c 1} {elem $c 2} 0.35}
-         {ghc_box_show hud $box TRUE}
-         {$l set_local_pos {'+' $x {/ $ro_input_w 2}} -0.2 $ro_inputs_z}
-         {$l set_localized_text "0"}
-         {$l set_showing TRUE}
-      }
-   }
 }
 
 ; The divider at $d_z, $d_alpha of the way in.
@@ -354,14 +319,6 @@
    }
 }
 
-{func run_overlay_input ($n_i $n_count $n_held)
-   {do
-      ($c {elem $ro_input_colors $n_i})
-      {ghc_box_color hud {sprint "ro_in" $n_i} {elem $c 0} {elem $c 1} {elem $c 2} {if_else $n_held 1 0.35}}
-      {{hud find {sprint "ro_count" $n_i ".lbl"}} set_localized_text {sprintf "%d" $n_count}}
-   }
-}
-
 ; Your row's purple $l_lit of the way to a bright one: a pass's flash, on
 ; the minimal ladder.
 {func run_overlay_flash ($l_lit)
@@ -381,8 +338,4 @@
 ; With the HUD's meters, shown or hidden.
 {func run_overlay_meters ($v_on)
    {if {! $v_on} {run_overlay_clear}}
-   {foreach_int $i 0 7
-      {ghc_box_show hud {sprint "ro_in" $i} $v_on}
-      {{hud find {sprint "ro_count" $i ".lbl"}} set_showing $v_on}
-   }
 }

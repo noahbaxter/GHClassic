@@ -8,7 +8,6 @@
 #include "guest.h"
 #include "guest/beatmatch.h"
 #include "hook.h"
-#include "host/bindings.h"
 #include "milo/milo.h"
 #include "milo/objects.h"
 #include "online/board_client.h"
@@ -42,9 +41,6 @@ namespace gh2::run_overlay
         using TimePoint = ps2x::host_clock::Clock::time_point;
         using Seconds = std::chrono::duration<float>;
 
-        // Frets, then strum up and down.
-        constexpr std::array<input::Action, 7> kInputs = {input::kGreen, input::kRed,     input::kYellow, input::kBlue,
-                                                          input::kOrange, input::kStrumUp, input::kStrumDown};
         // The ladder's rows (run_overlay_row): #1's, six more for whoever
         // is near you, your saved best's when pinned, and yours, drawn over
         // theirs as you pass them.
@@ -104,12 +100,6 @@ namespace gh2::run_overlay
         std::atomic<int> s_gems{0};
         std::atomic<float> s_lastJudged{-1.0f};
         bool s_newBestShown = false, s_fullComboAsked = false;
-        // Port 0's buttons down now, at the read before, and each input's presses.
-        std::atomic<uint16_t> s_held{0u};
-        uint16_t s_last = 0u;
-        std::array<std::atomic<uint32_t>, 7> s_counts{};
-        std::array<uint32_t, 7> s_shownCounts{};
-        uint16_t s_shownHeld = 0xffffu;
 
         // {run_overlay wanted}                  whether this player gets it
         // {run_overlay board <song> <difficulty> <its parts, words> <the one played>}
@@ -119,7 +109,6 @@ namespace gh2::run_overlay
         // {run_overlay force_place <place>}
         // {run_overlay void <why>}
         // {run_overlay place|size|voided|notes_over}
-        // {run_overlay count <input>}
         script::Node command(const script::Call &call)
         {
             const std::string op = call.symbol(1);
@@ -147,8 +136,6 @@ namespace gh2::run_overlay
             else if (op == "wanted")
                 return {(s_signedIn || board_client::signedIn(save::seatProfile(0))) && !run_log::replaying() ? 1u : 0u,
                         script::kInt};
-            else if (op == "count")
-                return {s_counts[std::min<size_t>(static_cast<size_t>(call.number(2)), 6u)].load(), script::kInt};
             return {};
         }
 
@@ -432,10 +419,6 @@ namespace gh2::run_overlay
             s_gems = 0;
             s_lastJudged = -1.0f;
             s_newBestShown = s_fullComboAsked = false;
-            s_shownHeld = 0xffffu;
-            s_shownCounts.fill(0xffffffffu);
-            for (auto &count : s_counts)
-                count = 0u;
             s_rows.fill({{}, -1e6f, 0.0f, false});
             s_dividerShown.clear();
             s_scrolling = s_opened = false;
@@ -489,23 +472,6 @@ namespace gh2::run_overlay
             }
         }
 
-        void inputs(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
-        {
-            const uint16_t held = s_held.load();
-            for (size_t i = 0u; i < kInputs.size(); ++i)
-            {
-                const uint16_t bit = input::kActions[kInputs[i]].button;
-                const uint32_t count = s_counts[i].load();
-                if (count == s_shownCounts[i] && (held & bit) == (s_shownHeld & bit))
-                    continue;
-                s_shownCounts[i] = count;
-                script::run(rdram, ctx, runtime,
-                            "{run_overlay_input " + std::to_string(i) + " " + std::to_string(count) +
-                                ((held & bit) ? " TRUE}" : " FALSE}"));
-            }
-            s_shownHeld = held;
-        }
-
         // Every row and the divider drawn afresh when they next show.
         void forgetDrawn()
         {
@@ -524,7 +490,7 @@ namespace gh2::run_overlay
                 return;
             const uint32_t score = GPR_U32(ctx, 5);
             takeBoard();
-            // The ladder setting off, the popups and the inputs still show.
+            // The ladder setting off, the popups still show.
             if (s_meters && settings::get(settings::kLadder) != settings::kLadderOff)
                 ladder(rdram, ctx, runtime, score);
             else if (s_meters && std::any_of(s_rows.begin(), s_rows.end(), [](const Shown &row) { return row.on; }))
@@ -534,7 +500,6 @@ namespace gh2::run_overlay
                 script::run(rdram, ctx, runtime, "{run_overlay_clear}");
             }
             popups(rdram, ctx, runtime, score);
-            inputs(rdram, ctx, runtime);
             args.restore(ctx);
         }
 
@@ -730,16 +695,6 @@ namespace gh2::run_overlay
     {
         if (!std::exchange(s_void, true))
             s_voidWhy = why;
-    }
-
-    void pad(uint16_t pressed)
-    {
-        const uint16_t went = static_cast<uint16_t>(pressed & ~s_last);
-        s_last = pressed;
-        s_held = pressed;
-        for (size_t i = 0u; i < kInputs.size(); ++i)
-            if (went & input::kActions[kInputs[i]].button)
-                ++s_counts[i];
     }
 
     void screen(const std::string &name)
