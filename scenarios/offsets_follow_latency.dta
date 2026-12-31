@@ -1,0 +1,27 @@
+; The hit offsets go by the Audio setting, changed mid-song: a bot that
+; strums each note as its music is mixed is early by all of it. Video moves
+; the picture alone.
+#include common/first_boot.dta
+{latency set audio 0}
+{latency set video 0}
+#include common/timing_start.dta
+(wait 3)
+{ghc_judgements start 1 0}
+(wait 8)
+(expect {ghc_judgements offset} 0 25)
+{latency set audio 30}
+(wait 1)
+{ghc_judgements start 1 0}
+(wait 8)
+(expect {ghc_judgements offset} -300 25)
+{latency set audio 15}
+(wait 1)
+{ghc_judgements start 1 0}
+(wait 8)
+(expect {ghc_judgements offset} -150 25)
+{latency set video 60}
+(wait 4)
+{ghc_judgements start 1 0}
+(wait 8)
+(expect {ghc_judgements offset} -150 25)
+(quit)
