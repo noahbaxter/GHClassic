@@ -27,6 +27,11 @@
 (press green)
 (wait_screen complete_screen 20)
 (wait 1)
+; Its help bar has red's.
+(shot final_menu)
+(press down)
+(wait 0.5)
+(shot final_menu_moved)
 (press red)
 (wait_screen ghc_board_after_screen 20)
 (wait 1)

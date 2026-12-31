@@ -56,6 +56,8 @@
 //   {ghc_play count hit|miss|pass}    those calls so far this song; each is
 //                                     logged with its gem and time, as is
 //                                     StarPower::MissOrPass's
+//   {ghc_play count twice}            gems any player's hit or pass was called
+//                                     for again, this launch; always 0
 //   {ghc_play star energy|state|on}   player 0's star power meter, phrase
 //                                     state (0 none, 1 missed, 2 in, 3 won),
 //                                     and whether it is on

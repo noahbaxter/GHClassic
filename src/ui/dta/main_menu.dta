@@ -112,6 +112,8 @@
          }
       )
       (SELECT_START_MSG
+         ; The hub's guitar is only quickplay's (ghc_preshow_preload).
+         {if {!= $component main_quickspin.btn} {game set_guitar_index 0}}
          {switch $component
             (main_career.btn
                {gamecfg set mode career}
@@ -142,9 +144,11 @@
             ; second; then a moment on black. The music fades on its own
             ; (MetaMusic::Stop ramps it down over a second), not through the
             ; fade's fade_synth, which would take the select sound with it.
-            ; The help bar draws over the fade, so it goes.
+            ; The help bar draws over the fade, so it goes, and the players'
+            ; bar along the top with it.
             (quit.btn
                {helpbar set_display ()}
+               {ghc_players_panel set_showing FALSE}
                {fade_panel start_fade 1 (color 0 0 0) (fade_synth FALSE) (fade_out TRUE)}
                {meta_music stop}
                {script_task (units kTaskUISeconds) (delay 1.2) (script {quit_app})}
@@ -234,6 +238,8 @@
          {set $ghc_practice_from FALSE}
          ; Song speed is quickplay's and practice's alone.
          {song_speed set 100}
+         ; A search of the custom songs is over (shared/search.dta).
+         {search_box clear}
          {$this ghc_help}
          ; A controller's Start joins (profiles.dta).
          {ghc_profile joins 1}

@@ -1,0 +1,77 @@
+; Mute on miss, stems by default: missed notes leave a custom song of one
+; stem heard, on ON silence it, and on OFF leave even GH2's own song's guitar
+; heard, which STEMS silences. Audio Settings steps through the three.
+(songs songs)
+#include common/first_boot.dta
+(expect {miss_mute} STEMS)
+{ui goto_screen audio_settings_screen}
+(wait_screen audio_settings_screen)
+(wait 1)
+(press up)
+(press up)
+(expect {audio_settings_screen focus_name} miss.btn)
+(shot menu_stems)
+(press green)
+(expect {miss_mute} ON)
+(wait 0.3)
+(shot menu_on)
+(press green)
+(expect {miss_mute} OFF)
+(press green)
+(expect {miss_mute} STEMS)
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+
+{gamecfg set mode quickplay}
+{setlist select custom}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+(press green)
+(wait_screen qp_diff_screen)
+(wait 1)
+{{game get_player_config 0} set autoplay FALSE}
+(press green)
+(wait_screen game_screen 60)
+(expect {custom ours {game get_song}} 1)
+(wait_until {> {ghc_play gems} 0})
+{ghc_play play 0 1}
+(wait_until {>= {ghc_play count pass} 1} 60)
+(wait 0.05)
+(expect {> {song_volume 2} 0} 1)
+{miss_mute next}
+(wait_until {>= {ghc_play count pass} 2} 60)
+(wait 0.05)
+(expect {song_volume 2} 0)
+(press start)
+(wait_screen pause_screen 20)
+(wait 1)
+{ui goto_screen pause_audio_settings_screen}
+(wait_screen pause_audio_settings_screen)
+(wait 1)
+(shot paused_on)
+{meta_loading_nosave_goto main_screen}
+(wait_screen main_screen 60)
+
+{miss_mute next}
+{miss_mute next}
+(expect {miss_mute} STEMS)
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+{ghc_play play 0 1}
+{ghc_play play 3 1}
+(wait_until {>= {ghc_play count pass} 1} 60)
+(wait 0.05)
+(expect {song_volume 2} 0)
+{miss_mute next}
+{miss_mute next}
+(expect {miss_mute} OFF)
+(wait_until {>= {ghc_play count hit} 2} 60)
+(wait_until {>= {ghc_play count pass} 3} 60)
+(wait 0.05)
+(expect {> {song_volume 2} 0} 1)
+(quit)

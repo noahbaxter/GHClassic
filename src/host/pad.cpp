@@ -144,8 +144,6 @@ namespace gh2
                     if (!std::isnan(ms))
                         run_log::press(port, bit, ms + clockShiftMs());
                 }
-                if (port == 0)
-                    run_overlay::pad(pressed);
                 ps2_stubs::setPadOverrideState(static_cast<uint16_t>(~pressed), lx, ly, rx, ry);
                 ps2_stubs::scePadRead(rdram, ctx, runtime);
             }
@@ -180,7 +178,7 @@ namespace gh2
         return std::isnan(ms) ? ms : ms + clockShiftMs();
     }
 
-    float unreadPressMs(int port, uint16_t bits)
+    float pressesKnownMs(int port, uint16_t bits, float now)
     {
         float first = std::numeric_limits<float>::quiet_NaN();
         if (port < 0 || port >= kSeats)
@@ -192,12 +190,19 @@ namespace gh2
         for (uint32_t n = s_taken[port]; n != pad.changeCount && pad.changeCount - n <= HostPad::kChanges; ++n)
         {
             const HostPad::Change &change = pad.changes[n % HostPad::kChanges];
-            if ((change.pressed & ~shown & bits) && !stale(change.ns))
+            // Let go too: a pull-off is played by it.
+            if (((change.pressed ^ shown) & bits) && !stale(change.ns))
                 first = std::fmin(first, songMs(change.ns));
             shown = change.pressed;
         }
+        // The frame's clock runs ahead of the presses', so one still to come
+        // before the read can be earlier than the frame.
+        constexpr float kMostMs = 50.0f; // passes wait no longer than this
         if (!std::isnan(first))
             first += clockShiftMs();
+        const float polled = songMs(pad.polledNs) + clockShiftMs();
+        if (polled < now)
+            first = std::fmin(first, std::max(polled, now - kMostMs));
         run_log::unread(port, first);
         return first;
     }

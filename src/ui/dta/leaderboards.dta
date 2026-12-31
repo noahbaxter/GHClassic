@@ -281,10 +281,11 @@
          {{$this find {sprint $box ".mat"}} set blend 6}
          {{$this find {sprint $box "_end.mat"}} set blend 6}
       )
-      ; A red highlighter for each row of the page, over a failed run.
+      ; A red highlighter for each row of the page, over a failed run, and for
+      ; the one more it shows part of as it scrolls.
       (make_fails
          {if {! {$this find ghc_fail0_mid.mesh FALSE}}
-            {foreach_int $i 0 10
+            {foreach_int $i 0 11
                {$this make_marker {sprint "ghc_fail" $i} 0.5}
                {ghc_box_color $this {sprint "ghc_fail" $i} 1 0.42 0.38 1}
             }
@@ -293,7 +294,7 @@
             {ghc_box_color $this ghc_sel 1 0.9 0.28 1}
             ; A full combo's crown for each row of the page, the one with a
             ; black edge, to read on the highlighter.
-            {foreach_int $i 0 10
+            {foreach_int $i 0 11
                {do
                   ($crown {ghc_crown_make $this {sprint "ghc_row_fc" $i} {$this find leaderboard.lst} 0.7})
                   {{$this find {sprint "ghc_row_fc" $i ".tex"}} set_bitmap "ui/image/ghc_crown_outlined.png"}
@@ -336,41 +337,51 @@
       )
       (show_fails
          {do
-            ($first {leaderboards first_row})
-            {foreach_int $i 0 10
+            ($top {leaderboards top_row leaderboard.lst {taskmgr ui_seconds}})
+            ($first {int $top})
+            {foreach_int $i 0 11
                {do
+                  ($at {'-' {'+' $first $i} $top})
+                  ($z {'*' $at -30.13})
                   ($box {sprint "ghc_fail" $i})
-                  ($failed {leaderboards failed {'+' $first $i}})
+                  ($failed {&& {< $at 10} {leaderboards failed {'+' $first $i}}})
                   ($crown {$this find {sprint "ghc_row_fc" $i ".mesh"}})
-                  ($fc {leaderboards full_combo {'+' $first $i}})
-                  {if $failed {ghc_box_put $this $box -222 -0.5 {'*' $i -30.13} 366 27 1 1}}
+                  ($fc {&& {< $at 10} {leaderboards full_combo {'+' $first $i}}})
+                  {if $failed {ghc_box_put $this $box -222 -0.5 $z 366 27 1 1}}
                   {ghc_box_show $this $box $failed}
-                  {if $fc {$crown set_local_pos 23.5 -0.5 {'*' $i -30.13}}}
+                  {if $fc {$crown set_local_pos 23.5 -0.5 $z}}
                   {$crown set_showing $fc}
                   {do
-                     ($on {leaderboards row_controller {'+' $first $i}})
+                     ($on {if_else {< $at 10} {leaderboards row_controller {'+' $first $i}} ""})
                      {if {!= $on ""}
                         {{$this find {sprint "ghc_row_on" $i ".tex"}} set_bitmap {sprint "ui/image/ghc_board_" $on ".png"}}
                         ; The guitar is slight beside the other two: drawn larger.
                         {do
                            ($s {if_else {== $on "guitar"} 1.4 1.05})
                            {{$this find {sprint "ghc_row_on" $i ".mesh"}} set_local_scale {'*' -1 $s} 1 $s}
-                           {{$this find {sprint "ghc_row_on" $i ".mesh"}} set_local_pos {'+' -168.4 {'*' 8 $s}} -0.5 {'*' $i -30.13}}
+                           {{$this find {sprint "ghc_row_on" $i ".mesh"}} set_local_pos {'+' -168.4 {'*' 8 $s}} -0.5 $z}
                         }
                      }
                      {{$this find {sprint "ghc_row_on" $i ".mesh"}} set_showing {!= $on ""}}
                   }
                }
             }
+            ; It holds still at either end of the page as the rows go by under
+            ; it. A failed run under it is a deeper red.
             {do
-               ($sel {'-' {leaderboard.lst selected_pos} $first})
-               ($show {&& {< [line] 0} {! {leaderboards empty}} {>= $sel 0} {< $sel 10}})
-               {if $show {ghc_box_put $this ghc_sel -222 -0.5 {'*' $sel -30.13} 366 27 1 1}}
+               ($show {&& {< [line] 0} {! {leaderboards empty}}})
+               {if $show
+                  {if_else {leaderboards failed {leaderboard.lst selected_pos}}
+                     {ghc_box_color $this ghc_sel 1 0.62 0.6 1}
+                     {ghc_box_color $this ghc_sel 1 0.9 0.28 1}
+                  }
+                  {ghc_box_put $this ghc_sel -222 -0.5 {'*' {leaderboards picked_slot leaderboard.lst} -30.13} 366 27 1 1}
+               }
                {ghc_box_show $this ghc_sel $show}
             }
             {do
-               ($row {'-' {leaderboards user_index} $first})
-               ($show {&& {! {leaderboards empty}} {>= {leaderboards user_index} 0} {>= $row 0} {< $row 10}})
+               ($row {'-' {leaderboards user_index} $top})
+               ($show {&& {! {leaderboards empty}} {>= {leaderboards user_index} 0} {> $row -1} {< $row 10}})
                {if $show
                   {ghc_you_name.lbl set_local_pos -152 -1 {'*' $row -30.13}}
                   {ghc_you_name.lbl set_localized_text {leaderboards user_name}}
@@ -504,6 +515,11 @@
 ; red goes back to; the newspaper is one more back from there.
 {set $ghc_board_behind FALSE}
 {amend complete_screen
+   ; None of its own, which would go up after the enter.
+   (helpbar ())
+   (enter
+      {ghc_helpbar help_continue {if_else $ghc_board_behind help_back none} {array 0} help_updown}
+   )
    (BUTTON_DOWN_MSG
       {if {&& $ghc_board_behind {== $button kPad_Tri}}
          {do {synth play_sequence button_back.cue} {ghc_board_after}}

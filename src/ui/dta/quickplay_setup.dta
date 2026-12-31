@@ -32,6 +32,11 @@
       {quickplay boot_outfit}
    }
 }
+; Whether a guitar was picked that the config has.
+{func ghc_qp_has_guitar
+   {&& {quickplay picked guitar}
+      {find_exists $syscfg guitars {quickplay pick guitar} skins {quickplay pick skin}}}
+}
 ; What a song plays with is what was last picked ({quickplay pick}), put
 ; together again each time, so a picker backed out of leaves nothing. The
 ; guitarist is always {ghc_qp_outfit}; the rest not yet picked is the first
@@ -43,8 +48,7 @@
 {func ghc_qp_recall
    {game set_quickplay}
    {game set_character {ghc_qp_outfit} TRUE}
-   {if_else {&& {quickplay picked guitar}
-                {find_exists $syscfg guitars {quickplay pick guitar} skins {quickplay pick skin}}}
+   {if_else {ghc_qp_has_guitar}
       {game set_guitar {quickplay pick guitar} {quickplay pick skin}}
       {do
          {quickplay pick guitar {game get_guitar}}

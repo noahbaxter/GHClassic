@@ -105,6 +105,14 @@
    {{dialog find dialog.view} set_showing $on}
    {{{dialog loaded_dir} find light.mesh} set_showing $on}
 }
+; Its poster $size of its own, and the tape that holds it up, which its view
+; does not hold either.
+{func ghc_dialog_scale ($size)
+   {{dialog find dialog.view} set_local_scale $size $size $size}
+   {if {{dialog loaded_dir} exists dl_tape.view}
+      {{dialog find dl_tape.view} set_local_scale $size $size $size}
+   }
+}
 ; Shown for GH2's own screens of it, as it stays loaded, hidden, past those
 ; that have ghc_profile_panel too, which show it themselves.
 {amend dialog
@@ -557,7 +565,7 @@
             {set [name_field] {elem $look 6}}
             {set [mark_x] {elem $look 7}}
          }
-         {{dialog find dialog.view} set_local_scale [poster_size] [poster_size] [poster_size]}
+         {ghc_dialog_scale [poster_size]}
          {ghc_dialog_show TRUE}
          {do
             ($lbl {dialog find dl_title.lbl})
@@ -761,7 +769,7 @@
             {foreach $o (dl_title.lbl dl_message.lbl dl_button1.btn dl_button2.btn)
                {{dialog find $o} set_showing TRUE}
             }
-            {{dialog find dialog.view} set_local_scale 1 1 1}
+            {ghc_dialog_scale 1}
             {ghc_dialog_show TRUE}
          }
       )
@@ -985,9 +993,10 @@
       photo_screen play_bonus_video_screen credits_screen)
 }
 ; Nor over anything with a song or tutorial up, the results and fail
-; screens too: HIGHWAY would play its preview in that song's own panel.
+; screens too: HIGHWAY would play its preview in that song's own panel. Nor
+; over the open search box, which has the keyboard (shared/search.dta).
 {func ghc_user_menu_shut ($over)
-   {|| {find_elem $ghc_no_user_menu {$over name}} {game is_up}}
+   {|| {find_elem $ghc_no_user_menu {$over name}} {game is_up} {ghc_search_panel get open}}
 }
 ; The screens the menu's rows go to. However one is left for the screen the
 ; menu was over, the menu comes back up there, its full list; Select on one
@@ -1464,6 +1473,49 @@
       (SCREEN_BACK_MSG {helpbar set_display {nameprof_screen get_help_text ()}} kDataUnhandled)
    )
 }
+; Its panel, a band's name's too: typed as well (ui/typed_name.h), Enter as
+; Start and Esc leaving the name as it was. Off under an error over it, whose
+; keys are its own.
+{amend nameprof_panel
+   (typing FALSE)
+   (exit
+      {typed_name shut}
+      {set [typing] FALSE}
+   )
+   (poll
+      {do
+         ($screen {ui current_screen})
+         ($ten {$this find profile.ten})
+         ($up {&& {! {ui in_transition}} {|| {== $screen nameprof_screen} {== $screen ghc_nameprofile_screen}}})
+         {if {!= $up [typing]}
+            {set [typing] $up}
+            {if_else $up {typed_name open} {typed_name shut}}
+         }
+         {if $up
+            {switch {typed_name poll {$ten get_text}}
+               (text
+                  {nameprof_screen update_nameprof {typed_name length}}
+                  {$ten set_text {typed_name text}}
+                  {helpbar set_display {nameprof_screen get_help_text ()}}
+               )
+               (done {$screen text_entry $ten {$ten get_text}})
+               (cancel
+                  {ghc_back}
+                  {if_else {== $screen nameprof_screen}
+                     {do
+                        {nameprof_screen set profile_slot -1}
+                        {nameprof_screen backwards_anim}
+                        {ui goto_screen {nameprof_screen get back_screen}}
+                     }
+                     {ui goto_screen {ghc_nameprofile_screen get back}}
+                  }
+               )
+               0
+            }
+         }
+      }
+   )
+}
 ; GH2's naming error (error.dta's), of a profile: {ghc_profile_error_screen
 ; show ghc_duplicate_profile} puts up that title over its _msg.
 {if {! {exists ghc_profile_error_screen}} {new GHScreen ghc_profile_error_screen}}
@@ -1588,7 +1640,7 @@
       (lay_out
          {foreach $l [layout] {$this height {elem $l 0} {elem $l 1}}}
          {{dialog find dl_title.lbl} set_showing FALSE}
-         {{dialog find dialog.view} set_local_scale 0.8 0.8 0.8}
+         {ghc_dialog_scale 0.8}
       )
       (TRANSITION_COMPLETE_MSG
          {ghc_profile_panel plain}
@@ -1675,6 +1727,8 @@
                {if_else [waiting] {ghc_profile signin_press 0} {ui goto_screen [next]}}
                TRUE
             )
+            ; Nothing to select, so no sound of it.
+            ([waiting] TRUE)
             (TRUE kDataUnhandled)
          }
       )

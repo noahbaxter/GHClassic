@@ -13,6 +13,11 @@
          ; practice its own page (ghc_practice_options_screen). Gameplay is
          ; out of a song alone.
          {$this lay_rows}
+         ; Back from the lag screen, which puts these away (options.dta's
+         ; pause_lag_screen).
+         {hud set_showing TRUE}
+         {track_panel set_showing TRUE}
+         {world_panel set_showing TRUE}
          {ghc_highway.btn set text_token "HIGHWAY"}
          {ghc_hud.btn set text_token "HUD"}
          {video_options.btn set text_token "PRACTICE"}

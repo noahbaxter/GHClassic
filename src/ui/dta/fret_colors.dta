@@ -507,7 +507,7 @@
                {set_elem [tuned] 0 $speed}
                {set_elem [tuned] 1 $length}
                {if [lit_made] {ghc_fret_colors_panel lit_place}}
-               {track_panel intro_skip}
+               {track_remake}
             }
          }
       )
@@ -624,7 +624,7 @@
                {options set_lefty 0 {options get_lefty [seat]}}
                {if {== [seat] 0} {set [was_lefty] {options get_lefty 0}}}
                {if [lit_made] {ghc_fret_colors_panel lit_place}}
-               {track_panel intro_skip}
+               {track_remake}
             )
             ({>= [row] 9}
                {set [was] {ghc_profile pref [seat] {$this tune_key [row]}}}

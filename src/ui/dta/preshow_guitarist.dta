@@ -32,10 +32,13 @@
 ; Loaded ahead, on no placer, by a screen with the panel up and no one
 ; standing (main_screen): the outfit the hub will stand (ghc_qp_outfit,
 ; quickplay_setup.dta), so that the hub has it at once. The panel keeps
-; what it has loaded while some screen holds it up.
+; what it has loaded while some screen holds it up, the guitar in its hands
+; too, so the one picked is set first: the main menu has just gone back to
+; the first guitar. With none picked yet the hub loads its own.
 {func ghc_preshow_preload
-   {if {! {quickplay song_defaults}}
+   {if {&& {! {quickplay song_defaults}} {ghc_qp_has_guitar}}
       {do
+         {game set_guitar {quickplay pick guitar} {quickplay pick skin}}
          {ghc_preshow_type_char}
          {ghc_preshow_char show_char 0 {ghc_preshow_name {ghc_qp_outfit}}}
       }

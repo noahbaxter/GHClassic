@@ -28,6 +28,7 @@
 #include "host/owner.h"
 #include "host/scripted_devices.h"
 #include "host/sdl_devices.h"
+#include "host/text_entry.h"
 #include "host/seats.h"
 #include "runtime/host_clock.h"
 
@@ -214,6 +215,8 @@ namespace gh2
         const bool owner = s_open && ownsControllers();
         if (!s_open && keysScripted)
         {
+            if (host::text_entry::quieting())
+                host::text_entry::quiet(scriptedKeys.data());
             keys = scriptedKeys.data();
             reads.push_back(keyboardRead(keys));
         }
@@ -224,10 +227,12 @@ namespace gh2
         if (s_open)
         {
             keys = SDL_GetKeyboardState(nullptr);
-            if (keysScripted)
+            if (keysScripted || host::text_entry::quieting())
             {
                 for (int k = 0; k < SDL_SCANCODE_COUNT; ++k)
                     scriptedKeys[static_cast<size_t>(k)] = scriptedKeys[static_cast<size_t>(k)] || keys[k];
+                if (host::text_entry::quieting())
+                    host::text_entry::quiet(scriptedKeys.data());
                 keys = scriptedKeys.data();
             }
             if (owner)
@@ -474,6 +479,7 @@ namespace gh2
         {
             pads[seat].changes = s_pads[seat].changes;
             pads[seat].changeCount = s_pads[seat].changeCount;
+            pads[seat].polledNs = polledNs;
             if (pads[seat].pressed != s_pads[seat].pressed)
                 pads[seat].changes[pads[seat].changeCount++ % HostPad::kChanges] = {changedNs, pads[seat].pressed};
         }

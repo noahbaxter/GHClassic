@@ -126,10 +126,14 @@ namespace gh2::save
 
     // Every song's best (save/best.h), as profile `profile` (from 0) keeps
     // it, in solo or a multiplayer mode (bestSection). A best kept is the
-    // better of it and the one there. A guest keeps none.
+    // better of it and the one there. Guests' go in [best], the computer's,
+    // and a guest has none of their own.
     std::optional<Best> keptBest(const std::string &key, std::optional<int> profile, const std::string &mode = "");
     void keepBest(const std::string &key, std::optional<int> profile, const Best &best, const std::string &mode = "");
-    // Whether any profile has full combo'd `song` (as playedKey takes it)
+    // What the song lists show: `profile`'s own solo best, or with none the
+    // best of everyone's here, guests' too. Every start begins signed out.
+    std::optional<Best> localBest(const std::string &key, std::optional<int> profile);
+    // Whether anyone here has full combo'd `song` (as playedKey takes it)
     // on `difficulty`, on either controller.
     bool anyFullCombo(const std::string &song, const std::string &difficulty);
     // The game a song is from, as addScoreSongs named it; the career's own

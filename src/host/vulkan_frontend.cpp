@@ -12,6 +12,7 @@
 #include "host/scene_renderer.h"
 #include "host/screen_delay.h"
 #include "host/song_log.h"
+#include "host/text_entry.h"
 #include "movie/screen.h"
 #include "render/frame.h"
 #include "render/texture_store.h"
@@ -1044,8 +1045,11 @@ namespace gh2
             return true;
         SDL_Event event;
         bool devicesChanged = false;
+        host::text_entry::follow(s.window);
         while (SDL_PollEvent(&event))
         {
+            if (host::text_entry::event(event))
+                continue;
             if (timed && ((event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) ||
                           event.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
                           event.type == SDL_EVENT_JOYSTICK_HAT_MOTION || event.type == SDL_EVENT_JOYSTICK_AXIS_MOTION ||

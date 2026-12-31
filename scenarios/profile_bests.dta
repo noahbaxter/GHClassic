@@ -1,5 +1,6 @@
-; A guest's song keeps no best; a profile's keeps its own, on each
-; controller apart. A custom song, for its short chart (as custom_song.dta).
+; A guest's best is the computer's, on the song list signed in or not; a
+; profile's is its own, on each controller apart, and once it has one the
+; list shows that. A custom song, for its short chart (as custom_song.dta).
 (songs songs)
 #include common/first_boot.dta
 {gamecfg set mode quickplay}
@@ -18,6 +19,7 @@
 (wait_screen endgame_screen 120)
 (wait 1)
 (expect {best score {game get_song} expert} 0)
+(expect {== {custom best {game get_song}} "NOT PLAYED"} 0)
 ; Past its high score table, where a guest types a name, to the screen
 ; after it.
 {ui goto_screen complete_screen}
@@ -29,6 +31,8 @@
 {ui goto_screen qp_selsong_screen}
 (wait_screen qp_selsong_screen)
 (wait 3)
+(expect {== {custom best {game get_song}} "NOT PLAYED"} 0)
+(shot list_of_guests)
 (press green)
 (wait_screen qp_diff_screen)
 (wait 1)

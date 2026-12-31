@@ -1,0 +1,23 @@
+; late_hits_once on a gamepad, whose presses are its strums.
+#include common/first_boot.dta
+{latency set audio -60}
+{latency set video 0}
+{ghc_bot_live jitter 25}
+(device pad)
+(press down pad)
+(expect {seat_has 0 pad} 1)
+{no_fail 1}
+{gamecfg set mode quickplay}
+{game set_num_players 1}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(wait_until {> {taskmgr seconds} 1} 60)
+{ghc_bot_live pad}
+(wait_screen endgame_screen 300)
+(expect {> {player0 gems_hit} 100} 1)
+(expect {> {player0 gems_passed} 5} 1)
+(expect {ghc_play count twice} 0)
+(quit)

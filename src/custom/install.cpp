@@ -7,12 +7,14 @@
 #include "custom/command.h"
 #include "custom/index.h"
 #include "custom/scan_status.h"
+#include "custom/search.h"
 #include "custom/song_files.h"
 #include "custom/songs.h"
 #include "custom/stage/stage.h"
 #include "custom/text.h"
 #include "disc/ark.h"
 #include "formats/dtb.h"
+#include "gameplay/engine/sustain_release.h"
 #include "save/profiles.h"
 #include "save/results.h"
 #include "save/save.h"
@@ -151,6 +153,7 @@ namespace gh2
                         }
                     });
         installCommand();
+        installSearch();
         installSongFiles();
         save::nameSongs(bestName);
         const fs::path own = ownFolder(), index = own / "index.txt";
@@ -229,6 +232,7 @@ namespace gh2
                     })
             .detach();
 
+        setOneStem(oneStem);
         locale::add("setlist_custom", "CUSTOM");
         // Each row its song's artist under its name.
         const auto artist = [](const std::string &id)
@@ -249,7 +253,7 @@ namespace gh2
             constexpr const char *kDifficulties[] = {"easy", "medium", "hard", "expert"};
             if (difficulty < 0 || difficulty > 3 || save::hasFullCombo(id, difficulty))
                 return std::string();
-            const auto best = save::keptBest(
+            const auto best = save::localBest(
                 save::playedKey(id, kDifficulties[difficulty], "guitar", save::seatController(0)), save::seatProfile(0));
             return best ? std::to_string(best->percent) + "%" : std::string();
         };

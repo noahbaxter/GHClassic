@@ -157,6 +157,7 @@ namespace gh2
         uint32_t hudPanelOnGameOver; // HudPanel::OnGameOver, as a song is won or lost
         uint32_t hudPanelShowMessage; // HudPanel::ShowMessage(PlayerSetting, Symbol)
         uint32_t hudPanelPoll;       // HudPanel::Poll
+        uint32_t hudPanelDraw;       // HudPanel::Draw, while it shows
         uint32_t hudPanelReset;      // HudPanel::Reset, as a song starts or starts over
         uint32_t bandScoreDisplaySetScore; // BandScoreDisplay::SetScore(int)
         uint32_t bandScoreDisplaySetDigitMat; // BandScoreDisplay::SetDigitMat(int, RndMat *)
@@ -176,6 +177,8 @@ namespace gh2
         uint32_t guitarWatcherSlop;
         uint32_t guitarWatcherTryToHopo;
         uint32_t guitarWatcherCheckForFretTimeout;
+        uint32_t guitarWatcherCheckForHopoTimeout;
+        uint32_t joypadWatcherCheckForChordTimeout;
         uint32_t guitarWatcherCanHopo;
         uint32_t controllerTypeToTrackWatcherType; // ControllerTypeToTrackWatcherType(Symbol)
         uint32_t theSongDb;              // SongDB *
@@ -214,6 +217,7 @@ namespace gh2
         uint32_t rndGroupAddObject;       // RndGroup::AddObject(Hmx::Object *, Hmx::Object *before)
         uint32_t setTransParent;          // RndTransformable::SetTransParent(RndTransformable *, bool)
         uint32_t trackSurfaceGetFadeCenter; // TrackSurface::GetFadeCenter
+        uint32_t trackPanelDraw;          // TrackPanel::Draw, while it shows
         uint32_t trackPanelReset;         // TrackPanel::Reset
         uint32_t gemManagerJump;          // GemManager::Jump(float ms)
         uint32_t gemManagerPoll;          // GemManager::Poll
@@ -302,6 +306,13 @@ namespace gh2
         uint32_t taskMgrSetSecondsBeat;
         uint32_t taskMgrSeconds; // TaskMgr::Seconds() const
         uint32_t taskMgrBeat;    // TaskMgr::Beat() const
+        uint32_t taskStart;      // Task::Start(float delay, Task::Units)
+        uint32_t trackHit;        // Track::Hit(float ms, int gem, PhraseState)
+        uint32_t trackMiss;       // Track::Miss(float ms, int gem, int slot)
+        uint32_t trackReleaseGem; // Track::ReleaseGem(float ms, int gem)
+        uint32_t midiParserMgrPoll; // MidiParserMgr::Poll(float): the venue's events up to a tick
+        uint32_t beatMatchUpdateSongPos; // BeatMatch::UpdateSongPos(SongPos &): sends beat and downbeat, then keeps it
+        uint32_t songDataCalcSongPos; // SongData::CalcSongPos(float ms), a SongPos in $a0
         uint32_t systemPoll;  // SystemPoll(bool): pads, files, the loader
         uint32_t synthPoll;   // Synth::Poll
         uint32_t synthEEPoll; // SynthEE::Poll
@@ -624,6 +635,7 @@ namespace gh2
         .hudPanelOnGameOver = 0x12c340u,
         .hudPanelShowMessage = 0x12c380u,
         .hudPanelPoll = 0x12bd80u,
+        .hudPanelDraw = 0x12c1d8u,
         .hudPanelReset = 0x12ba80u,
         .bandScoreDisplaySetScore = 0x291af8u,
         .bandScoreDisplaySetDigitMat = 0x291c48u,
@@ -643,6 +655,8 @@ namespace gh2
         .guitarWatcherSlop = 0x24da50u,
         .guitarWatcherTryToHopo = 0x24dc20u,
         .guitarWatcherCheckForFretTimeout = 0x24de48u,
+        .guitarWatcherCheckForHopoTimeout = 0x24deb8u,
+        .joypadWatcherCheckForChordTimeout = 0x24e408u,
         .guitarWatcherCanHopo = 0x24df30u,
         .controllerTypeToTrackWatcherType = 0x247900u,
         .theSongDb = 0x3da2f8u,
@@ -681,6 +695,7 @@ namespace gh2
         .rndGroupAddObject = 0x1b9e50u,
         .setTransParent = 0x1dd2e0u,
         .trackSurfaceGetFadeCenter = 0x154fb0u,
+        .trackPanelDraw = 0x153fb8u,
         .trackPanelReset = 0x153c38u,
         .gemManagerJump = 0x156da0u,
         .gemManagerPoll = 0x1564f8u,
@@ -765,6 +780,13 @@ namespace gh2
         .taskMgrSetSecondsBeat = 0x2c6798u,
         .taskMgrSeconds = 0x2c67e0u,
         .taskMgrBeat = 0x2c6808u,
+        .taskStart = 0x2c4d48u,
+        .trackHit = 0x151820u,
+        .trackMiss = 0x151840u,
+        .trackReleaseGem = 0x1518a0u,
+        .midiParserMgrPoll = 0x23fb00u,
+        .beatMatchUpdateSongPos = 0x121e78u,
+        .songDataCalcSongPos = 0x244d80u,
         .systemPoll = 0x2a85d0u,
         .synthPoll = 0x225cc8u,
         .synthEEPoll = 0x22cc80u,

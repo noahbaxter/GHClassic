@@ -94,7 +94,7 @@ namespace gh2::settings
             // 100: the hit window (slop, beatmatcher.dta), so the note after
             // can be hit from when the release stops muting.
             {"sustain_release_ms", Type::kInt, 0, 500, 5, 0},
-            {"miss_mute", Type::kBool, 0, 1, 1, 1},
+            {"miss_mute", Type::kChoice, 0, 2, 1, kMissMuteOn, "off stems on"},
             {"whammy_hold", Type::kBool, 0, 1, 1, 0},
             {"strum_limit", Type::kBool, 0, 1, 1, 1},
             {"star_power_overlap", Type::kBool, 0, 1, 1, 0},
@@ -277,6 +277,14 @@ namespace gh2::settings
                 {
                     if (pair->second == "false")
                         state.value[kBoot] = kPartAuthentic;
+                    continue;
+                }
+                // Up to 0.9.3 miss_mute was a switch every file had: false is
+                // off, and true, its default, is now stems.
+                if (pair->first == "miss_mute" && (pair->second == "true" || pair->second == "false"))
+                {
+                    if (pair->second == "false")
+                        state.value[kMissMute] = kMissMuteOff;
                     continue;
                 }
                 // Up to 0.9.3 the extended HUD's two parts each had a switch:

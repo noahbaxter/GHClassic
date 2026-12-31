@@ -9,10 +9,10 @@
 // (TrackPanel::Poll reads TaskMgr::Seconds, which GamePanel::Poll sets from
 // BeatMatch::Poll, which reads PlayerMatcher::GetSongMs).
 //
-// So the hit window follows the picture, offset = -video, and the song clock
-// runs video - audio ahead of the audio it plays, so the sound and picture of
-// one moment arrive together. A note is judged at the song clock plus the
-// offset, the music's time less audio: video moves only the picture. The
+// The song clock, which notes are judged by, runs audio behind the music, and
+// the picture's (TaskMgr's) runs video ahead of that, so the sound and picture
+// of one moment arrive together. The game's offset stays 0: the service judges
+// a run by its song clock alone, so video must move only the picture. The
 // clock is StreamEE's VarTimer, held to the IOP's played position
 // (synth.cpp), so the shift goes where the time is read, not into the timer.
 //
@@ -25,8 +25,8 @@
 // sets the two through {latency ...}. Both start at their defaults, the
 // port's own delays (settings.cpp); a save's offset was its TV's.
 //
-// A sound the game times off that clock would come out video - audio late
-// against the music. The one musical case: game.dta's beat handler claps in
+// A sound the game times off the picture's clock would come out that far off
+// the music. The one musical case: game.dta's beat handler claps in
 // star power through a script task 0.9 beats on. So a script task on the
 // beat clock that plays a sound starts that much sooner, back on the music's
 // timeline (ones on song seconds, an explosion, stay with the picture).
@@ -48,6 +48,7 @@
 #include "ps2_runtime_macros.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <iostream>
@@ -65,29 +66,28 @@ namespace gh2
         const Addresses *s_addresses = nullptr;
         PS2Runtime::RecompiledFunction s_getSongMs = nullptr;
 
-        // Lateness is real time; the clock and the hit window count song
-        // time, which a song slowed to s moves only s ms of in each.
+        // Lateness is real time; the clock counts song time, which a song
+        // slowed to s moves only s ms of in each.
         float songMs(float realMs)
         {
             return static_cast<float>(realMs) * static_cast<float>(song_speed::playing()) / 100.0f;
         }
 
-        float syncOffset()
-        {
-            return -songMs(settings::get(settings::kVideoLagMs));
-        }
-
         struct SetSyncOffsetTag;
         void onSetSyncOffset(uint8_t *, R5900Context *ctx, PS2Runtime *)
         {
-            ctx->f[12] = syncOffset();
+            ctx->f[12] = 0.0f;
         }
+
+        using SongPos = std::array<uint8_t, 0x14>;
+        std::optional<SongPos> s_picturePos; // the last beats were sent for, none for BeatMatch's own
 
         // A card with no save never calls SetSyncOffset.
         struct BeatMatchTag;
         void onBeatMatch(uint8_t *rdram, R5900Context *, PS2Runtime *)
         {
-            store<float>(rdram, load<uint32_t>(rdram, s_addresses->theOptions) + kSyncOffset, syncOffset());
+            s_picturePos.reset();
+            store<float>(rdram, load<uint32_t>(rdram, s_addresses->theOptions) + kSyncOffset, 0.0f);
         }
 
         // A PlayerMatcher's StreamEE: its BeatMatchAudio (+0x34), that's
@@ -101,9 +101,9 @@ namespace gh2
         // The shift is taken up over this much song after its stream starts
         // playing, from none: GamePanel::Poll starts a song still to start
         // only once this is past -25 ms, so a section restarted from the
-        // song's very start (a jump to 0, no lead-in) with audio 25 ms later
-        // than video would wait there for ever; and the clock it holds never
-        // goes back, so taken up at once it would stand still that long.
+        // song's very start (a jump to 0, no lead-in) with audio 25 ms late
+        // would wait there for ever; and the clock it holds never goes back,
+        // so taken up at once it would stand still that long.
         constexpr float kShiftInMs = 1000.0f;
         std::optional<float> s_playingFrom; // the clock as its stream started, before the shift
         float s_shiftMs = 0.0f;             // the shift last given
@@ -130,15 +130,22 @@ namespace gh2
                 s_soundMs = sound;
             }
             const float in = s_playingFrom ? std::clamp((ctx->f[0] - *s_playingFrom) / kShiftInMs, 0.0f, 1.0f) : 0.0f;
-            s_shiftMs = in * songMs(static_cast<float>(settings::get(settings::kVideoLagMs)) - audioMs());
+            s_shiftMs = in * -songMs(audioMs());
             ctx->f[0] += s_shiftMs;
             ctx->pc = returnTo;
         }
 
-        // The highway runs ahead by the screen delay. GamePanel::Poll never lets
+        // The picture runs ahead by the screen delay and video. GamePanel::Poll never lets
         // TaskMgr's time go back, so its reads get the lead taken off and its
-        // set gets it added. Judging never reads these.
+        // set gets it added. Judging never reads these. The venue's events (band,
+        // lights, cameras, lips) and beats go by BeatMaster::Poll's own song
+        // time, so they get it too.
         constexpr uint32_t kPollReadsSeconds = 0x106f80u, kPollReadsBeat = 0x106f98u, kPollSets = 0x106fb8u;
+        constexpr uint32_t kPollVenue = 0x233f2cu, kPanelPollVenue = 0x107000u;
+        constexpr float kTicksPerBeat = 480.0f;
+        constexpr uint32_t kPollTellsPos = 0x233ef4u;
+        constexpr uint32_t kMasterSong = 0x8u, kMasterPos = 0x20u, kMatchPos = 0x2cu; // BeatMaster's, BeatMatch's
+        PS2Runtime::RecompiledFunction s_updateSongPos = nullptr;
         // A changing lead moves the highway at most 2% fast or slow.
         constexpr float kSlew = 0.02f;
         float s_leadMs = 0.0f;                    // in real ms
@@ -167,12 +174,26 @@ namespace gh2
             ctx->f[0] = load<float>(rdram, taskClocks(rdram, ctx) + 0x14u * kTaskBeats + 0xcu) - (poll ? s_leadBeats : 0.0f);
         }
 
+        // The lead a song settles at, in real ms.
+        float leadMs() { return screen_delay::ms() + static_cast<float>(settings::get(settings::kVideoLagMs)); }
+
+        // GamePanel::Enter times practice's end, on TaskMgr's clock: held back
+        // by the lead, so the last notes keep their whole hit window.
+        constexpr uint32_t kEnterTimesEnd = 0x106b30u;
+        struct TaskStartTag;
+        void onTaskStart(uint8_t *, R5900Context *ctx, PS2Runtime *)
+        {
+            if (GPR_U32(ctx, 31) == kEnterTimesEnd)
+                ctx->f[12] += songMs(leadMs()) / 1000.0f;
+        }
+
         struct SetSecondsBeatTag;
         void onSetSecondsBeat(uint8_t *, R5900Context *ctx, PS2Runtime *)
         {
             if (GPR_U32(ctx, 31) != kPollSets)
                 return;
-            const float s = ctx->f[12], beat = ctx->f[13], target = screen_delay::ms();
+            const float s = ctx->f[12], beat = ctx->f[13];
+            const float target = leadMs();
             const float advance = s_lastS ? s - *s_lastS : -1.0f;
             if (advance < 0.0f || advance > 1.0f)
                 s_leadMs = target;
@@ -192,6 +213,43 @@ namespace gh2
             ctx->f[13] += s_leadBeats;
             if (onPictureClock)
                 onPictureClock(s_clockNs, ctx->f[12]);
+        }
+
+        // The highway starts a hit's flames, a miss's smoke and a let go
+        // sustain's end at the song's time, but runs them on the picture's:
+        // unmoved, their first frames, a flame's sparks, were already past.
+        struct TrackHitTag;
+        struct TrackMissTag;
+        struct TrackReleaseTag;
+        void onTrackEffect(uint8_t *, R5900Context *ctx, PS2Runtime *) { ctx->f[12] += s_leadS * 1000.0f; }
+
+        struct VenueEventsTag;
+        void onVenueEvents(uint8_t *, R5900Context *ctx, PS2Runtime *)
+        {
+            if (GPR_U32(ctx, 31) == kPollVenue || GPR_U32(ctx, 31) == kPanelPollVenue)
+                ctx->f[12] += s_leadBeats * kTicksPerBeat;
+        }
+
+        // Its beats sent for the picture's time. BeatMatch still keeps the
+        // song's own, which its players go by.
+        void updateSongPos(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const uint32_t returnTo = GPR_U32(ctx, 31), match = GPR_U32(ctx, 4), given = GPR_U32(ctx, 5);
+            if (returnTo != kPollTellsPos || (s_leadS == 0.0f && !s_picturePos))
+                return s_updateSongPos(rdram, ctx, runtime);
+            uint8_t *const pos = getMemPtr(rdram, given), *const kept = getMemPtr(rdram, match + kMatchPos);
+            SongPos song;
+            std::memcpy(song.data(), pos, song.size());
+            if (s_picturePos)
+                std::memcpy(kept, s_picturePos->data(), song.size());
+            ctx->f[12] = ctx->f[20] + s_leadS * 1000.0f; // the ms BeatMaster::Poll was given
+            runtime->callGuestFunction(rdram, ctx, s_addresses->songDataCalcSongPos,
+                                       {given, load<uint32_t>(rdram, given - kMasterPos + kMasterSong)});
+            runtime->callGuestFunction(rdram, ctx, s_addresses->beatMatchUpdateSongPos, {match, given}, s_updateSongPos);
+            std::memcpy(s_picturePos.emplace().data(), kept, song.size());
+            std::memcpy(kept, song.data(), song.size());
+            std::memcpy(pos, song.data(), song.size());
+            ctx->pc = returnTo;
         }
 
         // DataArray: nodes at +0, size at +8; a node is {value, type}.
@@ -226,9 +284,7 @@ namespace gh2
             const float dSec = load<float>(rdram, seconds + 0xcu) - load<float>(rdram, seconds + 0x10u);
             if (dBeat <= 0.0f || dSec <= 0.0f)
                 return 0.0f;
-            const float lateS =
-                songMs(audioMs() - static_cast<float>(settings::get(settings::kVideoLagMs))) / 1000.0f - s_leadS;
-            return lateS * dBeat / dSec;
+            return (songMs(audioMs()) / 1000.0f - s_leadS) * dBeat / dSec;
         }
 
         // TaskMgr::AddTask(task, units, delay), retail 0x2c6b18: the delay
@@ -244,9 +300,10 @@ namespace gh2
         }
 
         // {latency get video|audio}, {latency set video|audio <ms>}: the value
-        // after, in ms. Setting video pushes the hit window to a song in play.
+        // after, in ms.
         //
         // {latency sound}: the measured sound delay, in ms, which audio is past.
+        // {latency lead}: how far TaskMgr's clock is ahead of the song's, in ms.
         //
         // {latency preview_at video|audio <impact> <period>}: for the lag
         // screen's preview, seconds into each beat of <period> to start the hit
@@ -258,6 +315,8 @@ namespace gh2
             const std::string op = call.symbol(1);
             if (op == "sound")
                 return script::floatNode(soundDelayMs());
+            if (op == "lead")
+                return script::floatNode(s_leadS * 1000.0f);
             const std::string half = call.symbol(2);
             if ((op != "get" && op != "set" && op != "preview_at") || (half != "video" && half != "audio"))
             {
@@ -286,22 +345,9 @@ namespace gh2
                     return {};
                 }
                 settings::set(key, static_cast<int32_t>(ms.value));
-                const uint32_t options = load<uint32_t>(call.rdram, s_addresses->theOptions);
-                if (key == settings::kVideoLagMs && options != 0u)
-                    call.runtime->callGuestFunction(call.rdram, call.ctx, s_addresses->optionsSetSyncOffset, {options});
             }
             return {static_cast<uint32_t>(settings::get(key)), script::kInt};
         }
-    }
-
-    void pushSyncOffset(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
-    {
-        const uint32_t options = load<uint32_t>(rdram, s_addresses->theOptions);
-        if (options == 0u)
-            return;
-        const R5900Context saved = *ctx;
-        runtime->callGuestFunction(rdram, ctx, s_addresses->optionsSetSyncOffset, {options});
-        *ctx = saved;
     }
 
     float clockShiftMs() { return s_shiftMs; }
@@ -321,5 +367,11 @@ namespace gh2
         runtime.replaceFunction(addresses.taskMgrSeconds, &taskSeconds);
         runtime.replaceFunction(addresses.taskMgrBeat, &taskBeat);
         EntryHook<SetSecondsBeatTag>::install(runtime, addresses.taskMgrSetSecondsBeat, onSetSecondsBeat);
+        EntryHook<TaskStartTag>::install(runtime, addresses.taskStart, onTaskStart);
+        EntryHook<TrackHitTag>::install(runtime, addresses.trackHit, onTrackEffect);
+        EntryHook<TrackMissTag>::install(runtime, addresses.trackMiss, onTrackEffect);
+        EntryHook<TrackReleaseTag>::install(runtime, addresses.trackReleaseGem, onTrackEffect);
+        EntryHook<VenueEventsTag>::install(runtime, addresses.midiParserMgrPoll, onVenueEvents);
+        replaceKeeping(runtime, addresses.beatMatchUpdateSongPos, updateSongPos, s_updateSongPos);
     }
 }

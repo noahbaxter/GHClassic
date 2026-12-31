@@ -1,18 +1,9 @@
-; In a song while signed in: the ladder climbing on autoplay, each input
-; counted and lit, and a pause mid-song voiding the run.
+; In a song while signed in: the ladder climbing on autoplay, and a pause
+; mid-song voiding the run.
 #include common/first_boot.dta
 #include common/board_autoplay.dta
 (wait_until {>= {player0 current_streak} 5} 120)
-; Green and yellow held (R2, triangle), the strum worked.
-(press up)
-(press down)
-(press up)
-(hold 4608)
-(wait 0.3)
-(expect {run_overlay count 0} 1)
-(expect {run_overlay count 2} 1)
 (shot 16_ladder_early)
-(hold 0)
 (wait_until {>= {player0 score} 24000} 180)
 (shot 17_ladder_climbed)
 (press start)

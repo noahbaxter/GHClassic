@@ -55,10 +55,10 @@ namespace gh2::run_log
     // A port's read, recorded; port 0's replaced in a replay.
     void pad(int port, uint16_t &pressed, uint8_t &lx, uint8_t &ly, uint8_t &rx, uint8_t &ry);
     // The times press_time judges presses at (host/pad.h's pressMs and
-    // unreadPressMs), which no frame holds. Recording, after a read's pad():
+    // pressesKnownMs), which no frame holds. Recording, after a read's pad():
     // `press`, the song ms a bit (0 to 15) changed at in that read, and
-    // `unread`, a press waiting to be read when the frame's passes were
-    // checked (the first call before its read counts; a "U" line before its
+    // `unread`, how far the frame's passes were checked where that is short
+    // of the frame (the first call before its read counts; a "U" line before its
     // "R", a "C" line after for each press). Replaying, a log gives them back.
     void press(int port, uint16_t bit, float ms);
     void unread(int port, float ms);

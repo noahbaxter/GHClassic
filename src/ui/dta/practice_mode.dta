@@ -276,13 +276,14 @@
          {ghc_practice_again}
       }
       ; The last section's end, the game's own coming only at the song's
-      ; (ghc_practice_whole).
+      ; (ghc_practice_whole), by the song's time and not the picture's,
+      ; which is ahead: its last notes can still be hit.
       {do
          ($last {gamecfg get (practice_sections 1)})
          ($from 0) ($to 0)
          {if {&& {!= $last -1} {! $ghc_practice_end}}
             {gamecfg get_section_bounds $last $from $to}
-            {if {>= {'*' 1000 {taskmgr seconds}} $to} {game practice_end}}
+            {if {>= {'-' {'*' 1000 {taskmgr seconds}} {latency lead}} $to} {game practice_end}}
          }
       }
       {$this duck}

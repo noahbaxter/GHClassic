@@ -125,7 +125,8 @@
                {autocalibrate.btn set_local_pos $ax $ay $az}
                {reset_to_zero.btn set_local_pos {'-' {'*' 2 $ax} $vx} {'-' {'*' 2 $ay} $vy} {'-' {'*' 2 $az} $vz}}
                {calibrate.btn set nav_down autocalibrate.btn}
-               {autocalibrate.btn set nav_up calibrate.btn}
+               ; Up goes to the row whose nav_down is this one.
+               {reset_to_zero.btn set nav_down calibrate.btn}
                {buttons.grp insert (objects {buttons.grp size objects}) calibrate.btn}
                {{$this loaded_dir} sync_objects}
             }

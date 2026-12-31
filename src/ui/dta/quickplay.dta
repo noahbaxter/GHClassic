@@ -462,6 +462,11 @@
       {ghc_helpbar help_continue help_back $actions help_updown}
    }
 }
+; The search box's while it is open. The screens put it up: helpbar in the
+; box's own panel is not the help bar.
+{func ghc_qp_search_help
+   {if_else {ghc_search_panel get open} {ghc_search_helpbar} {ghc_qp_helpbar}}
+}
 {set $ghc_sel_song_panel
    (
       ; From the ARK root: a path resolves against the file its array came
@@ -583,6 +588,14 @@
             }
          }
       )
+      ; A search's list (shared/search.dta), on its first song.
+      (ghc_searched
+         {ss_song.lst set_provider song_provider}
+         {setlist jump 0}
+         {ss_song.lst set_provider song_provider}
+         {ss_song.lst set_selected 0}
+         {$this update_pos}
+      )
       ; To a tier's first song (orange, custom songs' sections), or to a
       ; song at random (Select's menu).
       ; A jump toggles; random, picked with green, selects.
@@ -677,6 +690,9 @@
    {cond
       ; Only where its screen has it: one not loaded says it is showing.
       ({&& {ghc_scores_panel loaded_dir} {ghc_scores_panel showing}} {ghc_scores_panel button $button})
+      ({ghc_search_button {{ui current_screen} get focus} $button} TRUE)
+      ; Its strum is the list's.
+      ({ghc_search_panel get open} kDataUnhandled)
       ({ghc_pick_button $button} TRUE)
       ; Back to the show's setup (quickplay_setup.dta), or practice's
       ; Training.
@@ -689,12 +705,13 @@
          {ghc_pick_panel open_with {ghc_setlists} {setlist shown}}
          TRUE
       )
-      ; Held, custom songs' sorts (custom/catalog.h).
+      ; Held, custom songs' sorts (custom/catalog.h); tapped, the search box
+      ; (shared/search.dta).
       ({&& {ghc_pressed $button view} {== {setlist shown} custom}}
          {ghc_pick_panel open_held
             (sort_folder sort_artist sort_title sort_charter sort_genre sort_length sort_difficulty) {custom sort}
             {ghc_held view}
-            ghc_option_text ghc_picked none}
+            ghc_option_text ghc_picked ghc_search}
          TRUE
       )
       ; Held, every tier to jump to; tapped, the next one.
@@ -895,7 +912,7 @@
 {if {! {exists ghc_players_panel}} {new GHPanel ghc_players_panel}}
 {retype qp_selsong_screen
    (
-      (panels meta sel_song_panel ghc_players_panel ghc_scores_panel helpbar ghc_pick_panel)
+      (panels meta sel_song_panel ghc_players_panel ghc_scores_panel helpbar ghc_search_panel ghc_pick_panel)
       (focus sel_song_panel)
       (sel_song_career FALSE)
       ; Back from a song in another game's venue (quickplay_pickers.dta), the
@@ -909,12 +926,14 @@
       (ghc_section_text ($tier) {setlist tier_name $tier})
       (ghc_section_picked ($tier) {sel_song_panel ghc_jump $tier})
       (ghc_section_next {ghc_qp_section_next sel_song_panel})
+      (ghc_search {ghc_search_panel start sel_song_panel})
+      (ghc_search_help {ghc_qp_search_help})
    )
 }
 {if {! {exists qp_selsong_twin_screen}} {new GHScreen qp_selsong_twin_screen}}
 {retype qp_selsong_twin_screen
    (
-      (panels meta sel_song_twin_panel ghc_players_panel ghc_scores_panel helpbar ghc_pick_panel)
+      (panels meta sel_song_twin_panel ghc_players_panel ghc_scores_panel helpbar ghc_search_panel ghc_pick_panel)
       (focus sel_song_twin_panel)
       (sel_song_career FALSE)
       ; Back from a song in another game's venue (quickplay_pickers.dta), the
@@ -928,6 +947,8 @@
       (ghc_section_text ($tier) {setlist tier_name $tier})
       (ghc_section_picked ($tier) {sel_song_twin_panel ghc_jump $tier})
       (ghc_section_next {ghc_qp_section_next sel_song_twin_panel})
+      (ghc_search {ghc_search_panel start sel_song_twin_panel})
+      (ghc_search_help {ghc_qp_search_help})
    )
 }
 ; Practice's song list is quickplay's, every setlist and custom songs. A
@@ -948,7 +969,7 @@
 {set $ghc_practice_pct 100}
 {retype practice_selsong_screen
    (
-      (panels meta sel_song_panel helpbar ghc_pick_panel)
+      (panels meta sel_song_panel helpbar ghc_search_panel ghc_pick_panel)
       (focus sel_song_panel)
       (sel_song_career FALSE)
       (enter {song_speed set $ghc_practice_pct} {ghc_qp_helpbar})
@@ -960,12 +981,14 @@
       (ghc_section_text ($tier) {setlist tier_name $tier})
       (ghc_section_picked ($tier) {sel_song_panel ghc_jump $tier})
       (ghc_section_next {ghc_qp_section_next sel_song_panel})
+      (ghc_search {ghc_search_panel start sel_song_panel})
+      (ghc_search_help {ghc_qp_search_help})
    )
 }
 {if {! {exists ghc_practice_selsong_twin_screen}} {new GHScreen ghc_practice_selsong_twin_screen}}
 {retype ghc_practice_selsong_twin_screen
    (
-      (panels meta sel_song_twin_panel helpbar ghc_pick_panel)
+      (panels meta sel_song_twin_panel helpbar ghc_search_panel ghc_pick_panel)
       (focus sel_song_twin_panel)
       (sel_song_career FALSE)
       (enter {song_speed set $ghc_practice_pct} {ghc_qp_helpbar})
@@ -977,5 +1000,7 @@
       (ghc_section_text ($tier) {setlist tier_name $tier})
       (ghc_section_picked ($tier) {sel_song_twin_panel ghc_jump $tier})
       (ghc_section_next {ghc_qp_section_next sel_song_twin_panel})
+      (ghc_search {ghc_search_panel start sel_song_twin_panel})
+      (ghc_search_help {ghc_qp_search_help})
    )
 }

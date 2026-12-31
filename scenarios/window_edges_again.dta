@@ -1,0 +1,9 @@
+; window_edges with other strums.
+(songs songs_window)
+#include common/first_boot.dta
+(device guitar)
+(press down guitar)
+(expect {seat_has 0 guitar} 1)
+{set $seed 2}
+{set $device guitar}
+#include common/window_edges.dta
