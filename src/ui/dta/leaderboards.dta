@@ -515,6 +515,11 @@
 ; red goes back to; the newspaper is one more back from there.
 {set $ghc_board_behind FALSE}
 {amend complete_screen
+   ; None of its own, which would go up after the enter.
+   (helpbar ())
+   (enter
+      {ghc_helpbar help_continue {if_else $ghc_board_behind help_back none} {array 0} help_updown}
+   )
    (BUTTON_DOWN_MSG
       {if {&& $ghc_board_behind {== $button kPad_Tri}}
          {do {synth play_sequence button_back.cue} {ghc_board_after}}
