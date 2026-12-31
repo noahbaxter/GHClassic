@@ -142,6 +142,7 @@ namespace gh2::guest
         int32_t hopoGem() const { return get<int32_t>(0x88u); } // last hit by a hammer-on or pull-off
         int32_t hopoLockedGem() const { return get<int32_t>(0x8cu); }
         void setHopoLockedGem(int32_t gem) const { set<int32_t>(0x8cu, gem); } // one no longer hammered, or -1
+        float chordDoneMs() const { return get<float>(0x90u); } // Swing drops a fret's press at it
         void setLastHitMs(float ms) const { set<float>(0x94u, ms); } // TryToHopo hits nothing at it
         void setPendingAfterHopo(int32_t gem) const { set<int32_t>(0xa4u, gem); }
         float leniency() const { return get<float>(0xa8u); } // 60 ms

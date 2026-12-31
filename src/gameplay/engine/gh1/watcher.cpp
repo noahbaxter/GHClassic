@@ -167,6 +167,13 @@ namespace gh2::gh1_rules
             if (gems.size() == 0)
                 return false;
             const float now = nowOf(rdram, ctx, runtime, watcher);
+            // A DualShock's press that just finished a chord, which GH1 drops
+            // (0x280c00) and so does Swing itself.
+            if (args.a[2] == 0u && watcher.chordDoneMs() == now)
+            {
+                args.restore(ctx);
+                return false;
+            }
             const float at = now + watcher.sync();
             const int c = gems.closest(at);
             const bool inSlop = std::fabs(at - gems[c].ms()) <= watcher.slop();
