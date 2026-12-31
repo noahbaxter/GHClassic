@@ -1,0 +1,28 @@
+; The guitarist's fret hand on the part played (content/campaigns.cpp,
+; handsFollowPart), read off what its parsers send it: Shout at the Devil's
+; bass opens at the 13th fret, its guitar at the 4th.
+#include common/first_boot.dta
+{new Object ghc_hand_spy}
+{retype ghc_hand_spy ((at none) (midi_parser ($to) {if {== [at] none} {set [at] $to}}))}
+{func ghc_spy_hand
+   {do {ghc_hand_spy set at none} {player0_fret_pos add_sink ghc_hand_spy}}
+}
+{set $qp_song shoutatthedevil}
+{custom instrument bass}
+#include common/qp_expert_song.dta
+(expect {gamecfg get_track_sym 0} bass)
+(wait_until {> {taskmgr seconds} 0} 30)
+{ghc_spy_hand}
+(wait_until {!= {ghc_hand_spy get at} none} 30)
+(expect {ghc_hand_spy get at} spot_neck_fret13.mesh)
+(wait 1)
+(shot bass_hands)
+{meta_loading_nosave_goto main_screen}
+(wait_screen main_screen 30)
+{custom instrument guitar}
+#include common/qp_expert_song.dta
+(wait_until {> {taskmgr seconds} 0} 30)
+{ghc_spy_hand}
+(wait_until {!= {ghc_hand_spy get at} none} 30)
+(expect {ghc_hand_spy get at} spot_neck_fret04.mesh)
+(quit)

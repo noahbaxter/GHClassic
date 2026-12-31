@@ -1293,6 +1293,34 @@ namespace gh2::campaigns
             *ctx = saved;
         }
 
+        // The player's hands as a co-op seat's: alone, GH2 reads PART
+        // GUITAR for them whatever part is played (midi_parsers.dta, a
+        // track_name's `{if_else {game multiplayer} ... ''}`), so a bass
+        // part was fingered as the guitar's. Its '' becomes ghc_solo_part
+        // (campaigns.dta).
+        void handsFollowPart(std::vector<uint8_t> &file)
+        {
+            auto root = dtb::raw(file);
+            if (!root)
+                return;
+            bool changed = false;
+            for (dtb::Node &parser : root->nodes)
+            {
+                if (parser.type != dtb::kArray || parser.nodes.empty() || parser.nodes[0].type != dtb::kSymbol ||
+                    !parser.nodes[0].text.starts_with("player0_"))
+                    continue;
+                for (dtb::Node &field : parser.nodes)
+                    if (field.type == dtb::kArray && field.nodes.size() > 1u && field.nodes[0].text == "track_name" &&
+                        field.nodes[1].type == dtb::kCommand && field.nodes[1].nodes.size() == 4u)
+                    {
+                        field.nodes[1].nodes[3] = dtb::command({dtb::symbol("ghc_solo_part")});
+                        changed = true;
+                    }
+            }
+            if (changed)
+                file = dtb::write(*root);
+        }
+
         struct GotoScreenTag;
         void onGotoScreen(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
@@ -1612,6 +1640,7 @@ namespace gh2::campaigns
     {
         s_addresses = &addresses;
         ark::alias("ghc/gh2/", std::nullopt);
+        ark::addFix(0u, "config/gen/midi_parsers.dtb", handsFollowPart);
         // The boot's logos (App::App's Splash::Show, 0x2139f0) and the card
         // check's poster, the dialog panel loaded with the UI, come before the
         // save that the switch to the last game waits for: they are that

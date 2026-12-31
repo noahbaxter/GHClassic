@@ -804,6 +804,15 @@
       )
    )
 }
+; The track a lone player's hands read (content/campaigns.cpp,
+; handsFollowPart): the part played, PART GUITAR's where that is guitar.
+{func ghc_solo_part
+   {switch {game get_track_sym 0}
+      (bass 'PART BASS')
+      (rhythm 'PART RHYTHM')
+      ''
+   }
+}
 ; A career's venue and guitarist are picked before its song list: with no
 ; loading screen, what any of its songs has loading behind it (ui/loading.h).
 {amend sel_song_screen
