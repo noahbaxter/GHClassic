@@ -1,0 +1,57 @@
+; The hit labels and offsets are part of the song's picture: under the pause
+; menu, gone where the highway and HUD are put away (calibration), and there
+; with the HUD minimal. A restart starts the average over.
+(setting judgement_ms true)
+(setting judgements true)
+#include common/first_boot.dta
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{game set_venue theatre}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+; The highway up, its intro done.
+(wait_until {> {taskmgr seconds} 6} 60)
+(expect {track_panel showing} 1)
+{ghc_judgements show judgement_4 -40}
+(expect {ghc_judgements offset} -400)
+{ghc_judgements hold judgement_1 -40}
+(wait 0.3)
+(shot song)
+(press start)
+(wait_screen pause_screen 10)
+(wait 1)
+(shot paused)
+{ui goto_screen pause_settings_screen}
+(wait_screen pause_settings_screen 10)
+(wait 1)
+{lag_panel set from_panel pause_settings_panel}
+{ui goto_screen pause_lag_screen}
+(wait_screen pause_lag_screen 10)
+(wait 1)
+(shot calibration)
+(press red)
+(wait_screen pause_settings_screen 10)
+(wait 1)
+(press red)
+(wait_screen pause_screen 10)
+(wait 1)
+{hud set_showing FALSE}
+(wait 0.3)
+(shot minimal)
+{hud set_showing TRUE}
+{ghc_judgements hold off}
+(press down)
+(wait 0.5)
+(expect {pause_panel focus_name} restart.btn)
+(press green)
+(wait_until {< {taskmgr seconds} 1} 60)
+(expect {ghc_judgements offset} 0)
+(expect {== {ghc_judgements count judgement_4} 0} 1)
+; The next hit's is the whole average.
+{ghc_judgements show judgement_1 10}
+(expect {ghc_judgements offset} 100)
+(wait 0.3)
+(shot restarted)
+(quit)

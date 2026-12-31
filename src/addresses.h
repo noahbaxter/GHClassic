@@ -157,6 +157,7 @@ namespace gh2
         uint32_t hudPanelOnGameOver; // HudPanel::OnGameOver, as a song is won or lost
         uint32_t hudPanelShowMessage; // HudPanel::ShowMessage(PlayerSetting, Symbol)
         uint32_t hudPanelPoll;       // HudPanel::Poll
+        uint32_t hudPanelDraw;       // HudPanel::Draw, while it shows
         uint32_t hudPanelReset;      // HudPanel::Reset, as a song starts or starts over
         uint32_t bandScoreDisplaySetScore; // BandScoreDisplay::SetScore(int)
         uint32_t bandScoreDisplaySetDigitMat; // BandScoreDisplay::SetDigitMat(int, RndMat *)
@@ -214,6 +215,7 @@ namespace gh2
         uint32_t rndGroupAddObject;       // RndGroup::AddObject(Hmx::Object *, Hmx::Object *before)
         uint32_t setTransParent;          // RndTransformable::SetTransParent(RndTransformable *, bool)
         uint32_t trackSurfaceGetFadeCenter; // TrackSurface::GetFadeCenter
+        uint32_t trackPanelDraw;          // TrackPanel::Draw, while it shows
         uint32_t trackPanelReset;         // TrackPanel::Reset
         uint32_t gemManagerJump;          // GemManager::Jump(float ms)
         uint32_t gemManagerPoll;          // GemManager::Poll
@@ -631,6 +633,7 @@ namespace gh2
         .hudPanelOnGameOver = 0x12c340u,
         .hudPanelShowMessage = 0x12c380u,
         .hudPanelPoll = 0x12bd80u,
+        .hudPanelDraw = 0x12c1d8u,
         .hudPanelReset = 0x12ba80u,
         .bandScoreDisplaySetScore = 0x291af8u,
         .bandScoreDisplaySetDigitMat = 0x291c48u,
@@ -688,6 +691,7 @@ namespace gh2
         .rndGroupAddObject = 0x1b9e50u,
         .setTransParent = 0x1dd2e0u,
         .trackSurfaceGetFadeCenter = 0x154fb0u,
+        .trackPanelDraw = 0x153fb8u,
         .trackPanelReset = 0x153c38u,
         .gemManagerJump = 0x156da0u,
         .gemManagerPoll = 0x1564f8u,

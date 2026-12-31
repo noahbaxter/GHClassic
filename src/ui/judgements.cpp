@@ -24,8 +24,10 @@
 #include <cstdio>
 #include <future>
 #include <memory>
+#include <optional>
 #include <string>
 #include <tuple>
+#include <utility>
 
 namespace gh2::judgements
 {
@@ -149,9 +151,28 @@ namespace gh2::judgements
                                 }
         }
 
+        // The song's own panels, and how many of the frame's draws there were
+        // once the later of them was drawn, none with neither showing: the
+        // labels go in there, over the highway and HUD (each hidden on its
+        // own) and under a menu over the song.
+        const Addresses *s_addresses = nullptr;
+        PS2Runtime::RecompiledFunction s_drawHud = nullptr, s_drawTrack = nullptr;
+        std::optional<size_t> s_at;
+        void drawHud(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            callOriginal(rdram, ctx, runtime, s_addresses->hudPanelDraw, s_drawHud);
+            s_at = building().draws.size();
+        }
+        void drawTrack(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            callOriginal(rdram, ctx, runtime, s_addresses->trackPanelDraw, s_drawTrack);
+            s_at = building().draws.size();
+        }
+
         void draw()
         {
-            if (s_over || !(s_shown[0] || s_shown[1] || s_ms[0] || s_ms[1]))
+            const std::optional<size_t> under = std::exchange(s_at, std::nullopt);
+            if (!under || s_over || !(s_shown[0] || s_shown[1] || s_ms[0] || s_ms[1]))
                 return;
             const Sheet &sheet = s_sheet.get();
             Frame &frame = building();
@@ -213,6 +234,7 @@ namespace gh2::judgements
                 const float middle = two ? x : std::min(x, kMeterRight * wide - w);
                 quad(*labels, middle - w, y - h, middle + w, y + h, uv, alpha);
             }
+            size_t at = *under;
             for (const auto &[mesh, tex] : {std::pair{labels, sheet.texture}, {numbers, std::shared_ptr<const TextureData>()}})
             {
                 if (mesh->verts.empty())
@@ -228,7 +250,10 @@ namespace gh2::judgements
                 call.material.prelit = true;
                 call.material.texWrap = false;
                 call.material.texture = tex;
-                frame.draws.push_back(call);
+                frame.draws.insert(frame.draws.begin() + static_cast<std::ptrdiff_t>(at), call);
+                for (Frame::ScreenCopy &copy : frame.copies)
+                    copy.before += copy.before > at;
+                ++at;
             }
         }
 
@@ -353,6 +378,9 @@ namespace gh2::judgements
         tally::onLabel = show;
         tally::install(runtime, addresses);
         script::addCommand("ghc_judgements", command);
+        s_addresses = &addresses;
+        replaceKeeping(runtime, addresses.hudPanelDraw, drawHud, s_drawHud);
+        replaceKeeping(runtime, addresses.trackPanelDraw, drawTrack, s_drawTrack);
         EntryHook<EndTag>::install(runtime, addresses.psRndEndDrawing, onEndDrawing);
         EntryHook<HudResetTag>::install(runtime, addresses.hudPanelReset, onHudReset);
         EntryHook<GameOverTag>::install(runtime, addresses.hudPanelOnGameOver, onGameOver);
