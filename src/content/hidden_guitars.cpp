@@ -30,19 +30,26 @@ namespace gh2
             int32_t price;
         };
         constexpr Finish kFinishes[] = {
-            {"explorer", "exp_peppermint", "xplorer", "guitar_xplorer_peppermint.mat", 450},
-            {"explorer", "exp_lipstick", "xplorer", "guitar_xplorer_lipstick.mat", 550},
+            {"explorer", "exp_peppermint", "ps2_xplorer", "guitar_xplorer_peppermint.mat", 450},
+            {"explorer", "exp_lipstick", "ps2_xplorer", "guitar_xplorer_lipstick.mat", 550},
             // GH1's, by the keys GH1's career has them under (gh1/guitars.cpp).
-            {"lespaul", "lp_ebony", "lespaull", "guitar_lespaul_ebony.mat", 450},
-            {"lespaul", "lp_gold", "lespaull", "guitar_lespaul_gold.mat", 550},
-            {"firebird", "fb_copper", "firebird", "guitar_firebird_copper.mat", 450},
-            {"firebird", "fb_hippie", "firebird", "guitar_firebird_hippie.mat", 550},
-            {"moderne", "mod_black", "moderne", "guitar_moderne_black.mat", 450},
-            {"moderne", "mod_dragon", "moderne", "guitar_moderne_dragon.mat", 550},
-            {"corvus", "cor_white", "corvus", "guitar_corvus_white.mat", 450},
-            {"corvus", "cor_snake", "corvus", "guitar_corvus_snake.mat", 550},
-            {"es335", "es_ebony", "es335_ebony_maple", "guitar_es335_ebony.mat", 450},
+            {"lespaul", "lp_ebony", "ps2_lespaull", "guitar_lespaul_ebony.mat", 450},
+            {"lespaul", "lp_gold", "ps2_lespaull", "guitar_lespaul_gold.mat", 550},
+            {"firebird", "fb_copper", "ps2_firebird", "guitar_firebird_copper.mat", 450},
+            {"firebird", "fb_hippie", "ps2_firebird", "guitar_firebird_hippie.mat", 550},
+            {"moderne", "mod_black", "ps2_moderne", "guitar_moderne_black.mat", 450},
+            {"moderne", "mod_dragon", "ps2_moderne", "guitar_moderne_dragon.mat", 550},
+            {"corvus", "cor_white", "ps2_corvus", "guitar_corvus_white.mat", 450},
+            {"corvus", "cor_snake", "ps2_corvus", "guitar_corvus_snake.mat", 550},
+            {"es335", "es_ebony", "ps2_es335_ebony_maple", "guitar_es335_ebony.mat", 450},
         };
+        // The 360's scenes of these bodies have none of those finishes, so
+        // the PS2's are served under a name of their own, which its models
+        // never stand in for (gh2x/models.cpp): they show in either look.
+        constexpr const char *kOwnLook = "ps2_";
+        constexpr const char *kBodies[] = {"xplorer", "lespaull", "firebird", "moderne", "corvus", "es335_ebony_maple"};
+        // The scenes a guitarist's guitar may be (gh1/guitars.cpp).
+        constexpr const char *kObjects = "char/gen/char_objects.dtb";
         // The controller costs more than any guitar the disc sells (5000),
         // and is earned as a reward guitar is, on hard (2) or above.
         constexpr const char *kController = "guitar_red_octane";
@@ -241,6 +248,31 @@ namespace gh2
             return out;
         }
 
+        void addBodies()
+        {
+            const auto objects = ark::readFile(kObjects);
+            auto root = objects ? dtb::raw(*objects) : std::nullopt;
+            dtb::Node *listed = root ? &*root : nullptr;
+            for (const char *key : {"OutfitLoader", "types", "guitar", "category", "guitars"})
+                listed = listed ? child(*listed, key) : nullptr;
+            if (!listed)
+            {
+                std::cerr << "[guitars] cannot read the guitars a guitarist loads" << std::endl;
+                return;
+            }
+            for (const char *body : kBodies)
+            {
+                const std::string name = std::string(kOwnLook) + body;
+                listed->nodes.push_back(array({symbol(name)}));
+                ark::addMade(kScenes + name + ".milo_ps2", [body]() -> std::optional<ark::Made>
+                {
+                    auto file = ark::readFile(0u, std::string(kScenes) + body + ".milo_ps2");
+                    return file ? std::optional(ark::held(std::move(*file))) : std::nullopt;
+                });
+            }
+            ark::addFile(kObjects, dtb::write(*root));
+        }
+
         std::optional<milo::Bytes> hiddenMesh()
         {
             const auto file = ark::readFile(0u, std::string(kScenes) + kMeshFrom + ".milo_ps2");
@@ -320,6 +352,7 @@ namespace gh2
 
     void installHiddenGuitars()
     {
+        addBodies();
         const dtb::Files game = [](const std::string &path) { return ark::readFile(0u, path); };
         dtb::Macros none;
         auto guitars = dtb::read("config/guitars.dta", none, game);

@@ -1,0 +1,46 @@
+; The finishes no disc sells (content/hidden_guitars.h) with the 360's
+; guitars on: it has none of them, so they show as the PS2's, with no HD or
+; SD to pick, in quickplay's picker and in a song. The 360's own of the same
+; body is on show before each.
+(needs gh2x)
+#include common/first_boot.dta
+{set $cheat_enabled_unlock_all 1}
+{campaign set_all_access 1}
+{set $disable_save 1}
+{quickplay song_defaults 0}
+(expect {quickplay guitars} hd)
+{gamecfg set mode quickplay}
+{game set_quickplay}
+{game set_character punk1 TRUE}
+{func show_finish ($guitar $skin) {game set_guitar $guitar $skin} {ui goto_screen ghc_qp_guitar_screen}}
+
+{show_finish explorer exp_ebony}
+(wait_screen ghc_qp_guitar_screen)
+(wait 3.5)
+(expect {ghc_qp_guitar_has_hd} 1)
+(shot exp_ebony)
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+{show_finish explorer exp_peppermint}
+(wait_screen ghc_qp_guitar_screen)
+(wait 3.5)
+(expect {sel_guitar_panel get_selected_skin 0} exp_peppermint)
+(expect {ghc_qp_guitar_has_hd} 0)
+(shot exp_peppermint)
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+{show_finish moderne mod_dragon}
+(wait_screen ghc_qp_guitar_screen)
+(wait 3.5)
+(expect {ghc_qp_guitar_has_hd} 0)
+(shot mod_dragon)
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+
+{set $ghc_character punk1}
+{set $ghc_guitar explorer}
+{set $ghc_finish exp_peppermint}
+#include common/guitar_shot.dta
+#include common/guitar_near.dta
+(shot song_peppermint)
+(quit)
