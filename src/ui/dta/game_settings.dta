@@ -105,13 +105,6 @@
          }
       }
       {$this lay_out}
-      ; Back from the lag screen in a song, which puts these away
-      ; (options.dta's pause_lag_screen).
-      {if {$this in_song}
-         {hud set_showing TRUE}
-         {track_panel set_showing TRUE}
-         {world_panel set_showing TRUE}
-      }
       {gm_p1.chk set_check {options get_lefty {$this pause_seat}}}
       ; Down the rows and round; the other speed's leads to itself.
       {gs_guitar.sld set nav_down gs_guitar.sld}
