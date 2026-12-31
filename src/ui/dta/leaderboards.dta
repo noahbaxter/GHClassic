@@ -47,8 +47,11 @@
       ; The name card: the song's game, title and artist, on the scene's
       ; labels for your name, your band and its career score.
       (card
-         {careerscore.lbl set fit_text 1}
+         ; A long artist on one line narrowed to the card, a short one never
+         ; widened to it (fit_text 1).
+         {careerscore.lbl set wrap_width 4000}
          {careerscore.lbl set width 170}
+         {careerscore.lbl set fit_text 2}
          {percentile.lbl set_text ""}
          ; A short title stays off the lines above and below it.
          {bandname.lbl set_local_scale 1 1 1}
