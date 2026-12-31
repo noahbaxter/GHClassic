@@ -404,7 +404,6 @@
             {options set_lefty {$this pause_seat} {gm_p1.chk get_check}}
             {ghc_profile set_pref {$this pause_seat} lefty {gm_p1.chk get_check}}
             {$this retrack}
-            {ghc_toggle}
             {$this sync_look}
          }
       }

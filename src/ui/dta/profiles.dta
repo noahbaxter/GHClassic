@@ -825,7 +825,7 @@
                   {ghc_profile signin_press [seat]}
                )
                ({find_elem (ladder ladder_pin_best hud_mode judgements judgement_ms) $row}
-                  {ghc_toggle}
+                  {ghc_select}
                   {ghc_row_step $row next FALSE}
                   {$this show_rows}
                )

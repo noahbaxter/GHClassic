@@ -402,7 +402,7 @@
                   {set [picking] none}
                }
             )
-            (TRUE {ghc_row_step $key next {$this in_song}} {ghc_toggle})
+            (TRUE {ghc_row_step $key next {$this in_song}})
          }
       }
       {$this sync_rows}
