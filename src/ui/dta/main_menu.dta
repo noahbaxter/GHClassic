@@ -112,6 +112,8 @@
          }
       )
       (SELECT_START_MSG
+         ; The hub's guitar is only quickplay's (ghc_preshow_preload).
+         {if {!= $component main_quickspin.btn} {game set_guitar_index 0}}
          {switch $component
             (main_career.btn
                {gamecfg set mode career}
