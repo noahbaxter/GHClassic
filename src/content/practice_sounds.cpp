@@ -2,6 +2,7 @@
 
 #include "disc/ark.h"
 #include "formats/midi.h"
+#include "gameplay/engine/hit_offset.h"
 #include "gameplay/engine/tally.h"
 #include "guest/beatmatch.h"
 #include "hook.h"
@@ -18,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <iostream>
 #include <map>
@@ -253,6 +255,10 @@ namespace gh2::practice_sounds
         // has none, and audio set late keeps the clock under the -25 ms
         // GamePanel::Poll starts the song at.
         PS2Runtime::RecompiledFunction s_bounds = nullptr;
+        // Those bounds, asked for at each start: a gem outside them, which
+        // Player does not score, is not tallied either.
+        int32_t s_first = 0, s_end = INT32_MAX;
+        bool isPlayed(int32_t tick) { return !s_on || (tick >= s_first && tick < s_end); }
         void practiceBounds(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t returnTo = GPR_U32(ctx, 31), startAt = GPR_U32(ctx, 5), endAt = GPR_U32(ctx, 6);
@@ -260,6 +266,8 @@ namespace gh2::practice_sounds
             if (returnTo == s_addresses->enterAsksPracticeBounds)
             {
                 const int32_t start = load<int32_t>(rdram, startAt), end = load<int32_t>(rdram, endAt);
+                s_first = start;
+                s_end = end;
                 const uint32_t songDb = load<uint32_t>(rdram, s_addresses->theSongDb);
                 // Player 1's: practice has one. GameGems are 0x10 bytes, the
                 // tick at +4, in order.
@@ -355,6 +363,7 @@ namespace gh2::practice_sounds
     void install(PS2Runtime &runtime, const Addresses &addresses)
     {
         s_addresses = &addresses;
+        hit_offset::isPlayed = isPlayed;
         addSounds();
         // {practice_section_count}: the song's sections, GameConfig's
         // PracticeSectionProvider's (+0x208), 0x18 bytes each from its +0x2c

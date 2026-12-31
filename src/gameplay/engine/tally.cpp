@@ -29,6 +29,11 @@ namespace gh2::tally
             const int p = watcher.player();
             return isPlayer(p) && s_played[p] == watcher.address ? p : -1;
         }
+        // Whose gem that is to tally, -1 for one outside practice's sections.
+        int playerOf(const guest::TrackWatcherImpl &watcher, int32_t gem)
+        {
+            return hit_offset::isPlayed && !hit_offset::isPlayed(watcher.gems()[gem].tick()) ? -1 : playerOf(watcher);
+        }
 
         struct PollTag;
         void onPoll(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
@@ -47,9 +52,10 @@ namespace gh2::tally
         void onPass(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
             const guest::TrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
-            const int player = playerOf(watcher);
+            const auto gem = static_cast<int32_t>(GPR_U32(ctx, 5));
+            const int player = playerOf(watcher, gem);
             count(player, kMissed);
-            if (player >= 0 && !watcher.gems()[static_cast<int32_t>(GPR_U32(ctx, 5))].noSustain())
+            if (player >= 0 && !watcher.gems()[gem].noSustain())
                 s_tally[player].sustain(0.0);
         }
 
@@ -59,10 +65,10 @@ namespace gh2::tally
         void onRelease(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
             const guest::TrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
-            const int player = playerOf(watcher);
+            const auto gem = static_cast<int32_t>(GPR_U32(ctx, 5));
+            const int player = playerOf(watcher, gem);
             if (player < 0)
                 return;
-            const auto gem = static_cast<int32_t>(GPR_U32(ctx, 5));
             if (watcher.gems()[gem].noSustain())
                 return;
             s_ended[player] = gem;
@@ -80,7 +86,7 @@ namespace gh2::tally
             const guest::TrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
             const int32_t held = watcher.sustained();
             callOriginal(rdram, ctx, runtime, s_addresses->trackWatcherSustainTimeout, s_timeout);
-            const int player = playerOf(watcher);
+            const int player = held >= 0 ? playerOf(watcher, held) : -1;
             if (held >= 0 && watcher.sustained() != held && player >= 0 && s_ended[player] != held &&
                 !watcher.gems()[held].noSustain())
             {

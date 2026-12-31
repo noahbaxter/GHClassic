@@ -32,7 +32,7 @@ namespace gh2::hit_offset
             const guest::TrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
             const int32_t gem = static_cast<int32_t>(GPR_U32(ctx, 5));
             const int player = watcher.player();
-            if (player < 0 || player >= kPlayers)
+            if (player < 0 || player >= kPlayers || (isPlayed && !isPlayed(watcher.gems()[gem].tick())))
                 return;
             const float offset = ctx->f[12] - watcher.gems()[gem].ms();
             {
