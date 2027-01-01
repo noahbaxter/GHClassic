@@ -76,8 +76,9 @@ namespace gh2::board_client
     Untimed untimed(const std::shared_ptr<SongClock> &clock);
 
     // A solo song `profile` finished, on the board `key`, beaten or not.
-    // Nothing for one not signed in.
-    void played(int profile, const std::string &key);
+    // Nothing for one not signed in. `title` and `artist` are a custom song's
+    // (Latin-1), which the service has no other way to know without a run.
+    void played(int profile, const std::string &key, const std::string &title = {}, const std::string &artist = {});
 
     // A run whose solo score the game does not know (a Pro Face-Off's, its
     // points scaled so two difficulties compare): sent whatever is there, for

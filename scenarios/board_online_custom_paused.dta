@@ -1,0 +1,41 @@
+; A custom song paused, so that no run of it is sent, then played through,
+; against a dev service (see board_online_custom). The plays go up with the
+; second's run, and the song's name with them: a row of the service's `names`.
+(songs songs)
+#include common/board_online_signin.dta
+{{game get_player_config 0} set_difficulty expert}
+{gamecfg set mode quickplay}
+{setlist select custom}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+(press green)
+#include common/pick_part.dta
+(wait_screen qp_diff_screen)
+(wait 1)
+(press green)
+(wait_screen game_screen 60)
+{{game get_player_config 0} set autoplay TRUE}
+(wait_until {> {player0 score} 0} 60)
+(press start)
+(wait_screen pause_screen 20)
+(wait 0.5)
+(press start)
+{{game get_player_config 0} set autoplay FALSE}
+(wait_screen endgame_screen 600)
+(wait 2)
+(expect {ghc_board_place 0} -9)
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(wait 2)
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+(press green)
+#include common/pick_part.dta
+(wait_screen qp_diff_screen)
+(wait 1)
+(press green)
+(wait_screen game_screen 60)
+#include common/board_online_placed.dta
+(quit)

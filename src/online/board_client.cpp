@@ -3,6 +3,7 @@
 #include "custom/text.h"
 #include "formats/md5.h"
 #include "online/account.h"
+#include "online/discord_ipc.h"
 #include "online/http.h"
 #include "online/json.h"
 #include "save/best.h"
@@ -349,7 +350,15 @@ namespace gh2::board_client
         // state.ini's [plays]: "<player id>|<board>" counts the songs finished
         // since the last batch; "batch|<player id>" is one on its way, kept as
         // it is until answered, as the service counts its id once.
-        constexpr size_t kPlayBoards = 500u; // a batch's boards at most (the service's too)
+        // "name|<custom song>" is that song's title and artist, as JSON.
+        constexpr size_t kPlayBoards = 500u;       // a batch's boards at most (the service's too)
+        constexpr size_t kPlayNames = 48u * 1024u; // its names' bytes at most: the service takes 128 KB in all
+
+        // The custom song a board is of, its chart's MD5; empty for a disc's.
+        std::string customSong(const std::string &key)
+        {
+            return key.rfind("custom.", 0u) == 0u ? key.substr(7u, key.find('.', 7u) - 7u) : std::string();
+        }
 
         // The profile's account's tally sent: the batch not yet answered, else
         // one made of what has been counted since.
@@ -378,22 +387,32 @@ namespace gh2::board_client
                 save::keepState("plays", "batch|" + has->pid, batch);
             }
             std::stringstream fields(batch);
-            std::string id, key, n, plays;
+            std::string id, key, n, plays, names;
+            std::set<std::string> named;
             std::getline(fields, id, '\t');
             while (std::getline(fields, key, '\t') && std::getline(fields, n, '\t'))
+            {
                 plays += (plays.empty() ? "\"" : ",\"") + key + "\":" + n;
+                const std::string song = customSong(key), name = song.empty() ? song : save::state("plays", "name|" + song);
+                if (!name.empty() && names.size() + name.size() < kPlayNames && named.insert(song).second)
+                    names += (names.empty() ? "\"" : ",\"") + song + "\":" + name;
+            }
             s.playsSending.insert(has->pid);
             post(s.reads, [pid = has->pid, token = has->token, url = account::serviceUrl(),
-                           body = "{\"batch\":\"" + id + "\",\"plays\":{" + plays + "}}"]
+                           body = "{\"batch\":\"" + id + "\",\"plays\":{" + plays + "},\"names\":{" + names + "}}", named]
                  {
                      const online::Reply reply = online::post(url + "/v1/plays", "application/json", body, token, 15);
-                     finish([pid, reply]
+                     finish([pid, reply, named]
                             {
                                 S().playsSending.erase(pid);
                                 // Counted, or never to be (400). Else it goes
                                 // again with the next.
                                 if (reply.status == 200 || reply.status == 400)
+                                {
                                     save::keepState("plays", "batch|" + pid, "");
+                                    for (const std::string &song : named)
+                                        save::keepState("plays", "name|" + song, "");
+                                }
                                 std::cerr << "[board] plays HTTP " << reply.status << std::endl; }); });
         }
 
@@ -943,7 +962,7 @@ namespace gh2::board_client
         return profile && account::linked(*profile);
     }
 
-    void played(int profile, const std::string &key)
+    void played(int profile, const std::string &key, const std::string &title, const std::string &artist)
     {
         const auto has = account::linked(profile);
         if (!has)
@@ -952,6 +971,9 @@ namespace gh2::board_client
         const unsigned long n = std::strtoul(save::state("plays", name).c_str(), nullptr, 10);
         // A batch takes 1000 of a board at most.
         save::keepState("plays", name, std::to_string(std::min(n + 1u, 1000ul)));
+        if (const std::string song = customSong(key); !song.empty() && !title.empty())
+            save::keepState("plays", "name|" + song,
+                            "[" + online::jsonString(title.substr(0u, 100u)) + "," + online::jsonString(artist.substr(0u, 100u)) + "]");
     }
 
     bool beaten(int profile, const std::string &key, uint32_t score)
