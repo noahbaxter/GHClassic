@@ -7,8 +7,8 @@
 ;
 ; note_streak.cpp calls note_streak_enter as each song's HUD enters, when
 ; its player matchers are there to take the sinks, and gives the messages'
-; tokens their text: note_streak_0, note_streak_1 and note_streak_band, each
-; the count in its variable of that name.
+; tokens their text and sound: note_streak_0, note_streak_1 and
+; note_streak_band, each the count in its variable of that name.
 
 ; 50, every 100 to 500, 750, 1000, 1500, then every 1000.
 {func note_streak_due ($streak)
@@ -26,7 +26,6 @@
          {if_else {== $player kPlayerShared} {ghc_hud extended} {== {ghc_hud mode $player} 2}}
       }
       {hud show_message $player $token}
-      {play_game_sfx_player meter_slide meter_slide {if_else {== $player kPlayerShared} 0 $player}}
    }
 }
 

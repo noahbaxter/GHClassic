@@ -9,6 +9,7 @@
 #include "dta.h"
 #include "hook.h"
 #include "script.h"
+#include "ui/hud_messages.h"
 
 #include "ps2_runtime_macros.h"
 
@@ -43,6 +44,8 @@ namespace gh2
         for (const char *count : {"note_streak_0", "note_streak_1", "note_streak_band"})
             locale::addExpression(count, std::string("{sprint $") + count + " \" NOTE STREAK!\"}");
         locale::add("note_streak_faceoff", "NOTE STREAK!");
+        for (const char *token : {"note_streak_0", "note_streak_1", "note_streak_band", "note_streak_faceoff"})
+            setHudMessageSound(token, "meter_slide");
         EntryHook<HudEnterTag>::install(runtime, addresses.hudPanelEnter, onHudEnter);
         EntryHook<HudResetTag>::install(runtime, addresses.hudPanelReset, onHudReset);
     }

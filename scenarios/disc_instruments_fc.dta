@@ -6,7 +6,7 @@
 #include common/first_boot.dta
 {run_overlay on}
 {set $ghc_popped none}
-{func run_overlay_popup ($p_token $p_sfx) {set $ghc_popped $p_token} {hud show_message 0 $p_token}}
+{func run_overlay_popup ($p_token) {set $ghc_popped $p_token} {hud show_message 0 $p_token}}
 {ghc_profile make 0 "Tester"}
 {custom instrument bass}
 {set $qp_song shoutatthedevil}

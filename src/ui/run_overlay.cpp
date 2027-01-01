@@ -499,7 +499,7 @@ namespace gh2::run_overlay
                 if (const auto best = savedBest(); best != s_board.end() && score > best->score)
                 {
                     s_newBestShown = true;
-                    script::run(rdram, ctx, runtime, "{run_overlay_popup run_overlay_new_best meter_slide}");
+                    script::run(rdram, ctx, runtime, "{run_overlay_popup run_overlay_new_best}");
                 }
             if (!s_fullComboAsked && s_gems > 0 && s_lastJudged >= 0.0f && s_now > s_lastJudged)
             {
@@ -763,6 +763,8 @@ namespace gh2::run_overlay
                                 });
         addSounds();
         setHudMessageColor("run_overlay_full_combo", "1 0.8 0.2");
+        setHudMessageSound("run_overlay_full_combo", "cheat");
+        setHudMessageSound("run_overlay_new_best", "meter_slide");
         script::runWhenUiReady(kRunOverlayDta);
         locale::add("run_overlay_new_best", "NEW HIGH SCORE!");
         // Crowned both sides, so the popup's words stay centred.

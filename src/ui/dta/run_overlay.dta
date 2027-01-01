@@ -71,19 +71,12 @@
 }
 
 ; NEW HIGH SCORE! and FULL COMBO! (run_overlay.cpp gives the tokens their
-; text), shown as the note streak's popups are (note_streak.dta), to the
-; sound $p_sfx.
-{func run_overlay_popup ($p_token $p_sfx)
-   {if {! $no_fail_quiet}
-      {hud show_message 0 $p_token}
-      {play_game_sfx_player $p_sfx $p_sfx 0}
-   }
-}
+; text and sound), shown as the note streak's popups are (note_streak.dta).
+{func run_overlay_popup ($p_token) {if {! $no_fail_quiet} {hud show_message 0 $p_token}}}
 ; Once the song's last gem is judged: a full combo if the streak is all
 ; $f_gems of them.
 {func run_overlay_full_combo ($f_gems)
-   ; The menus' cheat sound, which a song's bank is given (run_overlay.cpp).
-   {if {== {player0 current_streak} $f_gems} {run_overlay_popup run_overlay_full_combo cheat}}
+   {if {== {player0 current_streak} $f_gems} {run_overlay_popup run_overlay_full_combo}}
 }
 
 ; $j_obj into the Group that draws it, the score meter's, each after the
