@@ -120,6 +120,15 @@
       "defaults": { "display/msaa": "4" }
     },
     {
+      "id": "loading", "label": "Loading", "group": "Loading",
+      "help": "Hate loading screens? Set loading to fast to remove them, or authentic for a more PS2 experience",
+      "choices": [
+        { "label": "Fast", "set": { "loading/loading": "fast" } },
+        { "label": "Authentic", "set": { "loading/loading": "authentic" } }
+      ],
+      "defaults": { "loading/loading": "fast" }
+    },
+    {
       "id": "boot", "label": "Boot Logos", "group": "Loading",
       "help": "Logos and intro movie. Auto follows the game's Loading setting, which skips them on Fast.",
       "choices": [
@@ -127,7 +136,7 @@
         { "label": "Play", "set": { "loading/boot": "true" } },
         { "label": "Skip", "set": { "loading/boot": "false" } }
       ],
-      "defaults": { "loading/boot": "auto" }
+      "defaults": { "loading/boot": "true" }
     }
   ],
   "handles_discord_presence": true,

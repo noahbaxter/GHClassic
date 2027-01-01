@@ -276,8 +276,7 @@ namespace gh2::settings
                 // default, is boot's auto, and false keeps the logos.
                 if (pair->first == "fast_boot")
                 {
-                    if (pair->second == "false")
-                        state.value[kBoot] = kPartAuthentic;
+                    state.value[kBoot] = pair->second == "false" ? kPartAuthentic : kPartAuto;
                     continue;
                 }
                 // Up to 0.9.3 miss_mute was a switch every file had: false is
