@@ -73,6 +73,41 @@ namespace gh2::custom
             return {0, folder};
         }
 
+        // A name to search by: lowercase, no accents, letters, digits and
+        // spaces alone. Latin-1's from 0xC0.
+        std::string folded(const std::string &text)
+        {
+            static constexpr char kLetters[] = "aaaaaaaceeeeiiiidnooooo ouuuuypsaaaaaaaceeeeiiiidnooooo ouuuuypy";
+            std::string out;
+            for (const unsigned char c : text)
+                if (std::isalnum(c))
+                    out += static_cast<char>(std::tolower(c));
+                else if (c >= 0xC0u && kLetters[c - 0xC0u] != ' ')
+                    out += kLetters[c - 0xC0u];
+                else if (c == ' ' && !out.empty() && out.back() != ' ')
+                    out += ' ';
+            return out;
+        }
+
+        bool playable(const Listed &listed, const std::string &part) { return part == "guitar" || has(*listed.song, part); }
+
+        bool matches(const Listed &listed, Field field, const std::string &wanted)
+        {
+            const std::string text = field == Field::Title ? listed.name
+                                                           : plain(tag(listed.song->tags, field == Field::Artist ? "artist" : "album")
+                                                                       .value_or(""));
+            std::string has = folded(text);
+            if (has.find(wanted) != std::string::npos)
+                return true;
+            // AC/DC by "ac dc".
+            if (wanted.find(' ') == std::string::npos)
+                return false;
+            std::string joined = wanted;
+            std::erase(joined, ' ');
+            std::erase(has, ' ');
+            return !joined.empty() && has.find(joined) != std::string::npos;
+        }
+
         // A folder's name as text: plain, with the apostrophes that chart
         // sites write as "_" in file names put back (It_s, We_ll, Don_t).
         std::string folderText(const fs::path &name)
@@ -274,8 +309,16 @@ namespace gh2::custom
             if (m_now && m_nowVersion == m_version)
                 return m_now;
             all.reserve(m_byDir.size());
-            for (const auto &[dir, listed] : m_byDir)
-                all.push_back(listed);
+            // With none on the part, the songs with another: a list of none
+            // would leave the setlist nowhere to be picked.
+            for (const std::string &on : {m_part, std::string("guitar")})
+            {
+                for (const auto &[dir, listed] : m_byDir)
+                    if (playable(listed, on) && (m_search.empty() || matches(listed, m_field, m_search)))
+                        all.push_back(listed);
+                if (!all.empty())
+                    break;
+            }
             sort = m_sort;
             part = m_part;
             showCopies = m_showCopies;
@@ -354,6 +397,30 @@ namespace gh2::custom
         }
         m_sort = sort;
         m_part = part;
+    }
+
+    size_t Catalog::search(Field field, const std::string &text)
+    {
+        const std::string wanted = folded(text);
+        const std::lock_guard lock(m_mutex);
+        size_t found = 0;
+        for (const auto &[dir, listed] : m_byDir)
+            found += playable(listed, m_part) && matches(listed, field, wanted);
+        if (found != 0u && (wanted != m_search || (field != m_field && !wanted.empty())))
+        {
+            m_field = field;
+            m_search = wanted;
+            m_now.reset();
+            ++m_order;
+        }
+        return found;
+    }
+
+    bool Catalog::any(const std::string &part) const
+    {
+        const std::lock_guard lock(m_mutex);
+        return std::any_of(m_byDir.begin(), m_byDir.end(), [&](const auto &song)
+                           { return playable(song.second, part) && (m_search.empty() || matches(song.second, m_field, m_search)); });
     }
 
     Sort Catalog::sort() const

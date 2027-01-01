@@ -1,0 +1,33 @@
+; The newspaper while the board's answer is waited on: dots where the streak
+; was, then the run's place, or why it has none: rejected, or no
+; answer. The answer is faked.
+(songs songs)
+#include common/first_boot.dta
+{set $ghc_switch gh2}
+#include common/board_rush.dta
+(wait 1)
+(record on place)
+{ghc_board_fake wait gh2}
+(wait 2)
+{ghc_board_fake accepted}
+(wait 3)
+(record off)
+{ghc_board_fake wait gh2}
+(wait 1)
+(record on rejected)
+(wait 1.5)
+{ghc_board_fake rejected}
+(wait 1)
+(expect {ghc_board_place 0} -8)
+(wait 3)
+(record off)
+{ghc_board_fake wait gh2}
+(wait 1)
+(record on no_answer)
+(wait 1.5)
+{ghc_board_fake none}
+(wait 1)
+(expect {ghc_board_place 0} -12)
+(wait 3)
+(record off)
+(quit)

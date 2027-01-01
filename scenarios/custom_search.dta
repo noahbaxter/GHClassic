@@ -1,0 +1,184 @@
+; Blue tapped on the custom list opens the search box: the list is the songs
+; with what is typed in their title, Tab going on to artist and album,
+; whatever its accents and punctuation. No match keeps the last list. Enter
+; or blue again keeps it, Esc or red has every song back on the song it was on. Blue
+; held is the sort picker still. Typed keys play nothing under the box.
+(songs songs_search)
+#include common/first_boot.dta
+{gamecfg set mode quickplay}
+{setlist select custom}
+{custom sort sort_title}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+(expect {setlist tiers} 4)
+(expect {ghc_search_panel get open} 0)
+(shot list)
+(record on search)
+(press blue)
+(wait 1)
+(expect {ghc_search_panel get open} 1)
+(expect {ghc_pick_panel get open} 0)
+(expect {search_box line} "TITLE: ")
+(shot empty)
+{search_box type "do"}
+(wait 0.3)
+{search_box type "wn"}
+(wait 0.8)
+(expect {search_box found} "3 SONGS")
+(expect {custom tag {game get_song} name} "Don't Look Down")
+(shot down)
+; The strum walks the list with the box open.
+(press down)
+(wait 0.5)
+(expect {ghc_search_panel get open} 1)
+(expect {custom tag {game get_song} name} "Downtown")
+; Nothing has it: the list stays.
+{search_box type "zz"}
+(wait 0.5)
+(expect {search_box found} "NO SONGS")
+(expect {custom tag {game get_song} name} "Downtown")
+(shot none)
+{search_box key backspace}
+{search_box key backspace}
+{search_box key backspace}
+{search_box key backspace}
+{search_box key backspace}
+{search_box key backspace}
+{search_box type "motor"}
+(wait 0.3)
+(expect {search_box found} "NO SONGS")
+{search_box key tab}
+(wait 0.5)
+(expect {search_box line} "ARTIST: motor")
+(expect {search_box found} "1 SONG")
+(expect {custom tag {game get_song} name} "Kick It Off")
+(shot artist)
+{search_box key enter}
+(wait 0.5)
+(expect {ghc_search_panel get open} 0)
+(expect {search_box on} 1)
+(expect {{ui current_screen} name} qp_selsong_screen)
+(shot kept)
+; Red has every song back, on the same one; red again leaves.
+(press red)
+(wait 0.5)
+(expect {search_box on} 0)
+(expect {setlist tiers} 4)
+(expect {custom tag {game get_song} name} "Kick It Off")
+(expect {{ui current_screen} name} qp_selsong_screen)
+(shot cleared)
+; Tab goes on to the last of the three, album; blue in the box only shuts it,
+; the search kept, and opens it again as it was.
+(press blue)
+(wait 0.6)
+{search_box key tab}
+(wait 0.4)
+{search_box type "SOFT  tests!"}
+(wait 0.5)
+(expect {search_box found} "2 SONGS")
+(shot album)
+(press blue)
+(wait 0.5)
+(expect {ghc_search_panel get open} 0)
+(expect {ghc_pick_panel get open} 0)
+(expect {search_box on} 1)
+(expect {search_box field} ALBUM)
+(shot blue_shut)
+(press blue)
+(wait 0.6)
+(expect {ghc_search_panel get open} 1)
+(expect {search_box field} ALBUM)
+{search_box key escape}
+(wait 0.5)
+(expect {search_box on} 0)
+(expect {ghc_search_panel get open} 0)
+(record off)
+; Punctuation passed by.
+(press blue)
+(wait 0.6)
+{search_box key tab}
+{search_box type "dont"}
+(wait 0.5)
+(expect {custom tag {game get_song} name} "Don't Look Down")
+; Keys under the box: 1 is green, which would keep the search.
+(key 1)
+(wait 0.3)
+(expect {ghc_search_panel get open} 1)
+; Enter, held as it shuts the box, picks no song.
+(keys Return)
+{search_box key enter}
+(wait 0.6)
+(expect {ghc_search_panel get open} 0)
+(expect {{ui current_screen} name} qp_selsong_screen)
+(keys)
+(wait 0.3)
+; Blue held is the sorts still, over a search.
+(hold 16384)
+(wait 1)
+(expect {ghc_pick_panel get open} 1)
+(expect {ghc_pick_panel get shown} 1)
+(expect {ghc_search_panel get open} 0)
+(shot held)
+(hold 0)
+(wait 0.5)
+(expect {ghc_search_panel get open} 0)
+; The main menu ends a search; practice's list has the box too.
+(expect {search_box on} 1)
+{ui goto_screen main_screen}
+(wait_screen main_screen 10)
+(wait 1)
+(expect {search_box on} 0)
+{gamecfg set mode practice}
+{ui goto_screen practice_selsong_screen}
+(wait_screen practice_selsong_screen 10)
+(wait 3)
+(expect {setlist tiers} 4)
+(press blue)
+(wait 0.6)
+{search_box type "zero"}
+(wait 0.5)
+(expect {custom tag {game get_song} name} "Zero")
+(shot practice)
+{search_box key escape}
+(wait 0.5)
+(expect {setlist tiers} 4)
+; Under a player's name along the top.
+{ghc_profile make 0 "Alpha"}
+{gamecfg set mode quickplay}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen 10)
+(wait 3)
+(shot named)
+(press blue)
+(wait 0.6)
+{search_box type "down"}
+(wait 0.5)
+(shot named_open)
+; Select's menu stays shut under the box.
+(press select)
+(wait 1)
+(expect {{ui current_screen} name} qp_selsong_screen)
+(expect {ghc_search_panel get open} 1)
+{search_box key escape}
+(wait 0.5)
+; A space where the title has punctuation.
+(press blue)
+(wait 0.6)
+{search_box key tab}
+{search_box type "a b fix"}
+(wait 0.5)
+(expect {custom tag {game get_song} name} "Don't Look Down")
+{search_box key escape}
+(wait 0.5)
+; INSTRUMENT on a part none of them has: all of them still, and the setlist.
+{custom instrument bass}
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(expect {setlist has custom} 1)
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen 10)
+(wait 3)
+(expect {setlist shown} custom)
+(expect {setlist tiers} 4)
+(quit)

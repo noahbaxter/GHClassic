@@ -1,0 +1,88 @@
+; What marks a song played in the custom list's left margin: the percent hit
+; of its best on the difficulty picked, or the crown for a full combo. Twelve
+; songs from songs_marks/ in title order, names and artists of every length,
+; most played: some full combo'd, one on hard alone.
+(songs songs_marks)
+#include common/first_boot.dta
+{ghc_profile make 0 "Tester"}
+{gamecfg set mode quickplay}
+{setlist select custom}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+; 1 Ace
+{best finished quickplay 0 {game get_song} expert guitar 1000 2 45 5 5 6}
+(press down)
+(wait 0.4)
+; 2 Almost There
+{best finished quickplay 0 {game get_song} expert guitar 1000 4 97 4 4 1}
+(press down)
+(wait 0.4)
+; 3 Border Crossing At Midnight, full combo
+{best finished quickplay 0 {game get_song} expert guitar 1000 5 100 6 6 0}
+{campaigns finished_quickplay 3 {game get_song} 6 6 0 100}
+(press down)
+(wait 0.4)
+; 4 Dust, not played
+(press down)
+(wait 0.4)
+; 5 Eleven Minute Epic
+{best finished quickplay 0 {game get_song} expert guitar 1000 3 88 7 8 1}
+(press down)
+(wait 0.4)
+; 6 Fire Alarm, not played
+(press down)
+(wait 0.4)
+; 7 Glass, full combo
+{best finished quickplay 0 {game get_song} expert guitar 1000 5 100 6 6 0}
+{campaigns finished_quickplay 3 {game get_song} 6 6 0 100}
+(press down)
+(wait 0.4)
+; 8 Hard Only, played on hard alone
+{best finished quickplay 0 {game get_song} hard guitar 1000 3 91 7 8 1}
+(press down)
+(wait 0.4)
+; 9 I Wrote This Title..., full combo
+{best finished quickplay 0 {game get_song} expert guitar 1000 5 100 6 6 0}
+{campaigns finished_quickplay 3 {game get_song} 6 6 0 100}
+(press down)
+(wait 0.4)
+; 10 Low Percent
+{best finished quickplay 0 {game get_song} expert guitar 1000 1 31 1 1 2}
+(press down)
+(wait 0.4)
+; 11 Mid Percent
+{best finished quickplay 0 {game get_song} expert guitar 1000 2 62 2 2 2}
+; Back out and in to redraw the rows, on expert.
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+{gamecfg set mode quickplay}
+{{game get_player_config 0} set_difficulty expert}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+(shot rows_bottom)
+(press up)
+(wait 0.3)
+(press up)
+(wait 0.3)
+(press up)
+(wait 0.3)
+(press up)
+(wait 0.3)
+(press up)
+(wait 0.3)
+(press up)
+(wait 0.3)
+(press up)
+(wait 0.3)
+(press up)
+(wait 0.3)
+(press up)
+(wait 0.3)
+(press up)
+(wait 0.3)
+(press up)
+(wait 0.6)
+(shot rows_top)
+(quit)

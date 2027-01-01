@@ -72,11 +72,11 @@ namespace gh2::settings
             // reaches the screen two or three refreshes after it is drawn
             // (FIFO presentation, two frames in flight); Noah's Mac matched
             // at video 80 with audio 80, 2026-10-10.
-            {"video_ms", Type::kInt, -500, 500, 5, 0},
+            {"video_lag_ms", Type::kInt, -500, 500, 5, 0},
             // 0 by default, as video. The port's own delay on macOS, SDL's
             // CoreAudio queue, is about 43 ms (the song clock is held to the
             // mixed audio, synth.cpp); not measured on Windows or Linux yet.
-            {"audio_ms", Type::kInt, -500, 500, 5, 0},
+            {"audio_lag_ms", Type::kInt, -500, 500, 5, 0},
             // OptionData's (retail 0x10d2e0), which the save carried.
             {"band_volume", Type::kInt, 0, 11, 1, 11},
             {"guitar_volume", Type::kInt, 0, 11, 1, 11},
@@ -85,7 +85,6 @@ namespace gh2::settings
             // Retail's practice slices the song to keep it, on its own
             // slowed files.
             {"maintain_pitch", Type::kBool, 0, 1, 1, 1},
-            {"fast_boot", Type::kBool, 0, 1, 1, 0},
             {"lefty", Type::kBool, 0, 1, 1, 0},
             {"lefty_p2", Type::kBool, 0, 1, 1, 0},
             {"true_lefty_flip", Type::kBool, 0, 1, 1, 1},
@@ -95,12 +94,13 @@ namespace gh2::settings
             // 100: the hit window (slop, beatmatcher.dta), so the note after
             // can be hit from when the release stops muting.
             {"sustain_release_ms", Type::kInt, 0, 500, 5, 0},
-            {"miss_mute", Type::kBool, 0, 1, 1, 1},
+            {"miss_mute", Type::kChoice, 0, 2, 1, kMissMuteOn, "off stems on"},
             {"whammy_hold", Type::kBool, 0, 1, 1, 0},
             {"strum_limit", Type::kBool, 0, 1, 1, 1},
             {"star_power_overlap", Type::kBool, 0, 1, 1, 0},
-            {"note_streak", Type::kBool, 0, 1, 1, 0},
-            {"song_progress", Type::kBool, 0, 1, 1, 0},
+            {"hud", Type::kChoice, 0, 2, 1, 2, "minimal normal extended"},
+            {"judgements", Type::kBool, 0, 1, 1, 0},
+            {"judgement_ms", Type::kBool, 0, 1, 1, 0},
             {"tap_rope", Type::kChoice, 0, 2, 1, kRopeRails, "off line rails"},
             // The unlock-all cheat's, without its turning off saving and the
             // career (content/campaigns.cpp).
@@ -118,6 +118,7 @@ namespace gh2::settings
             // faster, which only shows with the game run far above 1x.
             {"prefer", Type::kChoice, 0, 1, 1, kChd, "chd iso"},
             {"check_updates", Type::kBool, 0, 1, 1, 1},
+            {"discord_status", Type::kBool, 0, 1, 1, 1},
             {"band", Type::kChoice, 0, 3, 1, kBandVenue, "venue gh2 gh1 gh2x"},
             {"depth_of_field", Type::kBool, 0, 1, 1, 1},
             {"gh1_band_shadows", Type::kChoice, 0, 2, 1, kShadowsGh2, "off classic gh2"},
@@ -146,6 +147,12 @@ namespace gh2::settings
             {"practice_metronome", Type::kBool, 0, 1, 1, 0},
             {"practice_note_click", Type::kBool, 0, 1, 1, 0},
             {"practice_solo_stems", Type::kBool, 0, 1, 1, 1},
+            {"loading", Type::kChoice, 0, 1, 1, kLoadingAuthentic, "fast authentic"},
+            {"boot", Type::kChoice, 0, 2, 1, kPartAuto, "auto true false"},
+            {"song_loading", Type::kChoice, 0, 2, 1, kPartAuto, "auto true false"},
+            {"saving", Type::kChoice, 0, 2, 1, kPartAuto, "auto true false"},
+            {"ladder_pin_best", Type::kBool, 0, 1, 1, 0},
+            {"ladder", Type::kChoice, 0, 2, 1, kLadderOff, "off minimal full"},
         };
 
         const Entry *entryNamed(const std::string &name)
@@ -265,6 +272,41 @@ namespace gh2::settings
                     continue;
                 const Entry *entry = entryNamed(pair->first);
                 int value = 0;
+                // 0.9.3's fast_boot, which every file then had: true, its
+                // default, is boot's auto, and false keeps the logos.
+                if (pair->first == "fast_boot")
+                {
+                    if (pair->second == "false")
+                        state.value[kBoot] = kPartAuthentic;
+                    continue;
+                }
+                // Up to 0.9.3 miss_mute was a switch every file had: false is
+                // off, and true, its default, is now stems.
+                if (pair->first == "miss_mute" && (pair->second == "true" || pair->second == "false"))
+                {
+                    if (pair->second == "false")
+                        state.value[kMissMute] = kMissMuteOff;
+                    continue;
+                }
+                // Up to 0.9.3 the extended HUD's two parts each had a switch:
+                // either off is the normal HUD.
+                if (pair->first == "note_streak" || pair->first == "song_progress")
+                {
+                    if (pair->second == "false" && !state.set[kHud])
+                        parse(kEntries[kHud], "normal", state.value[kHud]);
+                    continue;
+                }
+                // Up to 0.9.3 these were the whole delay. Now they are what is
+                // past the measured one: the screen's everywhere, the sound's
+                // on the Mac alone (host/audio.h), so elsewhere audio still holds.
+                if (pair->first == "video_ms" || pair->first == "audio_ms")
+                {
+#ifndef __APPLE__
+                    if (pair->first == "audio_ms" && !state.set[kAudioLagMs])
+                        parse(kEntries[kAudioLagMs], pair->second, state.value[kAudioLagMs]);
+#endif
+                    continue;
+                }
                 if (!entry || !parse(*entry, pair->second, value))
                 {
                     std::cerr << "[settings] " << file << ":" << number << ": ignored: " << ini::trim(line) << std::endl;
@@ -368,6 +410,12 @@ namespace gh2::settings
         }
     }
 
+    bool authentic(Key part)
+    {
+        const int own = get(part);
+        return own == kPartAuto ? get(kLoading) == kLoadingAuthentic : own == kPartAuthentic;
+    }
+
     bool isSet(Key key)
     {
         return state().set[key];
@@ -445,13 +493,15 @@ namespace gh2::settings
         save();
     }
 
-    std::string describe()
+    std::string describe(bool withText)
     {
         std::string out;
         for (int k = 0; k < kKeyCount; ++k)
         {
             const Entry &entry = kEntries[k];
-            out += (k ? " " : "") + std::string(entry.name) + "=" +
+            if (!withText && entry.type == Type::kText)
+                continue;
+            out += (out.empty() ? "" : " ") + std::string(entry.name) + "=" +
                    (entry.type == Type::kText ? "\"" + state().text[k] + "\"" : text(entry, state().value[k]));
         }
         return out;

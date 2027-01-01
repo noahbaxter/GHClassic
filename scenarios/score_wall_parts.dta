@@ -1,0 +1,52 @@
+; The local high score wall's sticker is of the part its table is, a table
+; each: guitar's, a disc song's bass or rhythm. A title too long for a line
+; takes up to two more, the rows making room, and a short one after it has
+; them back where they were.
+(songs songs)
+#include common/first_boot.dta
+{gamecfg set mode quickplay}
+{{game get_player_config 0} set_difficulty expert}
+{func first_row {do ($x 0) ($y 0) ($z 0) {{ghc_scores_panel find hs_score1.view} get_local_pos $x $y $z} $z}}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 2)
+; A score of one's own on each part of the same song.
+{ghc_scores add shoutatthedevil bass expert "BASSIST" 123456}
+{ghc_scores add mother rhythm expert "RHYTHM" 111111}
+{game set_song shoutatthedevil}
+{custom instrument guitar}
+{ghc_scores_panel open}
+(wait 1)
+(expect {== {first_row} 80} 1)
+(shot 1_guitar)
+{ghc_scores_panel shut}
+(wait 0.5)
+{custom instrument bass}
+{ghc_scores_panel open}
+(wait 1)
+(expect {ghc_scores part shoutatthedevil {ghc_board_part}} bass)
+(shot 2_bass)
+{ghc_scores_panel shut}
+(wait 0.5)
+; The longest disc title.
+{game set_song trippinonahole}
+{ghc_scores_panel open}
+(wait 1)
+(expect {< {first_row} 60} 1)
+(shot 3_two_lines)
+{ghc_score_title ghc_scores_panel "Several Species of Small Furry Animals Gathered Together in a Cave"}
+(wait 0.3)
+(expect {< {first_row} 30} 1)
+(shot 4_three_lines)
+{ghc_score_title ghc_scores_panel "A Very Long Custom Song Title That Keeps On Going and Going and Going (Extended Live Version)"}
+(wait 0.3)
+(shot 5_cut)
+{ghc_scores_panel shut}
+(wait 0.5)
+{game set_song mother}
+{ghc_scores_panel open}
+(wait 1)
+(expect {ghc_scores part mother {ghc_board_part}} rhythm)
+(expect {== {first_row} 80} 1)
+(shot 6_rhythm)
+(quit)

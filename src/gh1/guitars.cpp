@@ -28,15 +28,15 @@ namespace gh2::gh1
             {"gibson_sg_special", "sg_ebony", "gh1_sg_special", "guitar_sg_special.mat"},
             {"gibson_sg_flame", "sg_flames", nullptr, nullptr},
             {"gibson_lespaul_burst", "lp_cherry", nullptr, nullptr},
-            {"gibson_lespaul_ebony", "lp_ebony", "lespaull", "guitar_lespaul_ebony.mat"},
-            {"gibson_lespaul_gold", "lp_gold", "lespaull", "guitar_lespaul_gold.mat"},
+            {"gibson_lespaul_ebony", "lp_ebony", "ps2_lespaull", "guitar_lespaul_ebony.mat"},
+            {"gibson_lespaul_gold", "lp_gold", "ps2_lespaull", "guitar_lespaul_gold.mat"},
             {"gibson_lespaul_wylde", "lp_zakk", nullptr, nullptr},
             {"gibson_flying_v_white", "fv_white", nullptr, nullptr},
             {"gibson_flying_v_red", "fv_worn", "gh1_fv", "guitar_fv_red.mat"},
             {"gibson_flying_v_v2", "fv_v2", nullptr, nullptr},
             {"gibson_flying_v_bluecrack", "fv_bluecrack", "gh1_fv_bluecrack", "guitar_fv_bluecrack.mat"},
             {"gibson_es335_triburst", "es_triburst", "gh1_es335_triburst", "guitar_es335_triburst.mat"},
-            {"gibson_es335_ebony", "es_ebony", "es335_ebony_maple", "guitar_es335_ebony.mat"},
+            {"gibson_es335_ebony", "es_ebony", "ps2_es335_ebony_maple", "guitar_es335_ebony.mat"},
             {"gibson_es335_maple", "es_maple", nullptr, nullptr},
             {"gibson_es334_cherry", "es_cherry", nullptr, nullptr},
             {"gibson_xplorer_default", "exp_ebony", nullptr, nullptr},
@@ -45,20 +45,20 @@ namespace gh2::gh1
             {"gibson_xplorer_sun", "exp_sun", nullptr, nullptr},
             {"gibson_firebird_default", "fb_burst", nullptr, nullptr},
             {"gibson_firebird_blue", "fb_blue", nullptr, nullptr},
-            {"gibson_firebird_copper", "fb_copper", "firebird", "guitar_firebird_copper.mat"},
-            {"gibson_firebird_hippie", "fb_hippie", "firebird", "guitar_firebird_hippie.mat"},
+            {"gibson_firebird_copper", "fb_copper", "ps2_firebird", "guitar_firebird_copper.mat"},
+            {"gibson_firebird_hippie", "fb_hippie", "ps2_firebird", "guitar_firebird_hippie.mat"},
             {"gibson_lespaul_dbl_yellow", "lp_dbl_yellow", nullptr, nullptr},
             {"gibson_lespaul_dbl_white", "lp_dbl_white", nullptr, nullptr},
             {"gibson_lespaul_dbl_red", "lp_dbl_red", "gh1_lp_dbl", "guitar_lespaul_dbl_red.mat"},
             {"gibson_lespaul_dbl_custom", "lp_dbl_custom", "gh1_lespaul_dbl_custom", "guitar_lespaul_dbl_custom.mat"},
             {"gibson_corvus_yellow", "cor_yellow", nullptr, nullptr},
-            {"gibson_corvus_white", "cor_white", "corvus", "guitar_corvus_white.mat"},
+            {"gibson_corvus_white", "cor_white", "ps2_corvus", "guitar_corvus_white.mat"},
             {"gibson_corvus_wood", "cor_nat", nullptr, nullptr},
-            {"gibson_corvus_snake", "cor_snake", "corvus", "guitar_corvus_snake.mat"},
+            {"gibson_corvus_snake", "cor_snake", "ps2_corvus", "guitar_corvus_snake.mat"},
             {"gibson_moderne_wood", "mod_nat", nullptr, nullptr},
             {"gibson_moderne_red", "mod_cherry", nullptr, nullptr},
-            {"gibson_moderne_black", "mod_black", "moderne", "guitar_moderne_black.mat"},
-            {"gibson_moderne_dragon", "mod_dragon", "moderne", "guitar_moderne_dragon.mat"},
+            {"gibson_moderne_black", "mod_black", "ps2_moderne", "guitar_moderne_black.mat"},
+            {"gibson_moderne_dragon", "mod_dragon", "ps2_moderne", "guitar_moderne_dragon.mat"},
             {"gibson_eds_cherry", "eds_cherry", nullptr, nullptr},
             {"gibson_eds_white", "eds_white", nullptr, nullptr},
             {"battleaxe", "battleaxe_gh1", "gh1_battleaxe", "guitar_battleaxe.mat"},
@@ -261,6 +261,11 @@ namespace gh2::gh1
                 for (const char *mesh : {"guitar.mesh", "guitar_strings.mesh", "guitar_fire.mesh"})
                     if (const auto from = milo::find(*demo, mesh), to = milo::find(*scene, mesh); from && to)
                         scene->bodies[*to] = renamed(demo->bodies[*from], kOldVMat, u.finish.mat);
+                // The fire's mesh only shapes its particles, and every
+                // shipped guitar hides it; the demo's V left it showing.
+                if (const auto fire = milo::find(*scene, "guitar_fire.mesh"))
+                    if (const size_t shows = transEnd(scene->bodies[*fire], 13u) + 4u; shows < scene->bodies[*fire].size())
+                        scene->bodies[*fire][shows] = 0u;
                 Bytes painted(demo->bodies[*demoTex].begin(), demo->bodies[*demoTex].end() - static_cast<std::ptrdiff_t>(old->size()));
                 painted.insert(painted.end(), old->begin(), old->end());
                 milo::add(*scene, "Tex", name, std::move(painted));

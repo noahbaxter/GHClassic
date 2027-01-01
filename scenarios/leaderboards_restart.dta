@@ -1,0 +1,27 @@
+; A void run restarted from the pause menu: the new run counts, the ladder
+; back from the top 5.
+#include common/first_boot.dta
+{leaderboards stand_in_percent 25}
+#include common/board_autoplay.dta
+(wait_until {>= {player0 score} 30000} 180)
+(record on restart)
+(press start)
+(wait_screen pause_screen 20)
+(wait 1)
+(press start)
+(wait_screen game_screen 20)
+(wait 2)
+(expect {run_overlay voided} 1)
+(press start)
+(wait_screen pause_screen 20)
+(wait 1)
+(press down)
+(wait 0.5)
+(expect {pause_panel focus_name} restart.btn)
+(press green)
+(wait_until {< {taskmgr seconds} 5} 60)
+(wait_until {> {taskmgr seconds} 20} 60)
+(record off)
+(expect {run_overlay voided} 0)
+(expect {> {player0 score} 0} 1)
+(quit)

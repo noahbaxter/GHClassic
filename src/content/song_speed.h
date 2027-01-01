@@ -15,7 +15,7 @@
 // plays, its pitch put back in the mix as it is
 // heard (synth::keepPitch), so nothing it has read ahead is wrong. It also
 // plays the part alone where it has channels of its own ({song_speed solo},
-// ui/dta/game_settings.dta's ghc_practice_solo).
+// ui/dta/practice_mode.dta's ghc_practice_solo).
 
 #include "addresses.h"
 

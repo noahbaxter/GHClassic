@@ -2,6 +2,8 @@
 
 #include "disc/ark.h"
 #include "formats/midi.h"
+#include "gameplay/engine/hit_offset.h"
+#include "gameplay/engine/tally.h"
 #include "guest/beatmatch.h"
 #include "hook.h"
 #include "milo/milo.h"
@@ -17,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <iostream>
 #include <map>
@@ -225,7 +228,7 @@ namespace gh2::practice_sounds
         }
 
         // Practice loads the whole song and picks its sections as it plays
-        // (game_settings.dta), but Player keeps the bounds it scores gems
+        // (practice_mode.dta), but Player keeps the bounds it scores gems
         // within from when it was made: they are read again for each gem.
         constexpr uint32_t kSectionProvider = 0x208u; // GameConfig's PracticeSectionProvider
         constexpr uint32_t kPlayerBounds = 0xfcu;     // Player's first tick and the one past its last
@@ -252,6 +255,10 @@ namespace gh2::practice_sounds
         // has none, and audio set late keeps the clock under the -25 ms
         // GamePanel::Poll starts the song at.
         PS2Runtime::RecompiledFunction s_bounds = nullptr;
+        // Those bounds, asked for at each start: a gem outside them, which
+        // Player does not score, is not tallied either.
+        int32_t s_first = 0, s_end = INT32_MAX;
+        bool isPlayed(int32_t tick) { return !s_on || (tick >= s_first && tick < s_end); }
         void practiceBounds(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t returnTo = GPR_U32(ctx, 31), startAt = GPR_U32(ctx, 5), endAt = GPR_U32(ctx, 6);
@@ -259,6 +266,8 @@ namespace gh2::practice_sounds
             if (returnTo == s_addresses->enterAsksPracticeBounds)
             {
                 const int32_t start = load<int32_t>(rdram, startAt), end = load<int32_t>(rdram, endAt);
+                s_first = start;
+                s_end = end;
                 const uint32_t songDb = load<uint32_t>(rdram, s_addresses->theSongDb);
                 // Player 1's: practice has one. GameGems are 0x10 bytes, the
                 // tick at +4, in order.
@@ -296,7 +305,7 @@ namespace gh2::practice_sounds
             ctx->pc = returnTo;
         }
         // PracticeSectionProvider::InitData, as Change Section's list takes it
-        // (game_settings.dta): it loads the song into a SongDB and
+        // (practice_mode.dta): it loads the song into a SongDB and
         // MidiParserMgr of its own, the global one left 0 after, which the
         // song in play holds. In practice its sections are read already.
         PS2Runtime::RecompiledFunction s_initData = nullptr;
@@ -315,7 +324,7 @@ namespace gh2::practice_sounds
         void onPoll(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
         {
             const guest::TrackWatcherImpl watcher(rdram, GPR_U32(ctx, 4));
-            if (!s_on || watcher.track() != 0u)
+            if (!s_on || tally::playerOf(rdram, watcher.address) != 0)
                 return;
             const uint32_t clocks = load<uint32_t>(rdram, s_addresses->theTaskMgr + 0x28u);
             const double now = load<float>(rdram, clocks + 0xcu) * 1000.0;
@@ -354,6 +363,7 @@ namespace gh2::practice_sounds
     void install(PS2Runtime &runtime, const Addresses &addresses)
     {
         s_addresses = &addresses;
+        hit_offset::isPlayed = isPlayed;
         addSounds();
         // {practice_section_count}: the song's sections, GameConfig's
         // PracticeSectionProvider's (+0x208), 0x18 bytes each from its +0x2c

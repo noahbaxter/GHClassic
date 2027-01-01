@@ -120,21 +120,14 @@
 {ui goto_screen qp_selsong_twin_screen}
 (wait_screen qp_selsong_twin_screen)
 (wait 2)
-; It opens on the row last on in it (quickplay.dta), so up to its first:
-; the list stops at its ends.
-(press up)
-(press up)
-(press up)
-(press up)
-(press up)
-(press up)
-(press up)
-(press up)
+; It opens on the row last on in it (quickplay.dta), so from its first.
+{game set_song_index 0}
+{sel_song_twin_panel refresh}
 (expect {game get_song} {song_provider get_symbol 0})
 (shot quickplay)
 ; Four rows down is the encore now, and it can be picked. The second
 ; tier's, in a venue the career has only opened, is the list's last row
-; and still shut: down stops on the row before it.
+; and still shut: down goes round from the row before it.
 (expect {song_provider get_symbol 4} 18andlife)
 (press down)
 (press down)
@@ -148,6 +141,8 @@
 (press down)
 (expect {game get_song} radarlove)
 (press down)
+(expect {game get_song} {song_provider get_symbol 0})
+(press up)
 (expect {game get_song} radarlove)
 (press up)
 (press up)
@@ -155,6 +150,7 @@
 (press up)
 (expect {game get_song} 18andlife)
 (press green)
+#include common/pick_part.dta
 (wait_screen qp_diff_screen)
 (expect {game get_song} 18andlife)
 (quit)

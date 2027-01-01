@@ -1,0 +1,25 @@
+; board_online_signin.dta on a gamepad: the seat is the pad's, so the run's
+; controller is gamepad.
+#include first_boot.dta
+(device pad)
+(press down pad)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(wait 1.5)
+(press star_power pad)
+(wait 0.8)
+(press down pad)
+(wait 0.3)
+(press green pad)
+(wait 0.3)
+(expect {elem {ghc_profile_panel get rows} {ghc_profile_panel get pick}} board_signin)
+(expect {ghc_profile signin_text 0} "SIGN IN")
+(press green pad)
+(wait_until {!= {ghc_profile signin_text 0} "SIGNING IN..."} 30)
+(expect {ghc_profile signed_in 0} 1)
+(press red pad)
+(wait 0.3)
+(press red pad)
+(wait 0.8)

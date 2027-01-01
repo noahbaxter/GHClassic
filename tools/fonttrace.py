@@ -61,7 +61,8 @@ Config keys:
                    small_fit / hole_fit: {size, fit overrides} for outer loops / counters
                      no bigger than size px, like accents or a small font's slit counters}
     glyph_fit     {chars: {fit overrides}}, e.g. less blur where a counter is a thin slit
-    svg           {char: file beside the config}: that glyph drawn, not traced (svg_loops)
+    svg           {char: file beside the config}: that glyph drawn, not traced (svg_loops),
+                  and its cell too where no source has it
     compose       {chars: base}: these accented letters take the base letter's trace for
                   every loop the two share, moved onto it, so a letter and its accented
                   forms match; compose_tol [box px, area fraction] is how alike a loop must be
@@ -1355,9 +1356,10 @@ def sheet(cfg, cell, items, otf, out):
     img.save(out)
 
 
-def pick(cfg, tex):
+def pick(cfg, tex, here):
     """Each character's cell in master pixels, with the tag of the source it came from; a cell
-    warped in from a source at another scale also carries that source's own cell and mapping."""
+    warped in from a source at another scale also carries that source's own cell and mapping.
+    A drawn glyph no source has (rokk's crown) gets its cell from its SVG in `here`."""
     master = load(cfg["sources"][0], tex)
     shape = next(iter(master.values())).shape
     tag0 = cfg["sources"][0].get("tag", "0")
@@ -1373,6 +1375,12 @@ def pick(cfg, tex):
         for c, a in other.items():
             if c not in picked or c in src.get("take", ""):
                 picked[c] = (warp(a, shape, *p), tag) + (((a, p),) if p[:2] != (1, 1) else ())
+    for c, svg in cfg.get("svg", {}).items():
+        if c not in picked:
+            im = Image.new("L", (shape[1] * SS, shape[0] * SS), 0)
+            for pts, _ in svg_loops(here / svg, shape):
+                ImageDraw.Draw(im).polygon([tuple((p + 0.5) * SS) for p in pts], fill=255)
+            picked[c] = (np.asarray(im.resize((shape[1], shape[0]), Image.BOX)) / 255, "svg")
     return picked, shape
 
 
@@ -1436,11 +1444,11 @@ def main():
     cfg = json.loads(args.config.read_text())
     fit = fit_of(cfg)
     tex = args.src / "tex"
-    picked, shape = pick(cfg, tex)
+    picked, shape = pick(cfg, tex, args.config.parent)
     bounds = {}
     if "metrics_from" in cfg:
         partner = json.loads((args.config.parent / cfg["metrics_from"]).read_text())
-        for c, (a, *_) in pick(partner, tex)[0].items():
+        for c, (a, *_) in pick(partner, tex, args.config.parent)[0].items():
             loops = trace(a, fit_of(partner, c))
             if loops:
                 pts = np.concatenate([flatten(s, 8) for _, s in loops])

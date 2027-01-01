@@ -30,8 +30,8 @@ namespace gh2
         std::vector<std::pair<size_t, std::string>> s_scenes;
         std::set<std::string> s_traced;
 
-        // A font's characters for a log line: its Latin-1 ones as \xNN, the
-        // log being UTF-8.
+        // A font's characters for a log line: all but printable ASCII as
+        // \xNN, the log being UTF-8.
         std::string printable(const std::string &chars)
         {
             std::string out;
@@ -39,7 +39,7 @@ namespace gh2
             {
                 char hex[5];
                 std::snprintf(hex, sizeof hex, "\\x%02x", c);
-                out += c < 0x80u ? std::string(1, static_cast<char>(c)) : hex;
+                out += c >= 0x20u && c < 0x7fu ? std::string(1, static_cast<char>(c)) : hex;
             }
             return out;
         }
@@ -330,8 +330,9 @@ namespace gh2
         // are copied as they are. Else drawn from the traced font as the
         // 360's are (gh2x/textures.cpp's widen and addPacked), as wide as
         // the game disc's or measured as SetCharInfo 0x1f9c88 measures. One
-        // with no room is not added. The characters added.
-        std::string addMissing(milo::Dir &scene, size_t index, const std::string &path)
+        // with no room is not added. Every disc's gains the crown
+        // (kCrownGlyph) the same way, from the trace. The characters added.
+        std::string addMissing(milo::Dir &scene, size_t index, size_t disc, const std::string &path)
         {
             const std::string &name = scene.entries[index].second;
             milo::Bytes &body = scene.bodies[index];
@@ -344,8 +345,8 @@ namespace gh2
             if (!texAt || !font->infoAt || body[font->bitmapAt - 2u] != 0u)
                 return {};
             auto sheet = sheetOf(scene.bodies[*texAt]);
-            const auto gameFile = sheet ? ark::readFile(0u, path) : std::nullopt;
-            auto game = gameFile ? milo::read(*gameFile) : std::nullopt;
+            const auto gameFile = sheet && disc != 0u ? ark::readFile(0u, path) : std::nullopt;
+            auto game = gameFile ? milo::read(*gameFile) : sheet && disc == 0u ? std::optional(scene) : std::nullopt;
             const auto gameAt = game ? milo::find(*game, name) : std::nullopt;
             const auto gameFont = gameAt ? milo::readFont(game->bodies[*gameAt], game->version) : std::nullopt;
             if (!gameFont)
@@ -389,6 +390,8 @@ namespace gh2
                     (gameSheet || vector_fonts::glyph(name, static_cast<uint8_t>(c))))
                     missing += c;
             }
+            if (font->chars.find(kCrownGlyph) == std::string::npos && vector_fonts::glyph(name, kCrownGlyph))
+                missing += kCrownGlyph;
             if (missing.empty())
                 return {};
             const auto inked = [&sheet](int x, int y) { return sheet->alpha(sheet->index(x, y)) > 0.1f; };
@@ -406,27 +409,30 @@ namespace gh2
                                  h, inked);
                 else
                 {
-                    // A grid cell no character's u and v fall in, and blank.
+                    // A grid cell no character's u and v fall in, blank, or
+                    // else holding art no character uses (the USA's HUD rokk
+                    // keeps Europe's ÄÉÑÁÈÊ unlisted).
                     const int columns = static_cast<int>(1.0f / cellUv[0] + 1e-3f), rows = static_cast<int>(1.0f / cellUv[1] + 1e-3f);
                     const int w = static_cast<int>(std::lround(cellW));
-                    for (int y = 0; y < rows && !at; ++y)
-                        for (int x = 0; x < columns && !at; ++x)
+                    for (int i = 0; i < 2 * rows * columns && !at; ++i)
+                    {
+                        const bool blank = i < rows * columns;
+                        const int x = i % columns, y = i / columns % rows;
+                        bool free = true;
+                        for (const char d : font->chars)
                         {
-                            bool free = true;
-                            for (const char d : font->chars)
-                            {
-                                float u, v;
-                                std::memcpy(&u, body.data() + font->infoAt + static_cast<uint8_t>(d) * 16u, 4u);
-                                std::memcpy(&v, body.data() + font->infoAt + static_cast<uint8_t>(d) * 16u + 4u, 4u);
-                                free = free && !(static_cast<int>(u / cellUv[0] + 1e-3f) == x && static_cast<int>(v / cellUv[1] + 1e-3f) == y);
-                            }
-                            const int px = static_cast<int>(std::lround(x * cellW)), py = static_cast<int>(std::lround(y * cellH));
-                            for (int yy = py; free && yy < std::min(py + h, H); ++yy)
-                                for (int xx = px; free && xx < std::min(px + w, W); ++xx)
-                                    free = !inked(xx, yy);
-                            if (free)
-                                at = std::pair(px, py);
+                            float u, v;
+                            std::memcpy(&u, body.data() + font->infoAt + static_cast<uint8_t>(d) * 16u, 4u);
+                            std::memcpy(&v, body.data() + font->infoAt + static_cast<uint8_t>(d) * 16u + 4u, 4u);
+                            free = free && !(static_cast<int>(u / cellUv[0] + 1e-3f) == x && static_cast<int>(v / cellUv[1] + 1e-3f) == y);
                         }
+                        const int px = static_cast<int>(std::lround(x * cellW)), py = static_cast<int>(std::lround(y * cellH));
+                        for (int yy = py; free && blank && yy < std::min(py + h, H); ++yy)
+                            for (int xx = px; free && xx < std::min(px + w, W); ++xx)
+                                free = !inked(xx, yy);
+                        if (free)
+                            at = std::pair(px, py);
+                    }
                     // Else an accented capital's cell, which the USA's text
                     // has no use for, Ü last: it gives its place in the
                     // string and its cell up.
@@ -447,7 +453,7 @@ namespace gh2
                 if (!at)
                     continue;
                 float info[4];
-                if (gameSheet)
+                if (gameSheet && gameFont->chars.find(c) != std::string::npos)
                 {
                     // Its cell from the game disc's sheet, each pixel the
                     // nearest of this one's colours, its place in the cell
@@ -524,7 +530,8 @@ namespace gh2
         }
 
         // A scene's traced fonts: another disc's gains what the game disc's
-        // has of letters and digits, and each has its wrong cells drawn over.
+        // has of letters and digits, each gains the crown, and each has its
+        // wrong cells drawn over.
         bool fixFonts(size_t disc, const std::string &path, const std::set<std::string> &traced, std::vector<uint8_t> &file);
 
         // The file as fixFonts leaves it, from the last run that drew it from
@@ -558,13 +565,12 @@ namespace gh2
             {
                 if (scene->entries[i].first != "Font" || !traced.contains(scene->entries[i].second))
                     continue;
-                if (disc != 0u)
-                    if (const std::string added = addMissing(*scene, i, path); !added.empty())
-                    {
-                        std::cerr << "[font bake] " << path << " " << scene->entries[i].second << ": added " << printable(added)
-                                  << std::endl;
-                        changed = true;
-                    }
+                if (const std::string added = addMissing(*scene, i, disc, path); !added.empty())
+                {
+                    std::cerr << "[font bake] " << path << " " << scene->entries[i].second << ": added " << printable(added)
+                              << std::endl;
+                    changed = true;
+                }
                 const std::string drawn = bakeFont(*scene, i);
                 if (drawn.empty())
                     continue;

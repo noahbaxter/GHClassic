@@ -1,0 +1,47 @@
+; GH1's songs have only a guitar: Select's menu on its setlist has no
+; INSTRUMENT row, in quickplay or practice, whatever it was left at. GH2's
+; has it, still as it was left.
+(needs gh1)
+#include common/first_boot.dta
+{custom instrument bass}
+{gamecfg set mode quickplay}
+{setlist select gh1}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 2)
+(press start)
+(wait 0.5)
+(shot gh1_menu)
+(expect {find_elem {ghc_pick_panel get options} instrument} 0)
+(press red)
+(wait 0.5)
+(expect {setlist shown} gh1)
+(expect {ghc_qp_part {game get_song}} guitar)
+
+{setlist select gh2}
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+{gamecfg set mode quickplay}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 2)
+(press start)
+(wait 0.5)
+(shot gh2_menu)
+(expect {find_elem {ghc_pick_panel get options} instrument} 1)
+(expect {ghc_qp_part {game get_song}} bass)
+(press red)
+(wait 0.5)
+
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+{gamecfg set mode practice}
+{setlist select gh1}
+{ui goto_screen practice_selsong_screen}
+(wait_screen practice_selsong_screen)
+(wait 2)
+(press start)
+(wait 0.5)
+(shot gh1_practice_menu)
+(expect {find_elem {ghc_pick_panel get options} instrument} 0)
+(quit)

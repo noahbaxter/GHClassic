@@ -1,0 +1,40 @@
+; The song's online board after a song, signed in: it loading over the
+; song's crowd, then down and up its list, the other engine from the
+; options (a fresh read), back to the newspaper, and on past the board to
+; the complete screen.
+(songs songs)
+#include common/first_boot.dta
+{set $ghc_switch gh2}
+#include common/board_rush.dta
+(wait 1)
+(record on board)
+(press green)
+(wait_screen ghc_board_after_screen 20)
+(wait 3)
+(press down)
+(wait 0.35)
+(press down)
+(wait 0.35)
+(press down)
+(wait 0.6)
+(press up)
+(wait 0.8)
+(press yellow)
+(wait 1)
+(press down)
+(wait 0.4)
+(press green)
+(wait 2)
+(press yellow)
+(wait 1)
+(press red)
+(wait_screen endgame_screen 20)
+(wait 1.5)
+(press green)
+(wait_screen ghc_board_after_screen 20)
+(wait 2)
+(press green)
+(wait_screen complete_screen 20)
+(wait 1)
+(record off)
+(quit)

@@ -1,0 +1,11 @@
+; window_edges under GH1's note engine, whose window is the same.
+(needs gh1)
+(songs songs_window)
+#include common/first_boot.dta
+(device guitar)
+(press down guitar)
+(expect {seat_has 0 guitar} 1)
+{note_engine set gh1}
+{set $seed 3}
+{set $device guitar}
+#include common/window_edges.dta

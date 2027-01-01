@@ -6,6 +6,7 @@
 #include "addresses.h"
 
 #include <cstdint>
+#include <map>
 #include <string>
 
 class PS2Runtime;
@@ -21,6 +22,7 @@ namespace gh2::script
     };
     constexpr uint32_t kInt = 0x0u;
     constexpr uint32_t kFloat = 0x1u;
+    constexpr uint32_t kObject = 0x4u; // Hmx::Object*
     constexpr uint32_t kSymbol = 0x5u;
     constexpr uint32_t kArray = 0x10u;
     constexpr uint32_t kCommand = 0x11u;  // {...}
@@ -51,6 +53,8 @@ namespace gh2::script
 
     // Registered with the game when its data system starts (GHUtl::Init).
     void addCommand(const char *name, Command command);
+    // Each registered command by the guest address script calls it at.
+    std::map<uint32_t, std::string> commandSlots();
 
     // The game's DataReadString: the parsed DataArray, kept, or 0. On the
     // guest thread only.

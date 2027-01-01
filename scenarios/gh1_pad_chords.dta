@@ -1,7 +1,7 @@
 ; A gamepad under GH1's engine plays as GH1's DualShock did: on the guitar's
 ; watcher, so a chord is the frets held. Hold one fret of a chord and press
 ; the other, and it plays again. Cochise on expert, by ghc_play's pad presses
-; (dev/scripted_play.h), which only play a guitar's watcher.
+; (dev/bot_frame.h), which only play a guitar's watcher.
 (needs gh1)
 #include common/first_boot.dta
 (device pad)

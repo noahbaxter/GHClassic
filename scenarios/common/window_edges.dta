@@ -1,0 +1,32 @@
+; The hit window measured: a minute of lone notes and pairs 83 ms apart
+; (songs_window), each struck up to 130 ms off, either side, by $seed. No
+; strum past the window hits and none inside it is refused, within 2 ms:
+; 100 ms either side, or late on a pair halfway to its second note. $device
+; in P1's seat plays it.
+{latency set audio 0}
+{latency set video 0}
+{no_fail 1}
+{gamecfg set mode quickplay}
+{game set_num_players 1}
+{setlist select custom}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(wait_until {> {taskmgr seconds} 1} 60)
+{ghc_bot_live even 130 $seed}
+{ghc_bot_live $device}
+(wait_screen endgame_screen 150)
+(expect {ghc_bot_live edge lone early hit} 98 4)
+(expect {ghc_bot_live edge lone early miss} 102 4)
+(expect {ghc_bot_live edge lone late hit} 98 4)
+(expect {ghc_bot_live edge lone late miss} 102 4)
+(expect {ghc_bot_live edge pair early hit} 98 4)
+(expect {ghc_bot_live edge pair early miss} 102 4)
+(expect {ghc_bot_live edge pair late hit} 39.7 4)
+(expect {ghc_bot_live edge pair late miss} 43.7 4)
+(expect {ghc_play count twice} 0)
+(quit)

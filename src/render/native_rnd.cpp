@@ -14,6 +14,7 @@
 #include "render/frame.h"
 #include "render/look.h"
 #include "render/texture_store.h"
+#include "settings/latency.h"
 #include "settings/settings.h"
 
 #include <iterator>
@@ -90,6 +91,7 @@ namespace gh2
             previous() = std::move(frame);
             frame = Frame{};
             frame.serial = serial;
+            frame.ahead = ahead();
             for (uint32_t i = 0; i < 4; ++i)
                 frame.clear[i] = load<float>(rdram, rnd + milo::rnd::kClearColor + i * 4u);
             const int32_t width = load<int32_t>(rdram, rnd + milo::rnd::kWidth);
@@ -196,6 +198,7 @@ namespace gh2
             lockSeats(building().venue);
             building().hdLighting = settings::hd(settings::kLookLighting);
             building().luminance = look::luminance();
+            building().clockNs = takePictureClockNs();
             if (timing::on())
             {
                 building().publishedNs = timing::now();

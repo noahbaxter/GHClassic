@@ -1,0 +1,13 @@
+; $qp_song from quickplay's difficulty screen, on Expert by autoplay, with
+; whatever instrument quickplay is on.
+{gamecfg set mode quickplay}
+{game set_song $qp_song}
+{{game get_player_config 0} set_difficulty expert}
+{ui goto_screen qp_diff_screen}
+(wait_screen qp_diff_screen)
+(wait 1)
+{{game get_player_config 0} set autoplay TRUE}
+(press green)
+(wait_screen game_screen 60)
+(expect {game get_song} $qp_song)
+(expect {game get_difficulty_sym 0} expert)

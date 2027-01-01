@@ -99,7 +99,7 @@ namespace gh2::input
         return s_screen.load(std::memory_order_relaxed);
     }
 
-    void screenPoll(const std::vector<Read> &reads, const bool *keys, bool opened, const Seats &seats)
+    void screenPoll(const std::vector<Read> &reads, const bool *keys, bool opened, const Seats &seats, uint64_t ms)
     {
         // Each axis's rest taken again: one read before SDL had the device's
         // first report (a trigger at 0, not -1), or a whammy since settled
@@ -118,7 +118,6 @@ namespace gh2::input
         // Up and Down held step on, as a menu's do: again after a moment,
         // then steadily, until let go.
         constexpr uint64_t kRepeatDelayMs = 400, kRepeatMs = 80;
-        const uint64_t ms = SDL_GetTicks();
         for (size_t i = 0; i < s_repeatAtMs.size(); ++i)
         {
             const SDL_Scancode k = i == 0 ? SDL_SCANCODE_UP : SDL_SCANCODE_DOWN;

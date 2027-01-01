@@ -1,0 +1,26 @@
+; Every digit on each row of the high score wall (highscore_panel.dta), then
+; its scores' font's narrow characters, which the PS2's sheet centres in
+; their cells (render/vector_fonts.cpp, kNudge).
+#include common/first_boot.dta
+{gamecfg set mode quickplay}
+{{game get_player_config 0} set_difficulty expert}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 2)
+{ghc_scores_panel open}
+(wait 0.5)
+{ghc_score_row ghc_scores_panel 1 "1234567890" 1234567890}
+{ghc_score_row ghc_scores_panel 2 "1234567890" 1234567890}
+{ghc_score_row ghc_scores_panel 3 "1234567890" 1234567890}
+{ghc_score_row ghc_scores_panel 4 "1234567890" 1234567890}
+{ghc_score_row ghc_scores_panel 5 "1234567890" 1234567890}
+(wait 0.5)
+(shot every_digit)
+{ghc_score_row ghc_scores_panel 1 "Tester" 115543}
+{ghc_score_row ghc_scores_panel 2 "Reiko" 91897}
+{ghc_score_row ghc_scores_panel 3 "Devon" 10000}
+{ghc_score_row ghc_scores_panel 4 "Gayle" 11111}
+{{ghc_scores_panel find hs_score5.lbl} set_text "I.,1!:'il;1"}
+(wait 0.5)
+(shot scores)
+(quit)

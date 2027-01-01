@@ -1,6 +1,12 @@
-; Naming a band by keyboard: the arrows move the letter, Enter or Space picks
-; it, Tab is Start and finishes, Esc backs out.
+; Naming a band and a profile by keyboard: typed, in capitals and only what
+; the font has, Backspace taking letters off, Enter finishing it and Esc
+; leaving the name as it was. The arrows still move the letter. Letters sound
+; as green does, one taken off as red, counted here in place of being played.
 #include common/first_boot.dta
+{func ghc_heard ($sound) {set $ghc_heard $sound} {set $ghc_sounds {'+' $ghc_sounds 1}}}
+{func ghc_select {ghc_heard select}}
+{func ghc_back {ghc_heard back}}
+{set $ghc_sounds 0}
 (key Down)
 (expect {seat_has 0 keyboard} 1)
 {nameprof_screen set back_screen main_screen}
@@ -13,14 +19,83 @@
 (shot name_band_start)
 (key Down)
 (wait 0.3)
-(key Return)
+{set $ghc_sounds 0}
+{search_box type "The Töst#ers 9x"}
 (wait 0.3)
-(key Space)
+(expect $ghc_heard select)
+(expect $ghc_sounds 1)
+{search_box key backspace}
+(wait 0.5)
+(expect $ghc_heard back)
+(expect $ghc_sounds 2)
+; Nothing typed, nothing heard.
+{search_box type "#"}
 (wait 0.3)
+(expect $ghc_sounds 2)
+(expect {{nameprof_panel find profile.ten} get_text} "THE TSTERS 9")
 (shot name_band_typed)
+; A fret's key types, no more.
+(key 1)
+(wait 0.3)
+(expect {{nameprof_panel find profile.ten} get_text} "THE TSTERS 9")
 (expect {{ui current_screen} name} nameprof_screen)
-(key Tab)
-(wait 1.5)
-(expect {!= {{ui current_screen} name} nameprof_screen} 1)
+{search_box key enter}
+(wait_screen sel_difficulty_screen 20)
+(wait 1)
+(expect {campaign profile_name 0} "THE TSTERS 9")
 (shot name_band_done)
+; Backed out with Esc.
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(wait 1)
+{nameprof_screen set profile_slot 1}
+{nameprof_screen set back_screen main_screen}
+{ui goto_screen nameprof_screen}
+(wait_screen nameprof_screen 10)
+(wait 1)
+; No name is an error, whose own Enter goes back to typing.
+{{nameprof_panel find profile.ten} set_text ""}
+{search_box key enter}
+(wait_screen error_no_profile_screen 10)
+(wait 1)
+(key Return)
+(wait_screen nameprof_screen 10)
+(wait 0.5)
+{search_box type "zz"}
+(wait 0.3)
+(expect {{nameprof_panel find profile.ten} get_text} "ZZ")
+{search_box key escape}
+(wait_screen main_screen 10)
+(wait 1)
+; A profile, renamed, left alone, and one with a name already had.
+{ghc_profile make 0 "Alpha"}
+{ghc_profile make 1 "Beta"}
+{ghc_nameprofile_screen show 0 main_screen}
+(wait_screen ghc_nameprofile_screen 10)
+(wait 1)
+(expect {{nameprof_panel find profile.ten} get_text} "ALPHA")
+{search_box type "x"}
+(wait 0.3)
+{search_box key escape}
+(wait_screen main_screen 10)
+(wait 1)
+(expect {ghc_profile name_of 0} "Alpha")
+{ghc_nameprofile_screen show 0 main_screen}
+(wait_screen ghc_nameprofile_screen 10)
+(wait 1)
+{search_box type " two"}
+(wait 0.3)
+(shot name_profile)
+{search_box key enter}
+(wait_screen main_screen 10)
+(expect {ghc_profile name_of 0} "ALPHA TWO")
+; Spaces alone name nobody, and none stay on the end.
+(wait 1)
+{ghc_nameprofile_screen show 0 main_screen}
+(wait_screen ghc_nameprofile_screen 10)
+(wait 1)
+{search_box type "  "}
+{search_box key enter}
+(wait_screen main_screen 10)
+(expect {ghc_profile name_of 0} "ALPHA TWO")
 (quit)

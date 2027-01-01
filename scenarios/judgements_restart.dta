@@ -1,0 +1,24 @@
+; A restarted song's timing counts start over, so a retry never keeps the
+; last try's misses.
+#include common/first_boot.dta
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait 2)
+{ghc_judgements show judgement_miss}
+(print before {ghc_judgements count judgement_miss})
+(expect {> {ghc_judgements count judgement_miss} 0} 1)
+{ui goto_screen pause_screen}
+(wait_screen pause_screen 10)
+(wait 1)
+(press down)
+(wait 0.5)
+(expect {pause_panel focus_name} restart.btn)
+(press green)
+(wait_until {< {taskmgr seconds} 1} 60)
+(print after {ghc_judgements count judgement_miss})
+(expect {== {ghc_judgements count judgement_miss} 0} 1)
+(quit)

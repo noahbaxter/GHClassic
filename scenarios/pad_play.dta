@@ -1,0 +1,38 @@
+; A gamepad played through the real input path on easy: frets and strums
+; pressed in a steady pattern for 80 seconds, whatever the notes are. The run
+; it keeps is the game's own score for the judge to match (ghc-server
+; tools/check.py), as GH2 reads a DualShock.
+#include common/first_boot.dta
+(device pad)
+(press down pad)
+(expect {seat_has 0 pad} 1)
+{gamecfg set mode quickplay}
+{game set_song jessica}
+{{game get_player_config 0} set_difficulty easy}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait 1)
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+#include common/pad_bar.dta
+(hold pad)
+(wait 5)
+(quit)

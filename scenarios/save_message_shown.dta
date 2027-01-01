@@ -1,0 +1,15 @@
+; GH2's save messages are on screen past the main menu, which hides the
+; dialog both share.
+#include common/first_boot.dta
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(wait 1)
+{ui goto_screen options_screen}
+(wait_screen options_screen)
+(wait 1)
+{ui goto_screen memcard_save_confirm}
+(wait_screen memcard_save_confirm 10)
+(wait 1)
+(shot message)
+(expect {{dialog find dialog.view} showing} 1)
+(quit)

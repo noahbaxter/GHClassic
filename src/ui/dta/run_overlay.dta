@@ -1,0 +1,340 @@
+; A solo quickplay song while signed in to the boards (ui/run_overlay.cpp):
+; the song's board as a ladder standing on the score meter, in the meter's
+; own space (turned and lit with it), coming up out of the back of it. It
+; opens on the top 5, then before the first note scrolls down to the 4 runs
+; above you (with ladder_pin_best, your saved best over a divider and 3) and
+; you, climbing as you score. The ladder setting minimal shrinks it to your
+; row alone. It all hides with the meters.
+; A pause from the first note to the end of the last voids the run: the
+; other runs go, and your row says so.
+
+; The ladder in the score meter's space: x right from its middle, y away,
+; z up. Its left side and width, inside the meter's top corners, and how
+; far behind the meter's face it stands, so the meter hides its foot.
+{set $ro_l -104}
+{set $ro_w 198}
+{set $ro_y 3}
+{set $ro_pad 5}
+{set $ro_row_h 56}
+; Whether your row says why the run is void.
+{set $ro_void FALSE}
+
+; Rows 0 to 7 are other runs (7 your saved best pinned), 8 yours.
+{set $ro_rows 9}
+; Your row's fill, a pass's flash lit from it.
+{set $ro_you_r 0.3}
+{set $ro_you_g 0.07}
+{set $ro_you_b 0.55}
+
+; The song's parts that have a board, words, and the one you play: which
+; board is yours, here and on the board screen (leaderboards.dta).
+{func ghc_board_parts
+   {do
+      ($words "guitar")
+      {foreach $part {ghc_song_parts {game get_song}}
+         {if {!= $part guitar} {set $words {sprint $words " " $part}}}
+      }
+      $words
+   }
+}
+{func ghc_board_playing
+   {cond
+      ({! {custom ours {game get_song}}} {ghc_board_part})
+      ({find_elem {ghc_song_parts {game get_song}} {custom instrument}} {custom instrument})
+      (TRUE guitar)
+   }
+}
+
+; The ladder's frames (run_overlay.cpp adds them to every HUD, showing, as
+; meshes are) hidden: a song the ladder is not for (practice, a song signed
+; out, a replay) would have one stand at the highway's far end, and so would
+; Highway's page, whose panel has a HUD's scene for its meter.
+{func run_overlay_hide
+   {foreach_int $i 0 $ro_rows
+      {do
+         ($f {$this find {sprint "ro_frame" $i ".mesh"} FALSE})
+         {if $f {$f set_showing FALSE}}
+      }
+   }
+}
+
+{func run_overlay_enter
+   {set $ghc_added ""} ; a new run (goto_endgame_complete)
+   {if_else {&& {run_overlay wanted} {== {gamecfg get mode} quickplay} {hud find hud1_rock_meter.view}}
+      {do
+         {run_overlay board {game get_song} {game get_difficulty_sym 0} {ghc_board_parts} {ghc_board_playing}}
+         {ghc_with_this hud run_overlay_make}
+         {run_overlay made}
+      }
+      {ghc_with_this hud run_overlay_hide}
+   }
+}
+
+; NEW HIGH SCORE! and FULL COMBO! (run_overlay.cpp gives the tokens their
+; text), shown as the note streak's popups are (note_streak.dta), to the
+; sound $p_sfx.
+{func run_overlay_popup ($p_token $p_sfx)
+   {if {! $no_fail_quiet}
+      {hud show_message 0 $p_token}
+      {play_game_sfx_player $p_sfx $p_sfx 0}
+   }
+}
+; Once the song's last gem is judged: a full combo if the streak is all
+; $f_gems of them.
+{func run_overlay_full_combo ($f_gems)
+   ; The menus' cheat sound, which a song's bank is given (run_overlay.cpp).
+   {if {== {player0 current_streak} $f_gems} {run_overlay_popup run_overlay_full_combo cheat}}
+}
+
+; $j_obj into the Group that draws it, the score meter's, each after the
+; ladder's last and all before the meter's own, so the meter draws over the
+; ladder's foot.
+{set $ro_joined 0}
+{func run_overlay_join ($j_obj)
+   {{hud find hud1_score_meter0.view} insert (objects $ro_joined) $j_obj}
+   {set $ro_joined {'+' $ro_joined 1}}
+}
+
+; A label hung from root $l_root, in font $l_font. The labels' rokk
+; (ui/gen/rokk.milo) lists only 0 to 4 of the digits: numbers are
+; helveticablack.
+{func run_overlay_label ($l_name $l_size $l_align $l_root $l_font)
+   {do
+      ($l {new BandLabel $l_name})
+      {$l set_type $l_font}
+      {$l set trans_parent {hud find $l_root}}
+      {$l set alignment $l_align}
+      {$l set text_size $l_size}
+      {$l set width 300}
+      {$l set draw_order 1}
+      {$l set color {pack_color 1 1 1}}
+      {run_overlay_join $l}
+   }
+}
+
+{func run_overlay_box ($x_name $x_order $x_root)
+   {ghc_box_make hud $x_name {hud find $x_root} $x_order}
+   {foreach $part ("_mid.mesh" "_left.mesh" "_right.mesh")
+      {run_overlay_join {hud find {sprint $x_name $part}}}
+   }
+}
+
+; A crown as ghc_crown_make's (shared/box.dta), but in the meter's Group, so
+; it rises with its row, and of the one Tex.
+{func run_overlay_crown ($q_name)
+   {do
+      ($mat {sprint $q_name ".mat"})
+      ($mesh {sprint $q_name ".mesh"})
+      {new Mat $mat}
+      {{hud find $mat} copy {helpbar find ghc_box_corner.mat} 1}
+      {{hud find $mat} set blend 3}
+      {{hud find $mat} set z_mode 3}
+      {{hud find $mat} set color {pack_color 1 1 1}}
+      {{hud find $mat} set alpha 1}
+      {{hud find $mat} set diffuse_tex {hud find ro_crown.tex}}
+      {new {{helpbar find help_box_right.mesh} class_name} $mesh}
+      {{hud find $mesh} copy {helpbar find help_box_right.mesh} 1}
+      {{hud find $mesh} set_mat {hud find $mat}}
+      {{hud find $mesh} set trans_parent {hud find ro_root.view}}
+      {{hud find $mesh} set_local_rot 0 0 0}
+      {{hud find $mesh} set draw_order 1}
+      {{hud find $mesh} set_showing FALSE}
+      {run_overlay_join {hud find $mesh}}
+   }
+}
+
+{func run_overlay_make
+   {if {! {hud find ro_root.view FALSE}}
+      {set $ro_joined 0}
+      {new {{hud find hud1_rock_meter.view} class_name} ro_root.view}
+      {{hud find ro_root.view} set trans_parent {{hud find BandStreakDisplay1} get trans_parent}}
+      {{hud find ro_root.view} set_local_pos 0 $ro_y 0}
+      ; The divider, a dark line over a lit one.
+      {run_overlay_box ro_div_dark -5 ro_root.view}
+      {run_overlay_box ro_div_lit -5 ro_root.view}
+      {new Tex ro_crown.tex}
+      {{hud find ro_crown.tex} set_bitmap "ui/image/ghc_crown.png"}
+      {foreach_int $i 0 $ro_rows
+         {do
+            ; Your row over theirs as you pass them, every box under the text.
+            ($mine {== $i {'-' $ro_rows 1}})
+            ($frame {hud find {sprint "ro_frame" $i ".mesh"}})
+            {$frame set trans_parent {hud find ro_root.view}}
+            {$frame set draw_order {if_else $mine -2.5 -3.5}}
+            {$frame set_showing FALSE}
+            ; Drawn in order as the rest, not by depth: its face stands
+            ; toward the viewer, and the meter would draw behind it.
+            {{hud find {sprint "ro_frame" $i ".mat"}} set z_mode 3}
+            {run_overlay_join $frame}
+            {run_overlay_box {sprint "ro_well" $i} {if_else $mine -1.9 -2.9} ro_root.view}
+            {foreach $part (".mat" "_end.mat")
+               {{hud find {sprint "ro_well" $i $part}} set z_mode 1}
+            }
+            {run_overlay_label {sprint "ro_name" $i ".lbl"} 13 33 ro_root.view rokk}
+            {run_overlay_label {sprint "ro_score" $i ".lbl"} 11 33 ro_root.view helveticablack}
+            {run_overlay_label {sprint "ro_rank" $i ".lbl"} 28 36 ro_root.view helveticablack}
+            {run_overlay_crown {sprint "ro_crown" $i}}
+         }
+      }
+      {{hud loaded_dir} sync_objects}
+   }
+   {ghc_box_color hud ro_div_dark 0 0 0 1}
+   {ghc_box_color hud ro_div_lit 0.42 0.42 0.45 1}
+   {run_overlay_clear}
+}
+
+; The divider at $d_z, $d_alpha of the way in.
+{func run_overlay_divider ($d_z $d_alpha)
+   {do
+      ($x {'+' $ro_l 14})
+      ($w {'-' $ro_w 28})
+      {ghc_box_put hud ro_div_dark $x 0 {'+' $d_z 1} $w 2 1 1}
+      {ghc_box_put hud ro_div_lit $x 0 {'-' $d_z 1} $w 2 1 1}
+      {foreach $box (ro_div_dark ro_div_lit)
+         {foreach $part (".mat" "_end.mat") {{hud find {sprint $box $part}} set alpha $d_alpha}}
+         {ghc_box_show hud $box {> $d_alpha 0.02}}
+      }
+   }
+}
+
+; Row $r_i's run: $r_kind 0 someone's, 1 your saved best, 2 you now, 3 a void
+; run (only why, in red, in the middle); $r_medal
+; the place its edges are for (1 to 3, else 0); $r_size its name's text
+; size, to fit before the rank.
+{func run_overlay_row ($r_i $r_name $r_score $r_rank $r_kind $r_medal $r_size)
+   {do
+      ($well
+         {if_else {== $r_kind 3} (0.17 0.17 0.18)
+            {if_else {== $r_kind 2} (0.3 0.07 0.55) (0.15 0.15 0.16)}})
+      ; A switch takes a trailing list for one more case, so its colours'
+      ; fallbacks are if_else's.
+      ($name_c
+         {if_else {== $r_kind 3} (1 0.27 0.25)
+            {if_else {== $r_kind 2} (0.92 0.84 1)
+               {if_else {== $r_kind 1} (0.78 0.6 1) (1 1 1)}}})
+      ($rank_c
+         {if_else {== $r_kind 3} (1 0.27 0.25)
+         {if_else {&& {== $r_kind 2} {== $r_medal 0}} (1 1 1)
+            {if_else {== $r_medal 1} (1 0.86 0.3)
+               {if_else {== $r_medal 2} (0.9 0.92 0.95)
+                  {if_else {== $r_medal 3} (0.95 0.6 0.36) (0.8 0.8 0.82)}}}}})
+      ($score_c
+         {if_else {== $r_kind 1} (0.78 0.6 1)
+            {if_else {&& {== $r_medal 1} {== $r_kind 0}} (1 0.84 0.31) (0.76 0.76 0.78)}})
+      ($tint
+         {if_else {== $r_kind 3} chrome
+         {if_else {&& {== $r_kind 2} {== $r_medal 0}} purple
+            {if_else {== $r_medal 1} gold
+               {if_else {== $r_medal 2} silver
+                  {if_else {== $r_medal 3} bronze chrome}}}}})
+      {{hud find {sprint "ro_frame" $r_i ".mat"}} set diffuse_tex {hud find {sprint "ro_frame_" $tint ".tex"}}}
+      {ghc_box_color hud {sprint "ro_well" $r_i} {elem $well 0} {elem $well 1} {elem $well 2} 1}
+      {if {>= $r_kind 2}
+         {set $ro_you_r {elem $well 0}}
+         {set $ro_you_g {elem $well 1}}
+         {set $ro_you_b {elem $well 2}}
+      }
+      {{hud find {sprint "ro_name" $r_i ".lbl"}} set color {pack_color {elem $name_c 0} {elem $name_c 1} {elem $name_c 2}}}
+      {{hud find {sprint "ro_rank" $r_i ".lbl"}} set color {pack_color {elem $rank_c 0} {elem $rank_c 1} {elem $rank_c 2}}}
+      {{hud find {sprint "ro_score" $r_i ".lbl"}} set color {pack_color {elem $score_c 0} {elem $score_c 1} {elem $score_c 2}}}
+      {if {== $r_i {'-' $ro_rows 1}} {set $ro_void {== $r_kind 3}}}
+      {{hud find {sprint "ro_name" $r_i ".lbl"}} set alignment {if_else {== $r_kind 3} 34 33}}
+      {{hud find {sprint "ro_name" $r_i ".lbl"}} set text_size $r_size}
+      {{hud find {sprint "ro_name" $r_i ".lbl"}} set_localized_text $r_name}
+      {{hud find {sprint "ro_score" $r_i ".lbl"}} set_localized_text $r_score}
+      {{hud find {sprint "ro_rank" $r_i ".lbl"}} set_localized_text {if_else {== $r_kind 3} "" {sprintf "%d" $r_rank}}}
+   }
+}
+
+; Row $m_i's middle at $m_z, $m_alpha of it showing; $m_fc puts a crown
+; before its score.
+{func run_overlay_move ($m_i $m_z $m_alpha $m_fc)
+   {do
+      ($x {'+' $ro_l $ro_pad})
+      ($w {'-' $ro_w {'*' 2 $ro_pad}})
+      ($well {sprint "ro_well" $m_i})
+      ($text {> $m_alpha 0.02})
+      ; Co-op's frame (run_overlay.cpp) is 180.6 across, from -90.1, and
+      ; 59.8 up, from -30.4, its face 16 toward the viewer. Scaled to the
+      ; row, a third as deep, its face on the ladder's plane, so the window
+      ; on that plane sits square in it and the meter covers it all.
+      ($sx {/ $w 180.6})
+      ($sz {/ $ro_row_h 59.8})
+      ($sy {'*' 0.33 $sz})
+      ($mid {'+' $x {/ $w 2}})
+      ; What draws over the frame stays just before the ladder's own
+      ; plane, not on the frame's face: the meter, by depth, hides it as it
+      ; rises.
+      ($face -0.1)
+      ; The dark window over the face's middle: its brass left showing at
+      ; each end only, in the row's medal. Just behind the frame's face and
+      ; before its recess, tested against both, so the face's top and
+      ; bottom ridges stand over it.
+      ($back {'*' 3 $sy})
+      ($win_w {'*' 144 $sx})
+      ($win_l {'-' $mid {/ $win_w 2}})
+      ($frame {hud find {sprint "ro_frame" $m_i ".mesh"}})
+      {$frame set_local_pos {'-' $mid {'*' 0.24 $sx}} {'*' 16 $sy} {'+' $m_z {'*' 0.5 $sz}}}
+      {$frame set_local_scale $sx $sy $sz}
+      {{hud find {sprint "ro_frame" $m_i ".mat"}} set alpha $m_alpha}
+      {ghc_box_put hud $well $win_l $back $m_z $win_w {'*' 49 $sz} 3 3}
+      {foreach $part (".mat" "_end.mat")
+         {{hud find {sprint $well $part}} set alpha $m_alpha}
+      }
+      ; Yours (the last row) has no score, its name in the middle.
+      {{hud find {sprint "ro_name" $m_i ".lbl"}} set_local_pos
+         {if_else {&& $ro_void {== $m_i {'-' $ro_rows 1}}} $mid {'+' $win_l 6}} {'-' $face 0.2}
+         {'+' $m_z {if_else {== $m_i {'-' $ro_rows 1}} 1 8}}}
+      {{hud find {sprint "ro_score" $m_i ".lbl"}} set_local_pos {'+' $win_l {if_else $m_fc 23 7}} {'-' $face 0.2} {'-' $m_z 13}}
+      {{hud find {sprint "ro_rank" $m_i ".lbl"}} set_local_pos {'-' {'+' $win_l $win_w} 6} {'-' $face 0.2} {'+' $m_z 1}}
+      {foreach $lbl ("ro_name" "ro_score" "ro_rank")
+         {{hud find {sprint $lbl $m_i ".lbl"}} set_showing $text}
+         {{hud find {sprint $lbl $m_i ".lbl"}} set alpha $m_alpha}
+      }
+      {{hud find {sprint "ro_crown" $m_i ".mesh"}} set_local_pos {'+' $win_l 6} {'-' $face 0.2} {'-' $m_z 12}}
+      {{hud find {sprint "ro_crown" $m_i ".mesh"}} set_local_scale 0.75 1 0.75}
+      {{hud find {sprint "ro_crown" $m_i ".mesh"}} set_showing {&& $text $m_fc}}
+   }
+}
+
+{func run_overlay_show ($s_i $s_on)
+   {{hud find {sprint "ro_frame" $s_i ".mesh"}} set_showing $s_on}
+   {ghc_box_show hud {sprint "ro_well" $s_i} $s_on}
+   {if {! $s_on}
+      {foreach $lbl ("ro_name" "ro_score" "ro_rank")
+         {{hud find {sprint $lbl $s_i ".lbl"}} set_showing FALSE}
+      }
+      {{hud find {sprint "ro_crown" $s_i ".mesh"}} set_showing FALSE}
+   }
+}
+
+; The whole ladder hidden, till run_overlay.cpp shows it again.
+{func run_overlay_clear
+   {foreach_int $i 0 $ro_rows
+      {run_overlay_show $i FALSE}
+   }
+   {foreach $box (ro_div_dark ro_div_lit)
+      {ghc_box_show hud $box FALSE}
+   }
+}
+
+; Your row's purple $l_lit of the way to a bright one: a pass's flash, on
+; the minimal ladder.
+{func run_overlay_flash ($l_lit)
+   {ghc_box_color hud {sprint "ro_well" {'-' $ro_rows 1}}
+      {'+' $ro_you_r {'*' {'-' 1 $ro_you_r} {'*' 0.45 $l_lit}}}
+      {'+' $ro_you_g {'*' {'-' 1 $ro_you_g} {'*' 0.45 $l_lit}}}
+      {'+' $ro_you_b {'*' {'-' 1 $ro_you_b} {'*' 0.45 $l_lit}}}
+      1}
+}
+
+; A restart: the run counts again.
+{func run_overlay_restart
+   {set $ghc_added ""}
+   {run_overlay_clear}
+}
+
+; With the HUD's meters, shown or hidden.
+{func run_overlay_meters ($v_on)
+   {if {! $v_on} {run_overlay_clear}}
+}

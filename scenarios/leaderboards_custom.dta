@@ -1,0 +1,14 @@
+; A custom song's board, from the custom list.
+(songs songs)
+#include common/first_boot.dta
+{gamecfg set mode quickplay}
+{setlist select custom}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen 30)
+(wait 3)
+{ghc_board_open}
+(wait_until {== {ui current_screen} leaderboards_screen} 30)
+(wait_until {leaderboards read_done} 10)
+(wait 0.5)
+(shot 13_custom_song)
+(quit)

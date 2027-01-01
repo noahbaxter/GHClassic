@@ -1,0 +1,26 @@
+; A career song stalled as board_online_late's is, against a dev service:
+; nothing in the song or on the newspaper says so, but the save icon's cross.
+#include common/board_online_signin.dta
+{gamecfg set mode career}
+{campaign set_profile_slot 0}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {taskmgr seconds} 10} 60)
+{game set_paused TRUE}
+(wait 5)
+{game set_paused FALSE}
+(wait 1)
+(shot nothing_said)
+{beatmatch jump 190000}
+{game set_paused TRUE}
+(wait 0.5)
+{game set_paused FALSE}
+(wait_screen endgame_screen 120)
+(expect {ghc_board_place 0} -1)
+(wait 3)
+(shot cross)
+(expect {ghc_board_place 0} -1)
+(quit)

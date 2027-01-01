@@ -1,0 +1,24 @@
+; The difficulty a profile last played on comes back whenever the main menu
+; resets the player's settings, as it would after a relaunch, and is where
+; the song list's marks read from (players.cpp's difficulty); medium till
+; one is played.
+#include common/first_boot.dta
+{ghc_profile make 0 "Tester"}
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(expect {game get_difficulty 0} 1)
+{ghc_profile set_difficulty 0 3}
+(expect {ghc_profile difficulty 0} 3)
+{gamecfg set mode quickplay}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(expect {game get_difficulty 0} 3)
+{ghc_profile set_difficulty 0 0}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(expect {game get_difficulty 0} 0)
+(quit)

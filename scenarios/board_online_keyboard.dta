@@ -1,0 +1,43 @@
+; A keyboard's run against a dev service (see board_online_play): nothing
+; plugged in, so P1 is the keyboard, the run is on the keyboard's board, and
+; the song's board opens on it, then on every controller's together.
+#include common/first_boot.dta
+{ghc_profile make 0 "Alpha"}
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(wait 1.5)
+(press star_power)
+(wait 0.8)
+(press down)
+(wait 0.3)
+(press green)
+(wait 0.3)
+(expect {ghc_profile signin_text 0} "SIGN IN")
+(press green)
+(wait_until {!= {ghc_profile signin_text 0} "SIGNING IN..."} 30)
+(expect {ghc_profile signed_in 0} 1)
+(press red)
+(wait 0.3)
+(press red)
+(wait 0.8)
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+#include common/board_online_placed.dta
+{ghc_board_after}
+(wait_screen ghc_board_after_screen 20)
+(wait_until {leaderboards read_done} 20)
+(expect {leaderboards controller} keyboard)
+(expect {leaderboards size} 1)
+; Nobody on the other engine or another speed: nothing there to pick.
+(expect {leaderboards offers board_engine} 0)
+(expect {leaderboards offers board_speed} 0)
+{leaderboards cycle board_controller}
+{leaderboards_panel option_changed}
+(wait_until {leaderboards read_done} 20)
+(expect {leaderboards controller} all)
+(expect {leaderboards row_controller 0} keyboard)
+(quit)

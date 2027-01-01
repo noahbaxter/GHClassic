@@ -1,0 +1,81 @@
+; The HUD's modes, switched both ways in a song that starts on normal: the
+; meters rise to make room for the streak counter on extended alone, and the
+; HUD is away on minimal. song_progress = false, an older settings file's, is
+; the normal mode.
+(setting song_progress false)
+#include common/first_boot.dta
+{func lift_of ($group)
+   {do ($x 0) ($y 0) ($z 0) {{hud find $group} get_local_pos $x $y $z} {int $z}}
+}
+{func to_mode ($mode) {ghc_profile set_pref 0 hud $mode} {ghc_hud_apply}}
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(expect {ghc_hud mode 0} 1)
+(expect {lift_of ghc_score_lift.grp} 0)
+(expect {lift_of ghc_rock_lift.grp} 0)
+(expect {{hud find song_progress_track.mesh} showing} 0)
+(wait_until {>= {player0 current_streak} 60} 120)
+(wait 1)
+(shot normal)
+{to_mode 2}
+(expect {lift_of ghc_score_lift.grp} 20)
+(expect {lift_of ghc_rock_lift.grp} 20)
+(expect {{hud find song_progress_track.mesh} showing} 1)
+(wait 2)
+(shot extended)
+{to_mode 0}
+(wait 0.5)
+(expect {hud showing} 0)
+(shot minimal)
+{to_mode 1}
+(wait 1)
+(expect {hud showing} 1)
+(expect {lift_of ghc_score_lift.grp} 0)
+(expect {lift_of ghc_rock_lift.grp} 0)
+(shot normal_again)
+; From the pause menu's Settings, beside the track: each change is the
+; song's at once, and red on a picked value puts it back.
+(press start)
+(wait_screen pause_screen 20)
+(wait 1)
+{ui goto_screen pause_settings_screen}
+(wait_screen pause_settings_screen 10)
+(wait 1)
+(shot settings)
+(press down)
+(wait 0.3)
+(press down)
+(wait 0.3)
+(press down)
+(wait 0.3)
+(expect {pause_settings_panel focus_name} ghc_hud.btn)
+(record on hud_live)
+(press green)
+(wait_screen pause_hud_screen 10)
+(wait 1.5)
+(press green)
+(wait 0.5)
+(press down)
+(wait 1)
+(expect {ghc_hud mode 0} 2)
+(expect {lift_of ghc_score_lift.grp} 20)
+(shot page_extended)
+(press down)
+(wait 1)
+(expect {ghc_hud mode 0} 0)
+(expect {hud showing} 0)
+(press red)
+(wait 1)
+(expect {ghc_hud mode 0} 1)
+(expect {hud showing} 1)
+(shot page_normal)
+(press red)
+(wait_screen pause_settings_screen 10)
+(wait 0.5)
+(record off)
+(quit)

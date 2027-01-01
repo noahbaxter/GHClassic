@@ -129,7 +129,7 @@
 (wait_screen pract_pause_screen 20)
 (wait 1)
 ; In GH1's look its Settings has Practice's page too, the scene's put away
-; row brought back as a fifth.
+; row brought back as a sixth.
 (press down)
 (press down)
 (press down)
@@ -139,6 +139,8 @@
 (wait_screen ghc_practice_settings_screen 10)
 (wait 0.5)
 (expect {{pause_settings_panel find video_options.btn} showing} 1)
+(press down)
+(press down)
 (press down)
 (press down)
 (press down)

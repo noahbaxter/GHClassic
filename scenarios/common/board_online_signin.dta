@@ -1,0 +1,29 @@
+; A profile signed in from its poster, against a dev service (GHC_BOARD_URL)
+; whose dev sign-in was finished beforehand, as Discord id 1001, for the poll
+; GHC_SIGNIN_POLL. A poll is good for one sign-in. Run with --speed 1: the
+; service times each song, and one played at twice its speed is not ranked.
+#include first_boot.dta
+(device guitar)
+(press down guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+(wait 1.5)
+(press star_power guitar)
+(wait 0.8)
+(press down guitar)
+(wait 0.3)
+(press green guitar)
+(wait 0.3)
+(expect {elem {ghc_profile_panel get rows} {ghc_profile_panel get pick}} board_signin)
+(expect {ghc_profile signin_text 0} "SIGN IN")
+(press green guitar)
+; Signed in as the dev sign-in finished beforehand names it. The service is
+; asked by the real clock, which a recording runs many times ahead of.
+(wait_until {!= {ghc_profile signin_text 0} "SIGNING IN..."} 300)
+(expect {ghc_profile signed_in 0} 1)
+(press red guitar)
+(wait 0.3)
+(press red guitar)
+(wait 0.8)

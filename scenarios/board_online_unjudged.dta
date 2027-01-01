@@ -1,0 +1,31 @@
+; A run the service could not judge waits, and does not stand in the way of
+; the next one on that board, a lower score. Against a dev service
+; (GHC_BOARD_URL) that answers its first run "unjudged", its dev sign-in
+; finished beforehand for the poll GHC_SIGNIN_POLL.
+#include common/board_online_signin.dta
+{gamecfg set mode quickplay}
+{game set_song psychobilly}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+{ghc_play play 0 {ghc_play gems}}
+(wait_screen endgame_screen 600)
+(wait 15)
+(expect {> {ghc_board_place 0} 0} 0)
+{ui goto_screen main_screen}
+(wait_screen main_screen 20)
+(wait 1)
+{no_fail 1}
+{gamecfg set mode quickplay}
+{game set_song psychobilly}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+{ghc_play play 0 {- {ghc_play gems} 20}}
+(wait_screen endgame_screen 600)
+(wait_until {> {ghc_board_place 0} 0} 90)
+(quit)

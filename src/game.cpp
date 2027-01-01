@@ -22,6 +22,7 @@
 #include "content/setlists.h"
 #include "content/songs.h"
 #include "content/practice_sounds.h"
+#include "content/preview_song.h"
 #include "content/song_speed.h"
 #include "content/status_line.h"
 #include "ui/background_save.h"
@@ -44,6 +45,8 @@
 #include "gameplay/extended/guitar/sustain_hold.h"
 #include "highway/extended/guitar/tap_gems.h"
 #include "highway/extended/guitar/tap_line.h"
+#include "highway/fret_colors.h"
+#include "highway/preview_frame.h"
 #include "highway/gem_looks.h"
 #include "gh1/install.h"
 #include "gh80s/install.h"
@@ -52,15 +55,19 @@
 #include "ui/controllers.h"
 #include "ui/players.h"
 #include "ui/classic_scene.h"
+#include "ui/leaderboards.h"
 #include "ui/song_crown.h"
 #include "ui/faceoff_hud.h"
 #include "ui/hud_messages.h"
+#include "ui/hud_mode.h"
+#include "ui/judgements.h"
 #include "ui/zebra_wall.h"
 #include "settings/latency.h"
 #include "settings/settings.h"
 #include "ui/list_scroll.h"
 #include "ui/transitions.h"
 #include "ui/press_size.h"
+#include "ui/loading.h"
 #include "ui/screen_loads.h"
 #include "guest/bin_reads.h"
 #include "ui/text_fit.h"
@@ -68,10 +75,12 @@
 #include "ui/menus.h"
 #include "ui/meta_music.h"
 #include "ui/photo_mode.h"
+#include "ui/run_overlay.h"
 #include "ui/song_progress.h"
 #include "ui/slider_scale.h"
 #include "movie/movie.h"
 #include "dev/cheats.h"
+#include "gameplay/engine/hit_offset.h"
 #include "gameplay/engine/hopo_lock.h"
 #include "lefty_guitarist.h"
 #include "highway/note_speed.h"
@@ -97,15 +106,22 @@
 #include "save/card.h"
 #include "save/save.h"
 #include "dev/scenario.h"
-#include "dev/scripted_play.h"
+#include "dev/bot_frame.h"
+#include "dev/bot_live.h"
+#include "dev/judge.h"
+#include "dev/run_log.h"
 #include "script.h"
 #include "dev/seed.h"
 #include "dev/transplant.h"
 #include "synth/synth.h"
 #include "settings/video_options.h"
 #include "gameplay/engine/star_power_overlap.h"
+#include "gameplay/engine/all_notes_stars.h"
+#include "gameplay/engine/long_charts.h"
 #include "gameplay/engine/no_autoplay.h"
 #include "gameplay/engine/no_fail.h"
+#include "gameplay/engine/press_time.h"
+#include "gameplay/engine/stray_strums.h"
 #include "gameplay/engine/strum_limit.h"
 #include "gameplay/engine/sustain_release.h"
 #include "gameplay/engine/track_start.h"
@@ -120,6 +136,7 @@ namespace
         gh2::installGuitarCopy();
         // Before GH1's lists, built from GH2's song list and its type.
         gh2::installSongCrown(runtime, gh2::kSlus21447);
+        gh2::installLeaderboards(runtime);
         // Before the 80s, whose setlist reads its song list scene.
         gh2::installZebraWall();
         gh2::installEighties();
@@ -127,6 +144,7 @@ namespace
         gh2::installClassicLogo();
         gh2::installGh2x();
         gh2::installCustomSongs();
+        gh2::preview_song::install();
         gh2::song_speed::install(runtime, gh2::kSlus21447);
         gh2::practice_sounds::install(runtime, gh2::kSlus21447);
         gh2::installHiddenGuitars();
@@ -169,19 +187,18 @@ namespace
         gh2::guitar::installTapGems(runtime, gh2::kSlus21447);
         gh2::guitar::installTapLine(runtime, gh2::kSlus21447);
         gh2::installHopoLock(runtime, gh2::kSlus21447);
-        // Off, neither is installed: the score and rock meters stay where
-        // retail has them.
-        if (gh2::settings::get(gh2::settings::kNoteStreak))
-        {
-            gh2::installNoteStreak(runtime, gh2::kSlus21447);
-            gh2::installStreakCounter(runtime, gh2::kSlus21447);
-        }
-        if (gh2::settings::get(gh2::settings::kSongProgress))
-            gh2::installSongProgress(runtime, gh2::kSlus21447);
+        // Each shows where a player's HUD is extended (ui/hud_mode.h).
+        gh2::hud_mode::install(runtime, gh2::kSlus21447);
+        gh2::installNoteStreak(runtime, gh2::kSlus21447);
+        gh2::installStreakCounter(runtime, gh2::kSlus21447);
+        gh2::installSongProgress(runtime, gh2::kSlus21447);
         gh2::installFaceoffHud(runtime, gh2::kSlus21447);
         gh2::installHudMessages(runtime, gh2::kSlus21447);
+        gh2::run_overlay::install(runtime, gh2::kSlus21447);
         gh2::installFontBake();
         gh2::installNoteEngine(runtime, gh2::kSlus21447);
+        // Under lane_hits' OnMiss, which may still make a miss a hit.
+        gh2::installStrayStrums(runtime, gh2::kSlus21447);
         // Over the note engine's: a custom chart's kinds answer before GH1's
         // marking, its taps and opens before GH1's hammer-on rules, and the
         // frets held for its sustains are left out of what either engine sees.
@@ -199,9 +216,15 @@ namespace
         // After the note engine, whose hook on BeatMatcher::Swing it wraps:
         // a strum it drops never reaches the engine.
         gh2::installStrumLimit(runtime, gh2::kSlus21447);
+        gh2::preview_song::installInput(runtime, gh2::kSlus21447);
         gh2::installNoFail(runtime, gh2::kSlus21447);
+        gh2::installLongCharts(runtime, gh2::kSlus21447);
+        gh2::installAllNotesStars(runtime, gh2::kSlus21447);
         gh2::installTourOrHigher(runtime, gh2::kSlus21447);
         gh2::installNoteSpeed(runtime, gh2::kSlus21447);
+        gh2::installSongMenus();
+        gh2::installFretColors(runtime, gh2::kSlus21447);
+        gh2::installPreviewFrame(runtime, gh2::kSlus21447);
         gh2::installRetrack(runtime, gh2::kSlus21447);
         gh2::slider_scale::install(runtime, gh2::kSlus21447);
         gh2::installMovies(runtime, gh2::kSlus21447);
@@ -216,12 +239,14 @@ namespace
         gh2::transitions::install(runtime, gh2::kSlus21447);
         gh2::press_size::install(runtime, gh2::kSlus21447);
         gh2::screen_loads::install(runtime, gh2::kSlus21447);
+        gh2::loading::install(runtime, gh2::kSlus21447);
         gh2::bin_reads::install(runtime, gh2::kSlus21447);
         gh2::text_fit::install(gh2::kSlus21447);
         gh2::installFrameStep(runtime, gh2::kSlus21447);
-        gh2::installMenus(runtime);
+        gh2::installMenus(runtime, gh2::kSlus21447);
         gh2::installPhotoMode(runtime, gh2::kSlus21447);
         gh2::background_save::install(runtime, gh2::kSlus21447);
+        gh2::judgements::install(runtime, gh2::kSlus21447);
         gh2::installHelpBar(runtime, gh2::kSlus21447);
         gh2::menu_guitarist::install(runtime, gh2::kSlus21447);
         gh2::installPlayers(runtime);
@@ -246,13 +271,21 @@ namespace
         gh2::installNoAutoplay(runtime, gh2::kSlus21447);
 #else
         gh2::scenario::install(runtime, gh2::kSlus21447);
-        gh2::scripted_play::install(runtime, gh2::kSlus21447);
+        gh2::bot_frame::install(runtime, gh2::kSlus21447);
+        gh2::bot_live::install(runtime, gh2::kSlus21447);
 #endif
         gh2::song_log::installClock(runtime, gh2::kSlus21447);
+        gh2::run_log::install(runtime, gh2::kSlus21447);
+#ifndef GHC_PLAYER_BUILD
+        gh2::judge::install(runtime, gh2::kSlus21447);
+#endif
+        gh2::hit_offset::install(runtime, gh2::kSlus21447);
         gh2::transplant::install(runtime, gh2::kSlus21447);
         gh2::cheats::install(runtime, gh2::kSlus21447);
         gh2::fast_boot::install(runtime, gh2::kSlus21447);
         gh2::seed::install(runtime, gh2::kSlus21447);
+        // Last: outside every other hook on BeatMatcher's press entries.
+        gh2::press_time::install(runtime, gh2::kSlus21447);
     }
 }
 

@@ -18,6 +18,10 @@ struct R5900Context;
 
 namespace gh2::song_log
 {
+    // The screens a song is played on; and those with its pause menus, their
+    // settings and practice's speed picker.
+    bool playedOn(const std::string &screen);
+    bool inSong(const std::string &screen);
     // The script command that names the song as it starts.
     void install();
     // The song clock (timing::songSeconds), from TaskMgr::SetSecondsBeat, in

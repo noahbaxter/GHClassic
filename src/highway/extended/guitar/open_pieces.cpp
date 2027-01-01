@@ -76,7 +76,7 @@ namespace gh2::guitar
             {.from = "top.mesh", .as = "open_bonus_hopo_star.mesh", .mat = "top.mat", .openMat = "open_on_streak_hopo.mat",
              .across = true, .raised = true},
             // A tap's (highway/extended/guitar/tap_gems) cap, raised as a
-            // HOPO's, its top its gem's colour, as a lane tap's is.
+            // HOPO's.
             {.from = "top.mesh", .as = "open_tap.mesh", .mat = "top.mat", .openMat = "open_tap.mat", .across = true,
              .raised = true},
             {.from = "top.mesh", .as = "open_tap_star.mesh", .mat = "top.mat", .openMat = "open_tap_streak.mat",
@@ -90,7 +90,6 @@ namespace gh2::guitar
         // A tap's glass gem bodies, tap_ and their open_ name, made by
         // highway/extended/guitar/tap_pieces.
         constexpr const char *kTapBodies[] = {"open_gem.mesh", "open_star.mesh", "open_gem_bonus.mesh"};
-
 
         // A cap (top.mesh) is bands: a shadow flat on the track, the lip
         // round the gem's foot (the white edge) and the cap over it, the
@@ -203,12 +202,15 @@ namespace gh2::guitar
         constexpr float kPulseSharpness = 3.0f;
         // Each cap's texture and material, its top, its pulse's colour (none
         // for none), its ring and its lip. A HOPO open's is its gem's
-        // (open_hopo).
+        // (open_hopo). A tap's top is `clear`, see-through but for its pulse,
+        // over its dark glass gem.
         struct Streak
         {
             const char *tex, *mat;
             const float *top, *pulse, *ring, *lip;
+            bool clear = false;
         };
+        constexpr float kClearTop = 0.8f;
         constexpr Streak kStreaks[] = {
             {"open_cap.tex", "open_cap.mat", kStreakPurple, nullptr, kStreakBlack, kStreakWhite},
             {"open_streak.tex", "open_streak.mat", kStreakPurple, kStreakCyan, kStreakBlack, kStreakCyan},
@@ -219,11 +221,10 @@ namespace gh2::guitar
             {"open_on_hopo.tex", "open_on_hopo.mat", kStreakWhite, nullptr, kStreakCyan, kStreakCyan},
             {"open_on_streak.tex", "open_on_streak.mat", kStreakCyan, kStreakWhite, kStreakBlack, kStreakCyan},
             {"open_on_streak_hopo.tex", "open_on_streak_hopo.mat", kStreakWhite, kStreakCyan, kStreakCyan, kStreakCyan},
-            // A tap's: its top and ring its gem's colour.
-            {"open_tap.tex", "open_tap.mat", kStreakPurple, nullptr, kStreakPurple, kStreakWhite},
-            {"open_tap_streak.tex", "open_tap_streak.mat", kStreakPurple, kStreakCyan, kStreakPurple, kStreakCyan},
-            {"open_on_tap.tex", "open_on_tap.mat", kStreakCyan, nullptr, kStreakCyan, kStreakCyan},
-            {"open_on_tap_streak.tex", "open_on_tap_streak.mat", kStreakCyan, kStreakWhite, kStreakCyan, kStreakCyan},
+            {"open_tap.tex", "open_tap.mat", kStreakPurple, nullptr, kStreakPurple, kStreakWhite, true},
+            {"open_tap_streak.tex", "open_tap_streak.mat", kStreakPurple, kStreakCyan, kStreakPurple, kStreakCyan, true},
+            {"open_on_tap.tex", "open_on_tap.mat", kStreakCyan, nullptr, kStreakCyan, kStreakCyan, true},
+            {"open_on_tap_streak.tex", "open_on_tap_streak.mat", kStreakCyan, kStreakWhite, kStreakCyan, kStreakCyan, true},
         };
         void streakColor(float u, const Streak &s, uint8_t *rgba)
         {
@@ -235,7 +236,8 @@ namespace gh2::guitar
                 rgba[c] = static_cast<uint8_t>(
                     std::lround(std::min(1.0f, s.top[c] + (to - s.top[c]) * pulse + shine) * 255.0f));
             }
-            rgba[3] = 0x80u; // whole, the PS2's alpha
+            // 0x80 is whole, the PS2's alpha.
+            rgba[3] = static_cast<uint8_t>(std::lround((s.clear ? std::lerp(kClearTop, 1.0f, std::min(1.0f, 2.0f * pulse)) : 1.0f) * 128.0f));
         }
 
         // A Tex body repainted as a cap: the top in its top half, then its

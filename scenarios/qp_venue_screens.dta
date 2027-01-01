@@ -1,6 +1,7 @@
 ; A quickplay song in another game's venue shows that game's loading and
 ; pause screens, and the menus' game's come back with the song list: GH1's
 ; basement and the 80s' first venue under GH2's menus.
+(setting song_loading true)
 #include common/first_boot.dta
 (needs gh1 gh80s)
 {quickplay song_defaults 0}
@@ -21,6 +22,7 @@
 (wait_screen qp_selsong_screen)
 (wait 1)
 (press green)
+#include common/pick_part.dta
 (wait_screen qp_diff_screen)
 (wait 1)
 {{game get_player_config 0} set autoplay TRUE}
@@ -56,6 +58,7 @@
 (wait_screen qp_selsong_screen)
 (wait 1)
 (press green)
+#include common/pick_part.dta
 (wait_screen qp_diff_screen)
 (wait 1)
 (press green)
@@ -90,6 +93,7 @@
 (wait_screen qp_selsong_screen)
 (wait 1)
 (press green)
+#include common/pick_part.dta
 (wait_screen qp_diff_screen)
 (wait 1)
 (press green)

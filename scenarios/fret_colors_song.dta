@@ -1,0 +1,40 @@
+; A profile's colors in a real song (highway/fret_colors.h): green to violet,
+; red to white, yellow to black, blue to indigo, orange to green, the star
+; power meter to violet, autoplayed from the top: the meter filling, then
+; star power on.
+#include common/first_boot.dta
+(device guitar)
+(press down guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{ghc_profile apply_colors 0 "orange violet white black indigo green violet"}
+(expect {ghc_profile fret_color 0 1} 6)
+(expect {ghc_profile fret_color 0 6} 6)
+{gamecfg set mode quickplay}
+{game set_num_players 1}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(wait_until {> {taskmgr seconds} 1} 60)
+(wait 18)
+(shot notes1)
+(wait 1.3)
+(shot notes2)
+(wait 1.7)
+(shot notes3)
+(wait 22)
+(shot meter_filled)
+(record on star_power)
+(hold guitar star_power)
+(wait 0.3)
+(release guitar star_power)
+(wait 1)
+(shot star_power1)
+(wait 1.4)
+(shot star_power2)
+(wait 2)
+(record off)
+(quit)

@@ -1,0 +1,28 @@
+; The same drive from the song list on: past a few songs, each one's music read
+; ahead for its preview and dropped for the next (disc/disc_reads.h), then one
+; picked at once and played.
+#include common/first_boot.dta
+{quickplay song_defaults 0}
+{gamecfg set mode quickplay}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{ui goto_screen ghc_qp_setup_screen}
+(wait_screen ghc_qp_setup_screen)
+(slow_disc 0.65 1024)
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 1)
+(press down)
+(wait 0.3)
+(press down)
+(wait 2)
+(press down)
+(wait 0.3)
+(press green)
+#include common/pick_part.dta
+(wait_screen qp_diff_screen)
+(press green)
+(wait_screen game_screen 60)
+(wait 30)
+(expect {> {taskmgr seconds} 20} 1)
+(quit)

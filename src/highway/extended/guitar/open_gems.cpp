@@ -90,7 +90,9 @@ namespace gh2::guitar
                 store<float>(rdram, mat + ::milo::mat::kTexXfm + 0x30u, along);
         }
 
-        constexpr const char *kStarShine = "star2.mesh";
+        // A star's shine, and a star power gem's, which would hide a tap's
+        // glass.
+        constexpr const char *kStarShine = "star2.mesh", *kBonusShine = "gem_bonus2.mesh";
 
         // Each of the rep's parts shown as its wide mesh, where the scene has
         // that, and its tail an open's.
@@ -109,7 +111,7 @@ namespace gh2::guitar
                     continue;
                 // A star's shine off for an open's. Shown in a template of
                 // its own, every star's went with it.
-                if (name == kStarShine)
+                if (name == kStarShine || (tap && name == kBonusShine))
                 {
                     runtime->callGuestFunction(rdram, ctx, s_addresses->gemRepPartSetShowing, {rep + part, 0u});
                     continue;

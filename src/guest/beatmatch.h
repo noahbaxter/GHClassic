@@ -142,6 +142,7 @@ namespace gh2::guest
         int32_t hopoGem() const { return get<int32_t>(0x88u); } // last hit by a hammer-on or pull-off
         int32_t hopoLockedGem() const { return get<int32_t>(0x8cu); }
         void setHopoLockedGem(int32_t gem) const { set<int32_t>(0x8cu, gem); } // one no longer hammered, or -1
+        float chordDoneMs() const { return get<float>(0x90u); } // Swing drops a fret's press at it
         void setLastHitMs(float ms) const { set<float>(0x94u, ms); } // TryToHopo hits nothing at it
         void setPendingAfterHopo(int32_t gem) const { set<int32_t>(0xa4u, gem); }
         float leniency() const { return get<float>(0xa8u); } // 60 ms
@@ -155,6 +156,14 @@ namespace gh2::guest
         float now() const { return get<float>(0xa4u); } // the song's ms this frame
         float lastSwing() const { return get<float>(0xc4u); } // when it last took a strum
         void setLastSwing(float ms) const { set<float>(0xc4u, ms); }
+        // Played on a gamepad's buttons, whatever watcher judges it: its
+        // controller type (SetControllerType's Symbol) is joypad or
+        // joypad_guitar.
+        bool joypad() const
+        {
+            const uint32_t type = get<uint32_t>(0x14u);
+            return type != 0u && load<uint32_t>(rdram, type) == 0x70796f6au; // "joyp"
+        }
 
         // The watcher its swings go to, as TrackWatcher::Swing (0x247f68)
         // finds it: the track's TrackWatcher holds its impl at +0. 0 before

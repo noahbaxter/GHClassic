@@ -1,0 +1,129 @@
+; Who paused: the player whose Start it was, which the pause menus' own
+; pages are for (Highway, HUD). The game's own handler
+; (game.dta), as it is but for that.
+{set $ghc_pauser 0}
+{amend game_screen
+   (BUTTON_DOWN_MSG
+      {if_else [attract_mode]
+         {if {meta is_any_button $button $player_num} {set $leaving {- {taskmgr ui_seconds} $enter_time}}}
+         {if {&& {== $button kPad_Start} {! {game get game_over}}}
+            {set $ghc_pauser $player_num}
+            {game set_paused TRUE}
+            {ui goto_screen pause_screen}
+         }
+      }
+   )
+}
+
+; The pause menu, as the game's own (pause.dta) with one Settings row where
+; it has one for audio and one for video, and Video Settings' row as Photo
+; (photo_mode.dta): Resume, Restart, Practice in quickplay, Settings, Photo,
+; Quit.
+; Settings leads to a menu of its own, the same scene again with its rows
+; named Audio, Video, Highway, HUD, Calibration and Controllers
+; (pause_settings.dta), and each settings screen leads back to that (the screens take the selects
+; and the buttons, so each is retyped).
+; A frame has little room past its own rows, so more rows start higher and
+; stand closer: [up] rows above Resume's place and [gap] rows apart, by the
+; scene and the rows shown, and the title [raise] rows higher.
+{set $ghc_rows_at
+   ((gh2_5 0 1 0) (gh2_6 0.5 1 0) (gh2_7 0.6 0.85 0) (gh1_5 0.2 0.9 0) (gh1_6 0.2 0.8 0) (gh1_7 0.3 0.7 0))}
+; A pause menu's [rows] laid so, down one column, as its scene has Resume and
+; Restart; $gh1 says which scene. Only as the scene loads: it moves the two
+; it measures.
+{func ghc_lay_rows ($panel $rows $gh1)
+   {do
+      ($at {find $ghc_rows_at {symbol {sprint {if_else $gh1 gh1 gh2} "_" {size $rows}}}})
+      ($x 0) ($y 0) ($z 0) ($row 0) ($i 0) ($tx 0) ($ty 0) ($tz 0)
+      {resume.btn get_local_pos $x $y $z}
+      {restart.btn get_local_pos $x $y $row}
+      {set $row {'-' $row $z}}
+      {pause_title.lbl get_local_pos $tx $ty $tz}
+      {pause_title.lbl set_local_pos $tx $ty {'-' $tz {'*' {elem $at 3} $row}}}
+      {foreach $btn $rows
+         {$btn set_local_pos $x $y {'+' {'-' $z {'*' {elem $at 1} $row}} {'*' {'*' {elem $at 2} $row} $i}}}
+         {if {> $i 0} {{elem $rows {'-' $i 1}} set nav_down $btn}}
+         {set $i {'+' $i 1}}
+      }
+      ; GH1's six, and seven in either, fit under the title a size down.
+      {if {>= {size $rows} {if_else $gh1 6 7}}
+         {foreach $btn $rows
+            {$btn set fit_text 0}
+            {$btn set text_size {'*' 0.82 {$btn get text_size}}}
+         }
+      }
+      {{$panel loaded_dir} sync_objects}
+   }
+}
+; GH1's scene has four rows, its fifth (Video Settings') put away: that one
+; back as Quit's twin. And more for any scene, Restart cloned: the rows
+; draw through their parent, over the frame.
+{func ghc_fifth_row
+   {video_options.btn copy quit.btn 0}
+   {video_options.btn set trans_parent {quit.btn get trans_parent}}
+   {video_options.btn set_showing TRUE}
+   {video_options.btn set_state kNormal}
+}
+{func ghc_clone_row ($name)
+   {new {restart.btn class_name} $name}
+   {$name copy restart.btn 0}
+   {$name set trans_parent {restart.btn get trans_parent}}
+   {{restart.btn get trans_parent} insert (objects {{restart.btn get trans_parent} size objects}) $name}
+}
+{retype pause_panel
+   (
+      (file ui/pause.milo)
+      (focus resume.btn)
+      (reset_focus TRUE)
+      (enter
+         {$this lay_rows}
+         ; A token with no string reads as itself.
+         {audio_options.btn set text_token "SETTINGS"}
+         {video_options.btn set text_token "PHOTO"}
+         {ghc_practice.btn set text_token "PRACTICE"}
+      )
+      ; In quickplay and career, Practice under Restart, Restart cloned: the song again
+      ; in practice (ghc_practice_song). Each time the scene loads.
+      (lay_rows
+         {if {! {exists ghc_practice.btn}}
+            {do
+               ($gh1 {! {video_options.btn showing}})
+               ($rows
+                  {if_else {|| {== {gamecfg get mode} quickplay} {== {gamecfg get mode} career}}
+                     (resume.btn restart.btn ghc_practice.btn audio_options.btn video_options.btn quit.btn)
+                     (resume.btn restart.btn audio_options.btn video_options.btn quit.btn)
+                  }
+               )
+               {ghc_clone_row ghc_practice.btn}
+               {ghc_practice.btn set_showing {== {size $rows} 6}}
+               {ghc_practice.btn set_state {if_else {== {size $rows} 6} kNormal kDisabled}}
+               {if $gh1 {ghc_fifth_row}}
+               {ghc_lay_rows $this $rows $gh1}
+            }
+         }
+      )
+   )
+}
+{retype pause_screen
+   (
+      (panels GAME_PANELS pause_panel)
+      (focus pause_panel)
+      (clear_vram TRUE)
+      (in_game TRUE)
+      PAUSE_SCREEN_HANDLERS
+      (SELECT_START_MSG
+         {switch $component
+            (resume.btn {$this resume})
+            (restart.btn {$this restart})
+            (ghc_practice.btn {ghc_practice_song})
+            (audio_options.btn {ui goto_screen pause_settings_screen})
+            (video_options.btn {ui goto_screen photo_screen})
+            (quit.btn
+               {if {== career {gamecfg get mode}} {gamecfg set continue_screen sel_song_screen}}
+               {meta_loading_goto {gamecfg get continue_screen}}
+            )
+         }
+      )
+      (BUTTON_DOWN_MSG {if {== $button kPad_Start} {$this resume}} kDataUnhandled)
+   )
+}

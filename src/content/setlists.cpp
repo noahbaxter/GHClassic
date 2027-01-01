@@ -44,6 +44,8 @@ namespace gh2::setlists
 
         constexpr const char *kOwnLook = "ui/sel_song_quickplay.milo";
         constexpr int kBands = 8; // the save's band slots
+        // A song row's score Text, which a two-line row's mark takes the place of.
+        constexpr uint32_t kScoreElement = 4u;
 
         const Addresses *s_addresses = nullptr;
         std::map<std::string, Setlist> s_setlists;
@@ -106,14 +108,6 @@ namespace gh2::setlists
             if (it != s_symbols.end())
                 return it->second;
             return s_symbols[text] = script::symbol(rdram, ctx, runtime, text);
-        }
-
-        // GameConfig's mode Symbol, +0x3c (SongProvider::GetHighScore, 0x117b38).
-        bool modeIs(uint8_t *rdram, const char *name)
-        {
-            const uint32_t config = load<uint32_t>(rdram, s_addresses->theGameConfig);
-            const uint32_t mode = config ? load<uint32_t>(rdram, config + 0x3cu) : 0u;
-            return mode != 0u && std::strcmp(reinterpret_cast<const char *>(getMemPtr(rdram, mode)), name) == 0;
         }
 
         // The selected setlist when the provider fills quickplay's list
@@ -293,6 +287,7 @@ namespace gh2::setlists
             window.first = std::min(window.first, window.songs.empty() ? size_t{0} : window.songs.size() - 1u);
             window.count = windowFrom(window.tiers, window.first);
             pushWindow(rdram, ctx, runtime, provider, scratch, window, active);
+            window.active = std::move(active);
             store<int32_t>(rdram, provider + 0x48u, static_cast<int32_t>(s_rowTiers.size()) - 1);
             SET_GPR_U32(ctx, 29, sp);
             ctx->pc = returnTo;
@@ -415,7 +410,8 @@ namespace gh2::setlists
             const uint32_t slot = GPR_U32(ctx, 4), list = GPR_U32(ctx, 5), shown = GPR_U32(ctx, 6);
             const int32_t row = static_cast<int32_t>(GPR_U32(ctx, 7));
             const uint32_t element = GPR_U32(ctx, 8);
-            if (!s_shown || !s_shown->twoLines || (element != 0u && element != 1u && element != 6u))
+            if (!s_shown || !s_shown->twoLines ||
+                (element != 0u && element != 1u && element != 6u && !(element == kScoreElement && s_shown->live.mark)))
                 return s_textSlotFill(rdram, ctx, runtime);
             // The provider as its ListProvider's table puts it.
             const uint32_t table = load<uint32_t>(rdram, list);
@@ -426,7 +422,15 @@ namespace gh2::setlists
                 return s_textSlotFill(rdram, ctx, runtime);
             const uint32_t returnTo = GPR_U32(ctx, 31), sp = GPR_U32(ctx, 29);
             std::string line;
-            if (element != 6u)
+            if (element == kScoreElement)
+            {
+                // The difficulty player 1 has picked (PlayerConfig 0x2c).
+                const uint32_t player = static_cast<uint32_t>(runtime->callGuestFunction(
+                    rdram, ctx, s_addresses->gameConfigPlayerConfig, {load<uint32_t>(rdram, s_addresses->theGameConfig), 0u}));
+                line = player ? s_shown->live.mark(window.songs[at], static_cast<int>(load<uint32_t>(rdram, player + 0x2cu)))
+                              : "";
+            }
+            else if (element != 6u)
             {
                 const uint32_t name = static_cast<uint32_t>(runtime->callGuestFunction(
                     rdram, ctx, s_addresses->songProviderText, {provider, shown, static_cast<uint32_t>(row), element}));
@@ -483,7 +487,7 @@ namespace gh2::setlists
             if (op == "stale")
             {
                 const bool stale = s_shown && s_shown->live.rows &&
-                                   ps2x::host_clock::now() - s_filled >=std::chrono::seconds(1) &&
+                                   ps2x::host_clock::now() - s_filled >= std::chrono::seconds(1) &&
                                    s_shown->live.rows() != s_windows[selected()].from;
                 return {stale ? 1u : 0u, script::kInt};
             }
@@ -506,19 +510,6 @@ namespace gh2::setlists
             // rows being the window's.
             if (op == "song")
             {
-                // The game's own quickplay list, which it fills itself, by
-                // row ([row_at]); a career's is on its own song.
-                if (selected() == campaigns::active())
-                {
-                    if (!modeIs(call.rdram, "quickplay") || s_provider == 0u)
-                        return rowNode(std::nullopt);
-                    if (call.size() > 2)
-                        save::keepState("row_at", selected(), std::to_string(static_cast<int>(call.number(2))));
-                    const std::string kept = save::state("row_at", selected());
-                    const int last = load<int32_t>(call.rdram, s_provider + 0x48u);
-                    const int row = kept.empty() ? -1 : std::clamp(std::atoi(kept.c_str()), 0, std::max(0, last));
-                    return {static_cast<uint32_t>(row), script::kInt};
-                }
                 // Only on its own list: a career's or co-op's, on the same
                 // panel, neither reads nor moves it.
                 if (s_provider == 0u || !ours(call.rdram, s_provider))
@@ -606,6 +597,19 @@ namespace gh2::setlists
                 if (counts->nodes[d].nodes.size() > 1u)
                     out.push_back({counts->nodes[d].nodes[1].integer, counts->nodes[d].nodes.back().integer});
         return out;
+    }
+
+    bool round(uint32_t provider, bool down)
+    {
+        return s_shown && provider == s_provider && setlist_window::round(s_windows[selected()], down);
+    }
+
+    // GameConfig's mode Symbol, +0x3c (SongProvider::GetHighScore, 0x117b38).
+    bool modeIs(uint8_t *rdram, const char *name)
+    {
+        const uint32_t config = load<uint32_t>(rdram, s_addresses->theGameConfig);
+        const uint32_t mode = config ? load<uint32_t>(rdram, config + 0x3cu) : 0u;
+        return mode != 0u && std::strcmp(reinterpret_cast<const char *>(getMemPtr(rdram, mode)), name) == 0;
     }
 
     void zeroScores(const std::string &game)

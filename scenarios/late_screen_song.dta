@@ -1,0 +1,20 @@
+; A song on a late screen, whose highway runs ahead of the judging by its
+; delay: FULL COMBO is asked for after the last gem is hit, not before.
+#include common/first_boot.dta
+{ghc_bot_live lead 150}
+{set $ghc_asked -1}
+{func run_overlay_full_combo ($f_gems) {set $ghc_asked {player0 current_streak}} {set $ghc_gems $f_gems}}
+{run_overlay on}
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{song_speed set 200}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait 1)
+(expect {latency lead} 300 1)
+(wait_until {>= $ghc_asked 0} 240)
+(expect $ghc_asked $ghc_gems)
+(quit)

@@ -1,5 +1,6 @@
 #include "save/best.h"
 
+#include <algorithm>
 #include <sstream>
 
 namespace gh2::save
@@ -16,13 +17,24 @@ namespace gh2::save
         int failed = 0;
         if (in >> failed)
             best.failed = failed != 0;
+        // Nor from before judgements the rest.
+        Best timed = best;
+        in >> timed.accuracy >> timed.clear;
+        for (uint32_t &n : timed.tiers)
+            in >> n;
+        if (in >> timed.offset)
+            return timed;
         return best;
     }
 
     std::string bestText(const Best &best)
     {
-        return std::to_string(best.score) + ' ' + std::to_string(best.stars) + ' ' + std::to_string(best.percent) + ' ' +
-               std::to_string(best.streak) + ' ' + (best.fullCombo ? '1' : '0') + ' ' + (best.failed ? '1' : '0');
+        std::string text = std::to_string(best.score) + ' ' + std::to_string(best.stars) + ' ' + std::to_string(best.percent) +
+                           ' ' + std::to_string(best.streak) + ' ' + (best.fullCombo ? '1' : '0') + ' ' +
+                           (best.failed ? '1' : '0') + ' ' + std::to_string(best.accuracy) + ' ' + std::to_string(best.clear);
+        for (const uint32_t n : best.tiers)
+            text += ' ' + std::to_string(n);
+        return text + ' ' + std::to_string(best.offset);
     }
 
     Best better(const Best &a, const Best &b)
@@ -30,6 +42,11 @@ namespace gh2::save
         // A run that finished clean outranks one that failed, whatever its score.
         Best best = a.failed != b.failed ? (a.failed ? b : a) : (b.score > a.score ? b : a);
         best.fullCombo = a.fullCombo || b.fullCombo;
+        if (a.failed == b.failed)
+        {
+            best.accuracy = std::max(a.accuracy, b.accuracy);
+            best.clear = std::max(a.clear, b.clear);
+        }
         return best;
     }
 

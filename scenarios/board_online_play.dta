@@ -1,0 +1,14 @@
+; The whole online path against a dev service (GHC_BOARD_URL, its dev sign-in
+; finished beforehand for the poll GHC_SIGNIN_POLL): a profile signs in from
+; its poster, a disc song is played on expert by the scripted guitarist
+; through the pad (GHC_PAD_PLAY), the run is submitted with the profile's
+; session, and the board holds it once the service has judged it.
+#include common/board_online_signin.dta
+{gamecfg set mode quickplay}
+{game set_song jessica}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+#include common/board_online_placed.dta
+(quit)

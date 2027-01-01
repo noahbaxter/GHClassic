@@ -44,21 +44,21 @@
 (wait 1)
 (expect {ghc_fret $ghc_press} fret4)
 
-; Select, on the song list, opens and shuts the song defaults list: a pad's
-; Back, then the keyboard's Shift.
+; Start, on the song list, opens and shuts the screen menu: a pad
+; Start, then the keyboard's Tab.
 (expect {ghc_pick_panel get open} 0)
-(press back pad)
+(press start pad)
 (wait 1)
 (expect {ghc_pick_panel get open} 1)
-(press back pad)
+(press start pad)
 (wait 1)
 (expect {ghc_pick_panel get open} 0)
-(keys "Right Shift")
+(keys Tab)
 (wait 0.3)
 (keys)
 (wait 1)
 (expect {ghc_pick_panel get open} 1)
-(keys "Left Shift")
+(keys Tab)
 (wait 0.3)
 (keys)
 (wait 1)

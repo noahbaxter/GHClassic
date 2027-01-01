@@ -1,0 +1,39 @@
+; A custom song's open taps, drawn as taps and played as open HOPOs, there
+; being no fret to tap: greens with an open after each, strummed, then a forced HOPO, then a tap (all three on
+; screen in the shot), then a held tap. The HOPO and taps are pulled off to
+; with no strum, hit; then a strummed open pulled off to alike, missed.
+(songs tap_opens)
+#include common/first_boot.dta
+{gamecfg set mode quickplay}
+{setlist select custom}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 3)
+(press green)
+#include common/pick_part.dta
+(wait_screen qp_diff_screen)
+(wait 1)
+(press green)
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0} 30)
+(expect {ghc_play gems} 11)
+{ghc_play strum 0 0}
+{ghc_play strum 1 0}
+{ghc_play strum 2 0}
+{ghc_play hammer 3 0}
+{ghc_play strum 4 0}
+{ghc_play hammer 5 0}
+{ghc_play strum 6 0}
+{ghc_play hammer 7 0}
+{ghc_play strum 8 0}
+{ghc_play hammer 9 0}
+{ghc_play strum 10 0}
+(wait_until {> {ghc_play now} 2150} 30)
+(shot strum_hopo_tap)
+(wait_until {> {ghc_play now} 3500} 30)
+(shot tap_held)
+(wait_until {ghc_play idle} 30)
+(wait 1)
+(expect {player0 gems_hit} 10)
+(expect {player0 gems_passed} 1)
+(quit)

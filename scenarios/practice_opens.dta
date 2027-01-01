@@ -11,6 +11,7 @@
 (wait_screen practice_selsong_screen)
 (wait 3)
 (press green)
+#include common/pick_part.dta
 (wait_screen practice_diff_screen)
 (wait 1)
 (press green)

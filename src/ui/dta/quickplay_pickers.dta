@@ -76,6 +76,10 @@
             )
          )
       )
+      ; With no loading screen, what any difficulty's song has loading
+      ; behind this (ui/loading.h), cast as it will play: song defaults
+      ; cast by the song, the same again as it starts.
+      (TRANSITION_COMPLETE_MSG {ghc_qp_cast} {ghc_song_ahead} kDataUnhandled)
       ; Straight to the song, with what the setup picked
       ; (quickplay_setup.dta).
       (SELECT_START_MSG {ghc_qp_play} kDataUnhandled)
@@ -116,6 +120,7 @@
       )
       (SELECT_START_MSG
          {$this set_difficulty $component 0}
+         {ghc_profile set_difficulty 0 {game get_difficulty 0}}
          {if {> {game get_num_players} 1} {$this set_difficulty $component 1}}
          kDataUnhandled
       )

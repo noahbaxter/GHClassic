@@ -1,5 +1,6 @@
 #include "gameplay/engine/no_autoplay.h"
 
+#include "content/preview_song.h"
 #include "hook.h"
 #include "ps2_runtime.h"
 
@@ -13,7 +14,8 @@ namespace gh2
         struct SetAutoplayTag;
         void onSetAutoplay(uint8_t *, R5900Context *ctx, PS2Runtime *)
         {
-            SET_GPR_U32(ctx, 5, 0u);
+            if (!preview_song::playing())
+                SET_GPR_U32(ctx, 5, 0u);
         }
     }
 

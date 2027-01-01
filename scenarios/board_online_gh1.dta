@@ -1,0 +1,14 @@
+; A run on the GH1 engine at 130% against a dev service (GHC_BOARD_URL, its
+; dev sign-in finished beforehand for the poll GHC_SIGNIN_POLL): the service
+; judges it and holds it on that engine's and speed's own board.
+#include common/board_online_signin.dta
+{note_engine set gh1}
+{song_speed set 130}
+{gamecfg set mode quickplay}
+{game set_song jessica}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+#include common/board_online_placed.dta
+(quit)

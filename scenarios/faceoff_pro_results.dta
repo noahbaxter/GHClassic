@@ -1,0 +1,44 @@
+; Pro Face-Off's newspaper: each player's difficulty and profile's name over
+; their own column,
+; and a save icon each for the boards, faked, player 1's a tick and player
+; 2's a cross.
+#include common/first_boot.dta
+(device guitar)
+(device guitar2)
+(press green guitar)
+(wait 0.5)
+{ui goto_screen multi_screen}
+(wait_screen multi_screen)
+(press start guitar2)
+(wait 0.5)
+{ghc_profile make 0 "Dichotic"}
+{ghc_profile make 1 "Reiko"}
+{gamecfg set mode multi_fo}
+{game set_num_players 2}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 1} set_difficulty medium}
+{{game get_player_config 0} set autoplay TRUE}
+{{game get_player_config 1} set autoplay TRUE}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(wait_until {> {taskmgr seconds} 15} 60)
+{beatmatch jump 190000}
+{game set_paused TRUE}
+(wait 0.5)
+{game set_paused FALSE}
+(wait_screen multi_compete_fo_screen 120)
+(record on newspaper)
+{ghc_board_fake wait gh2 0}
+{ghc_board_fake wait gh2 1}
+(wait 1.5)
+(shot spinning)
+{ghc_board_fake accepted none 0}
+(wait 1)
+{ghc_board_fake rejected none 1}
+(wait 1.5)
+(shot answered)
+(wait 3)
+(record off)
+(quit)

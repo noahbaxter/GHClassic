@@ -1,0 +1,31 @@
+; Lefty flipped from a song's pause menu is on the player's profile at once,
+; and not lost with a game closed there.
+#include common/first_boot.dta
+(device guitar)
+(press down guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set autoplay TRUE}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(wait 3)
+(press start guitar)
+(wait_screen pause_screen 20)
+(wait 1)
+{ui goto_screen pause_highway_screen}
+(wait_screen pause_highway_screen)
+(wait 1)
+(press down guitar)
+(wait 0.3)
+(press down guitar)
+(wait 0.3)
+(expect {pause_highway_panel focus_name} gm_p1.btn)
+(press green guitar)
+(wait 0.5)
+(expect {options get_lefty 0} 1)
+; Asked as one still right handed, it answers with its profile's.
+(expect {ghc_profile lefty 0 0} 1)
+(quit)

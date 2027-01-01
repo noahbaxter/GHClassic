@@ -15,7 +15,6 @@
 
 #include "gameplay/extended/guitar/gem_kinds.h"
 
-#include "gameplay/engine/note_engine.h"
 #include "gameplay/extended/guitar/sustain_hold.h"
 #include "guest.h"
 #include "guest/beatmatch.h"
@@ -26,6 +25,7 @@
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
 
+#include <algorithm>
 #include <memory>
 #include <utility>
 
@@ -51,6 +51,10 @@ namespace gh2::guitar
         std::shared_ptr<const Song> s_loading;
         std::map<uint32_t, int> s_difficultyOf; // by SongData gem list, AddMultiGem's track
         int s_endingDifficulty = -1;            // the gem OnGemEnd is adding's, -1 for none
+        // The preview's tap ranges (previewTaps), and its gems in them as
+        // taps, by difficulty and tick, kept for as long as asked after.
+        std::vector<std::pair<uint32_t, uint32_t>> s_tapRanges;
+        std::map<std::pair<int, uint32_t>, Gh2Gem> s_madeTaps;
 
         const Addresses *s_addresses = nullptr;
         uint8_t *s_rdram = nullptr;
@@ -137,16 +141,25 @@ namespace gh2::guitar
             if (gem->open)
                 info.setSlots(0u);
             // A sustain held past the next gem as long as the chart has it
-            // (gameplay/extended/guitar/sustain_hold.h), where the engine
-            // judging holds one that long: GH2's from 161 ticks (SongParser,
-            // 0x245ff8), GH1's from 121.
-            const uint32_t holds = noteEngine() == NoteEngine::kGh1 ? 121u : 161u;
-            if (gem->sustain >= holds)
+            // (gameplay/extended/guitar/sustain_hold.h).
+            if (gem->sustain > 0u)
             {
                 info.setMs(gem->sustainMs);
                 info.setTicks(static_cast<int32_t>(gem->sustain));
                 info.setNoSustain(false);
             }
+        }
+
+        // PlayerMatcher::Poll sends the message of the lane Hit (0x115c40)
+        // left at +0x48, while +0x4c counts down, from a table of five a
+        // player. An open's lane is -1, off the table's front for the first
+        // player: no message.
+        struct MatcherPollTag;
+        void onMatcherPoll(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
+        {
+            const uint32_t matcher = GPR_U32(ctx, 4);
+            if (load<int32_t>(rdram, matcher + 0x48u) < 0)
+                store<uint32_t>(rdram, matcher + 0x4cu, 0u);
         }
 
         // GameGemList::WillBeNoStrum(const MultiGemInfo &), 0x24d360, GH1's
@@ -163,7 +176,7 @@ namespace gh2::guitar
             }
             if (s_loading && s_loading->hopoThreshold)
                 guest::GameGemList(rdram, GPR_U32(ctx, 4)).setHopoThreshold(static_cast<int32_t>(*s_loading->hopoThreshold));
-            s_willBeNoStrum(rdram, ctx, runtime);
+            callOriginal(rdram, ctx, runtime, s_addresses->willBeNoStrum, s_willBeNoStrum);
             if (decided & kFlip)
                 SET_GPR_U32(ctx, 2, GPR_U32(ctx, 2) ^ 1u);
         }
@@ -173,6 +186,11 @@ namespace gh2::guitar
                  std::optional<uint32_t> hopoThreshold)
     {
         s_songs[midi] = std::make_shared<const Song>(Song{gems, hopoThreshold});
+    }
+
+    std::string loadingMidi()
+    {
+        return s_loadingMidi;
     }
 
     bool playingCustom()
@@ -187,10 +205,22 @@ namespace gh2::guitar
         const auto at = [&](int d) -> const Gh2Gem *
         {
             const auto it = s_loading->gems[d].find(tick);
+            if (it == s_loading->gems[d].end())
+                return nullptr;
+            const Gh2Gem &gem = it->second;
+            // The preview's tap run: any gem there a tap on the frets it was
+            // given.
+            if (std::any_of(s_tapRanges.begin(), s_tapRanges.end(),
+                            [&](const auto &range) { return tick >= range.first && tick < range.second; }))
+            {
+                Gh2Gem &made = s_madeTaps.try_emplace({d, tick}, gem).first->second;
+                made.frets = frets;
+                made.open = false;
+                made.tap = made.hopo = true;
+                return &made;
+            }
             // An open's frets are none once loaded (onAddMultiGem).
-            return it != s_loading->gems[d].end() && (it->second.open ? frets == 0u : it->second.frets == frets)
-                       ? &it->second
-                       : nullptr;
+            return (gem.open ? frets == 0u : gem.frets == frets) ? &gem : nullptr;
         };
         if (const auto known = s_difficultyOf.find(gemList(track)); known != s_difficultyOf.end())
             return at(known->second);
@@ -199,6 +229,8 @@ namespace gh2::guitar
                 return gem;
         return nullptr;
     }
+
+    void previewTaps(std::vector<std::pair<uint32_t, uint32_t>> ranges) { s_tapRanges = std::move(ranges); }
 
     bool isTap(uint32_t track, uint32_t tick, uint8_t frets)
     {
@@ -238,6 +270,7 @@ namespace gh2::guitar
         EntryHook<LoadTag>::install(runtime, addresses.songDataLoad, onLoad);
         EntryHook<OnGemEndTag>::install(runtime, addresses.songParserOnGemEnd, onGemEnd);
         EntryHook<AddMultiGemTag>::install(runtime, addresses.songDataAddMultiGem, onAddMultiGem);
+        EntryHook<MatcherPollTag>::install(runtime, addresses.playerMatcherPoll, onMatcherPoll);
         replaceKeeping(runtime, addresses.willBeNoStrum, &willBeNoStrum, s_willBeNoStrum);
     }
 }

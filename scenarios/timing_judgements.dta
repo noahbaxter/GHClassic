@@ -1,0 +1,27 @@
+; Judgement labels (ui/judgements.h): the live bot's hits, judged within a ms
+; or so, all judgement 1; sustains held or dropped; with the bot stopped the notes
+; left go by, each a miss.
+#include common/first_boot.dta
+(setting judgements true)
+(setting judgement_ms true)
+#include common/timing_start.dta
+(wait 3)
+(record on judgements)
+(wait 10)
+(record off)
+(wait 60)
+(expect {> {ghc_judgements count judgement_1} 100} 1)
+(expect {ghc_judgements count judgement_5} 0 0)
+(expect {ghc_judgements count judgement_miss} 0 0)
+(expect {> {+ {ghc_judgements count judgement_held} {ghc_judgements count judgement_dropped}} 0} 1)
+; Only notes with a sustain are held or dropped.
+(expect {< {+ {ghc_judgements count judgement_held} {ghc_judgements count judgement_dropped}} {/ {ghc_judgements count judgement_1} 2}} 1)
+{ghc_bot_live stop}
+; A sustain held as the bot stops is let go early, a real NG; a sustain
+; never hit is a MISS alone.
+(wait 1)
+{set $ng {ghc_judgements count judgement_dropped}}
+(wait 10)
+(expect {> {ghc_judgements count judgement_miss} 5} 1)
+(expect {== {ghc_judgements count judgement_dropped} $ng} 1)
+(quit)

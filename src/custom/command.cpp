@@ -53,7 +53,7 @@ namespace gh2::custom
         std::optional<save::Best> bestOf(const std::string &id, std::optional<int> profile, const std::string &controller)
         {
             for (const char *difficulty : {"expert", "hard", "medium", "easy"})
-                if (const auto best = save::keptBest(save::playedKey(id, difficulty, "guitar", controller), profile))
+                if (const auto best = save::localBest(save::playedKey(id, difficulty, "guitar", controller), profile))
                     return best;
             return std::nullopt;
         }
@@ -77,10 +77,26 @@ namespace gh2::custom
             {
                 if (call.size() > 2)
                 {
-                    setInstrument(call.symbol(2) == "bass" ? Part::Bass : Part::Guitar);
+                    setInstrument(instrumentNamed(call.symbol(2)));
                     keepListing();
                 }
                 return call.word(instrumentName());
+            }
+            if (op == "play")
+            {
+                play(instrumentNamed(call.size() > 2 ? call.symbol(2) : listedName()));
+                return call.word(instrumentName());
+            }
+            if (op == "leads")
+            {
+                listLeads(call.number(2) != 0.0f);
+                return {};
+            }
+            if (op == "listed")
+            {
+                if (call.size() > 2)
+                    return {catalog().any(call.symbol(2)) ? 1u : 0u, script::kInt};
+                return call.word(listedName());
             }
             if (op == "sort")
             {
@@ -92,7 +108,7 @@ namespace gh2::custom
                     const auto sort = to.rfind(prefix, 0u) == 0u ? sortNamed(to.substr(prefix.size())) : std::nullopt;
                     if (!sort || *sort == catalog().sort())
                         return {0u, script::kInt};
-                    catalog().sortBy(*sort, instrumentName());
+                    sortBy(*sort);
                     keepListing();
                     return {1u, script::kInt};
                 }
@@ -139,12 +155,7 @@ namespace gh2::custom
             if (op == "ready")
                 return {song && stemsReady(*song) ? 1u : 0u, script::kInt};
             if (op == "stem")
-                return {song && std::any_of(song->stems.begin(), song->stems.end(),
-                                            [&](const std::string &file)
-                                            { return partStem(file, playedStem(played(*song))); })
-                            ? 1u
-                            : 0u,
-                        script::kInt};
+                return {song && ownStem(*song) ? 1u : 0u, script::kInt};
             if (op == "level")
             {
                 const auto at = song ? level(*song, call.symbol(3)) : std::nullopt;
@@ -184,7 +195,7 @@ namespace gh2::custom
                 return {static_cast<uint32_t>(std::clamp(wanted, 0, 3)), script::kInt};
             }
             std::cerr << "[custom] usage: {custom ours|has|nearest|base|tag|length|best|art|ready|level|track <song> ...}, "
-                      << "{custom instrument [guitar|bass]}, {custom sort [sort_<name>]}, "
+                      << "{custom instrument|play [guitar|bass|rhythm]}, {custom listed [<instrument>]}, {custom sort [sort_<name>]}, "
                       << "{custom scan [<seen> <expected>]}, {custom section <n>}" << std::endl;
             return {};
         }

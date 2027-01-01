@@ -15,7 +15,7 @@
 //                                    list or the main menu shows again)
 //   {quickplay pick <what> [<value>]}  quickplay's last pick of that (outfit,
 //                                    guitar, skin, venue, venue_game), kept
-//                                    for the session through switches of menus
+//                                    from run to run in state.ini
 //   {quickplay picked <what>}        TRUE once one has been picked
 //   {quickplay look <character> [<outfit>]}  the outfit last looked at on
 //                                    that character in quickplay's picker

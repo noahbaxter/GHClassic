@@ -1,0 +1,51 @@
+; Retail GH1's 500 ms rule (.planning/note-engine/gh1-retail-behaviour.md): a
+; miss whose gem is more than 500 ms ahead is charged to the gem before it,
+; so a strum in the gap before a star phrase does not lose the phrase. Killer
+; Queen on expert, the phrases and strums the retail game was played with
+; under PCSX2 (gh1test.py penalize500): a strum on no fret 600, 400, 520 and
+; 480 ms before a phrase's first gem, with the gem before it a second or more
+; back and outside any phrase. Every gem is played on time; each phrase's star
+; power state is printed after its last gem (3 won, 1 lost).
+(needs gh1)
+#include common/first_boot.dta
+{note_engine set gh1}
+{gamecfg set mode quickplay}
+{quickplay song_defaults 0}
+{{game get_player_config 0} set_difficulty expert}
+{game set_song killerqueen}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+{player0 set_crowd_rating_active FALSE}
+
+{ghc_play play 60 20}
+{ghc_play release {+ {ghc_play gem 79 ms} 150}}
+{ghc_play strum_at {- {ghc_play gem 80 ms} 600} 0}
+{ghc_play play 80 179}
+{ghc_play release {+ {ghc_play gem 258 ms} 150}}
+{ghc_play strum_at {- {ghc_play gem 259 ms} 400} 0}
+{ghc_play play 259 43}
+{ghc_play release {+ {ghc_play gem 301 ms} 150}}
+{ghc_play strum_at {- {ghc_play gem 302 ms} 520} 0}
+{ghc_play play 302 10}
+{ghc_play release {+ {ghc_play gem 311 ms} 150}}
+{ghc_play strum_at {- {ghc_play gem 312 ms} 480} 0}
+{ghc_play play 312 5}
+
+; Retail: 600 and 520 ms ahead (509 as the frame took it) the miss goes to
+; star power as the gem before, and the phrase is won; 400 and 480 (477) it
+; goes as the phrase's first gem, and the phrase is lost.
+(wait_until {> {ghc_play now} {+ {ghc_play gem 84 ms} 250}} 200)
+(print phrase80 {ghc_play star state} {ghc_play star energy})
+(expect {ghc_play star state} 3)
+(wait_until {> {ghc_play now} {+ {ghc_play gem 265 ms} 250}} 200)
+(print phrase259 {ghc_play star state} {ghc_play star energy})
+(expect {ghc_play star state} 1)
+(wait_until {> {ghc_play now} {+ {ghc_play gem 307 ms} 250}} 200)
+(print phrase302 {ghc_play star state} {ghc_play star energy})
+(expect {ghc_play star state} 3)
+(wait_until {> {ghc_play now} {+ {ghc_play gem 313 ms} 250}} 200)
+(print phrase312 {ghc_play star state} {ghc_play star energy})
+(expect {ghc_play star state} 1)
+(quit)

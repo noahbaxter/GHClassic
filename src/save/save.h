@@ -43,6 +43,9 @@ namespace gh2::save
 
     // Read and write `path` in place of the user data directory's save.bin.
     void usePath(const std::string &path);
+    // `file` beside save.bin, or beside --save's file, so a test run keeps
+    // its own.
+    std::string besideSave(const std::string &file);
     // Saves succeed without writing the save file or a card: the run leaves
     // the player's save as it found it.
     void keepInMemory();
@@ -68,18 +71,20 @@ namespace gh2::save
     // 0x131ee0) does not ask. Bonus songs too. GH Classic's own, as
     // fc.<song> in the band's section for the difficulty, which the game's
     // save keeps for it unread, and quickplay's (keepQuickplayFullCombo).
+    // Guitar's alone, as a career is.
     std::array<std::set<std::string>, 4> fullComboSongs(const std::string &game, int slot,
                                                         std::optional<NoteEngine> engine = std::nullopt);
     // A full combo on `song` by band `slot` (from 0) on `difficulty` (easy
     // 0), in the career being played under the engine judging.
     void keepFullCombo(int slot, int difficulty, const std::string &song);
     // One in quickplay, which has no band: fc.<song> in [quickplay <game>
-    // <difficulty>], the song's own game under the engine judging. Counted
-    // with every band's (fullComboSongs, hasFullCombo).
-    void keepQuickplayFullCombo(int difficulty, const std::string &song);
-    // Whether `song` has been full combo'd on `difficulty` under the engine
-    // judging: by any band in its game's career, or in quickplay.
-    bool hasFullCombo(const std::string &song, int difficulty);
+    // <difficulty>], the song's own game under the engine judging, or
+    // [quickplay <game>+<part> <difficulty>] on another part than guitar.
+    // Counted with every band's (fullComboSongs, hasFullCombo).
+    void keepQuickplayFullCombo(int difficulty, const std::string &song, const std::string &part);
+    // Whether `song`'s `part` has been full combo'd on `difficulty` under
+    // the engine judging: by any band in its game's career, or in quickplay.
+    bool hasFullCombo(const std::string &song, int difficulty, const std::string &part = "guitar");
     std::set<std::string> unlockedSongs(const std::string &game);
     // Whether any band has unlocked that item, of any kind, in `game`'s
     // career under any engine: an outfit or guitar bought.
@@ -121,10 +126,14 @@ namespace gh2::save
 
     // Every song's best (save/best.h), as profile `profile` (from 0) keeps
     // it, in solo or a multiplayer mode (bestSection). A best kept is the
-    // better of it and the one there. A guest keeps none.
+    // better of it and the one there. Guests' go in [best], the computer's,
+    // and a guest has none of their own.
     std::optional<Best> keptBest(const std::string &key, std::optional<int> profile, const std::string &mode = "");
     void keepBest(const std::string &key, std::optional<int> profile, const Best &best, const std::string &mode = "");
-    // Whether any profile has full combo'd `song` (as playedKey takes it)
+    // What the song lists show: `profile`'s own solo best, or with none the
+    // best of everyone's here, guests' too. Every start begins signed out.
+    std::optional<Best> localBest(const std::string &key, std::optional<int> profile);
+    // Whether anyone here has full combo'd `song` (as playedKey takes it)
     // on `difficulty`, on either controller.
     bool anyFullCombo(const std::string &song, const std::string &difficulty);
     // The game a song is from, as addScoreSongs named it; the career's own

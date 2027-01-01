@@ -17,6 +17,21 @@ namespace gh2::update
     {
         constexpr const char *kReleases = "https://api.github.com/repos/noahbaxter/GHClassic/releases?per_page=50";
         constexpr const char *kPage = "https://github.com/noahbaxter/GHClassic/releases/tag/";
+        // A release's file, which GitHub sends on to its CDN.
+        constexpr const char *kFile = "https://github.com/noahbaxter/GHClassic/releases/download/";
+
+        // This build's file in release `tag`, named as tools/ghc.py release names it.
+        std::string file(const std::string &tag)
+        {
+            const std::string name = build::kExperimental ? "GHClassic-experimental" : "GHClassic";
+#if defined(__APPLE__)
+            return name + "-macos-arm64-" + tag + ".dmg";
+#elif defined(_WIN32)
+            return name + "-windows-x64-" + tag + ".zip";
+#else
+            return name + "-linux-x64-" + tag + ".zip";
+#endif
+        }
 
         // What curl prints for the address, or nothing.
         std::string fetch(const char *url)
@@ -59,15 +74,16 @@ namespace gh2::update
         const char *name = build::kExperimental ? "GH Classic Experimental" : "GH Classic";
         const std::string message = std::string(name) + " " + newest + " is out. You have " + build::kVersion + ".";
         const SDL_MessageBoxButtonData buttons[] = {
-            {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Not now"},
+            {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Ignore"},
             {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Download"},
+            {0, 2, "GitHub"},
         };
         const SDL_MessageBoxData box = {SDL_MESSAGEBOX_INFORMATION, nullptr, "Update available", message.c_str(),
-                                        2, buttons, nullptr};
+                                        3, buttons, nullptr};
         int chosen = 0;
-        if (!SDL_ShowMessageBox(&box, &chosen) || chosen != 1)
+        if (!SDL_ShowMessageBox(&box, &chosen) || chosen == 0)
             return false;
-        SDL_OpenURL((kPage + newest).c_str());
+        SDL_OpenURL((chosen == 1 ? kFile + newest + "/" + file(newest) : kPage + newest).c_str());
         return true;
     }
 }

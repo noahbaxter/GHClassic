@@ -19,6 +19,22 @@ namespace gh2
     // How far down a scripted run holds the whammy, 0 to 1 (0 lets go).
     void setScriptedWhammy(float down);
 
+    // Song ms a bit changed at, if the port's last read gave that change, else
+    // NaN. Fixed at the read, so a replay can store it. Game thread.
+    float changedMs(int port, uint16_t bit);
+
+    // The song clock's ms (the latency shift in) a bit changed at in the
+    // port's last read, else NaN. A replaying run gives the log's.
+    float pressMs(int port, uint16_t bit);
+
+    // The song clock's ms no press on `bits` still to be read comes before,
+    // where that is earlier than the frame's `now`, else NaN. Game thread. A
+    // replaying run gives the log's, for the frame's calls before its read.
+    float pressesKnownMs(int port, uint16_t bits, float now);
+
+    // Every seat's buttons held now, a scripted run's too.
+    uint16_t buttonsDown();
+
     // The bit for an action by its name (host/bindings.h), or for up, down,
     // left or right; 0 for anything else.
     uint16_t padButton(const std::string &name);

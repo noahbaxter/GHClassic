@@ -1,0 +1,29 @@
+; GH1's cash letter after a song: the scene's own seven deductions, each a
+; fixed share of a gross the band's cut is 5% of (GH1's endgame.dta), none
+; of GH2's jokes over them.
+(needs gh1)
+#include common/first_boot.dta
+{set $pick gh1}
+#include common/career_start.dta
+(press green)
+(wait_screen sel_venue_screen 40)
+(wait 1)
+(press green)
+(wait_screen sel_song_screen)
+(wait 2)
+{set $index 0}
+#include common/career_song.dta
+(wait 5)
+{player0 win 4}
+(wait_screen endgame_screen 400)
+(wait 2)
+(press green)
+(wait_screen cashaward_screen)
+(wait 2)
+; A label's text can't be read back, so the shot shows the amounts.
+(expect {{cashaward_panel find ca_blurb6.lbl} showing} 1)
+(expect {{cashaward_panel find ca_num6.lbl} showing} 1)
+(expect {{cashaward_panel find ca_blurb7.lbl} showing} 1)
+(expect {{cashaward_panel find ca_num7.lbl} showing} 1)
+(shot letter)
+(quit)

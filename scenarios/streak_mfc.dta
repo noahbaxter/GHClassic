@@ -1,0 +1,37 @@
+; The streak counter's colours down the tiers, with judgements on: every hit
+; judgement 1 (the scripted player's) a rainbow; a judgement 2, pearl; a 3,
+; gold; a real miss, back to white. The counter shown from a streak of 10
+; here, so the story fits one clip.
+#include common/first_boot.dta
+(setting judgements true)
+{set $streak_counter_from 10}
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+; Forty gems, ten left to pass by, then more.
+{ghc_play play 0 40}
+{ghc_play play 50 60}
+(wait_until {>= {player0 current_streak} 12} 120)
+(expect {streak_counter_fc 0} 3)
+(record on tiers)
+(shot mfc_rainbow)
+(wait_until {>= {player0 current_streak} 18} 60)
+{ghc_judgements show judgement_2 27}
+(wait 0.5)
+(expect {streak_counter_fc 0} 2)
+(shot pfc_pearl)
+(wait_until {>= {player0 current_streak} 28} 60)
+{ghc_judgements show judgement_3 -43}
+(wait 0.5)
+(expect {streak_counter_fc 0} 1)
+(shot fc_gold)
+(wait_until {== {player0 current_streak} 0} 60)
+(wait_until {>= {player0 current_streak} 14} 120)
+(expect {streak_counter_fc 0} 0)
+(shot broken_white)
+(record off)
+(quit)

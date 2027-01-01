@@ -1,5 +1,56 @@
 # Changelog
 
+## v0.10
+
+### New
+- Online leaderboards are here!
+  - Sign in with a Discord account to submit your runs from career, quickplay and Pro Face-Off. This is found in the profile->leaderboards options menu, accessed by pressing select when not in a song
+  - Watch as your rank rises while you play (Quickplay only)
+  - Supports all official game sets, plus any customs you throw in
+  - Runs are deemed invalid if you pause, lose connection, or the game stutters mid-song. The server will also reject runs it suspects of modifying the client to ensure a fair experience
+  - **Don't cheat or name yourself something offensive or I WILL ban you!**
+- Parts are now directly selectable in quickplay and practice (more to come)
+- The customs setlist can now be text searched by title, artist or album
+- Judgements (optional for the sweaties)
+  - Every note hit gets rated by your precision against the exact timing, with some fun DDR inspired popups
+- Player profiles have been revamped
+  - Leaderboard settings to change how ladders appear in game
+  - Highway settings now include color profiles, star power effects, note appearance, and more
+  - HUD settings in case you prefer a more stock experience
+  - Highway and HUD settings are synced when signed in, and the client downloads any scores and FCs from the server
+- No fail has been expanded to offer FC Only mode, where a single miss or overstrum ends your run (for the masochists out there)
+- In Pro Face-Off players can now choose their own difficulties
+- Custom songs now show your best percent or a crown in the song list
+- Added optional Discord RPC status that shares the song you're playing
+- Band and profile name inputs can now be typed directly if you prefer
+- Added RecompLauncher support (thanks @leinrohj)
+
+### Changes
+- Hit detection has been majorly reworked to judge inputs based on real-time rather than frame-time, so control inputs are now consistently read every 1ms no matter your framerate
+  - This removes an average delay of about 8 ms at 60 fps, but likely requires recalibrating
+  - Should fix an issue where during frame stutters notes that should hit would instead miss
+- Removed all loading screens, but feel free to set loading to authentic if you miss them <3
+- The GH1 note engine now fully matches retail behaviour rather than the debug build it was originally referenced from
+- Quickplay now remembers your previous picks for character, guitar, venue, and difficulty (thanks @AlvaroUrtubia)
+- Hitting every note in a chart now guarantees five stars
+- The streak counter is now gold to indicate an FC run. With judgements on, it turns pearl for PFC, or rainbow for an MFC
+- Mute on miss can now be set to only apply to songs with stems, since muting without stems completely drops the entire song audio
+- The client now reopens at the size and position it was closed at
+- Settings have been regrouped and shuffled a bit
+- The update prompt can now download new builds directly
+
+### Bugs
+- The game would freeze when a drive was slow to respond (this has been a common issue)
+- Strums after the final note in a chart could overstrum an FC
+- Whammying on SP phrases while activated didn't add any star power (thanks @AlvaroUrtubia)
+- GH1's Cash Award letter showed GH2's fees instead of its own (fixed by @anpage)
+- Chords on gamepad could count as a miss with the GH1 note engine
+- Very long charts would fail to load
+- Some menu lists would fail to wrap around from top to bottom
+- Tap rope could appear on the wrong player's highway in Face-Off modes
+- A full disk could corrupt your old save
+- 1s were missing from the high score screen fonts
+
 ## v0.9.2
 
 ### New

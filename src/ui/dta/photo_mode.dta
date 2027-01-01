@@ -1,4 +1,4 @@
-; Photo mode, the pause menu's row under Settings (game_settings.dta): the
+; Photo mode, the pause menu's row under Settings (pause_menu.dta): the
 ; paused song with no track or HUD over it, the help bar at the bottom and
 ; the venue's cameras listed at the right while they are stepped through.
 ;

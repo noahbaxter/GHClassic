@@ -1,0 +1,56 @@
+; A song of $mode under $look, paused by $who, and every page from there. A
+; career's screens are its own campaign's; outside one, in_song_ui's pick,
+; taken up as the next venue's game is set.
+{campaigns switch $look}
+(wait 2)
+{quickplay in_song_ui $look}
+{campaigns venues_from {if_else {== $mode career} $look gh2}}
+{game set_venue battle}
+{gamecfg set mode $mode}
+{game set_num_players {if_else {== $mode multi_vs} 2 1}}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{{game get_player_config 1} set autoplay TRUE}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+; At one place in the song, however long it took to load.
+(wait_until {> {taskmgr seconds} 4} 60)
+(press start $who)
+(wait_screen pause_screen 20)
+(wait 1.5)
+(shot {sprint $group "-pause-" $look})
+{ui goto_screen pause_settings_screen}
+(wait_screen pause_settings_screen)
+(wait 1.5)
+(shot {sprint $group "-settings-" $look})
+{ui goto_screen pause_audio_settings_screen}
+(wait_screen pause_audio_settings_screen)
+(wait 1.5)
+(shot {sprint $group "-audio-" $look})
+{ui goto_screen pause_video_settings_screen}
+(wait_screen pause_video_settings_screen)
+(wait 1.5)
+(shot {sprint $group "-video-" $look})
+{set $ghc_hud_seat {if_else {== $who guitar2} 1 0}}
+{ui goto_screen pause_hud_screen}
+(wait_screen pause_hud_screen)
+(wait 1.5)
+(shot {sprint $group "-hud-" $look})
+{ui goto_screen pause_highway_screen}
+(wait_screen pause_highway_screen)
+(wait 1.5)
+(shot {sprint $group "-highway-" $look})
+{ui goto_screen ghc_pause_controllers_screen}
+(wait_screen ghc_pause_controllers_screen)
+(wait 1.5)
+(shot {sprint $group "-controllers-" $look})
+{lag_panel set from_panel pause_settings_panel}
+{ui goto_screen pause_lag_screen}
+(wait_screen pause_lag_screen)
+(wait 1.5)
+(shot {sprint $group "-lag-" $look})
+{meta_loading_nosave_goto main_screen}
+(wait_screen main_screen 60)
+(wait 1.5)

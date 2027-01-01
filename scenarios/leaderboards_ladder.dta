@@ -1,0 +1,17 @@
+; In a song while signed in: the ladder climbing on autoplay, and a pause
+; mid-song voiding the run.
+#include common/first_boot.dta
+#include common/board_autoplay.dta
+(wait_until {>= {player0 current_streak} 5} 120)
+(shot 16_ladder_early)
+(wait_until {>= {player0 score} 24000} 180)
+(shot 17_ladder_climbed)
+(press start)
+(wait_screen pause_screen 20)
+(wait 0.5)
+(press start)
+(wait_screen game_screen 20)
+(wait 1.5)
+(expect {run_overlay voided} 1)
+(shot 18_run_void)
+(quit)

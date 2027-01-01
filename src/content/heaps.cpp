@@ -19,11 +19,19 @@ namespace gh2
     {
         // libc's ceiling is the runtime arena's base, 111 MB of 128; the
         // executable and libc's other blocks need the rest. The pool is the
-        // disc's.
+        // disc's. A 64 MB judge build (CMakeLists' GHC_EE_RAM_MB) has 55 MB
+        // below the arena, so it gets less, still beyond the disc's.
+#if PS2X_EE_RAM_MB >= 128
         constexpr char kMem[] =
             "(heaps (main (size 56000000)) (rnd (size 28000000) (handle TRUE)))"
             " (pool (big_hunk 3100000) (small_hunk 50000))"
             " (ps2_clamp_32 FALSE)";
+#else
+        constexpr char kMem[] =
+            "(heaps (main (size 32000000)) (rnd (size 12000000) (handle TRUE)))"
+            " (pool (big_hunk 3100000) (small_hunk 50000))"
+            " (ps2_clamp_32 FALSE)";
+#endif
     }
 
     void installHeaps()

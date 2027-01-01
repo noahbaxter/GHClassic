@@ -1,0 +1,37 @@
+; The high score wall's part sticker (highscore_panel.dta) in GH1's scene
+; and the 80s', as in GH2's.
+(needs gh1 gh80s)
+#include common/first_boot.dta
+{gamecfg set mode quickplay}
+{{game get_player_config 0} set_difficulty expert}
+{custom instrument bass}
+{campaigns switch gh1}
+(wait 2)
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+{gamecfg set mode quickplay}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 2)
+{game set_song shoutatthedevil}
+{ghc_scores_panel open}
+(wait 1)
+(expect {{ghc_scores_panel find hs_sticker.mesh} get showing} 1)
+(shot gh1)
+{ghc_scores_panel shut}
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+{campaigns switch gh80s}
+(wait 2)
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+{gamecfg set mode quickplay}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen)
+(wait 2)
+{game set_song shoutatthedevil}
+{ghc_scores_panel open}
+(wait 1)
+(expect {{ghc_scores_panel find hs_sticker.mesh} get showing} 1)
+(shot gh80s)
+(quit)

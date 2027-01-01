@@ -10,7 +10,6 @@
 #include "guest.h"
 #include "hook.h"
 #include "script.h"
-#include "settings/latency.h"
 #include "settings/settings.h"
 #include "synth/adpcm.h"
 #include "synth/synth.h"
@@ -281,7 +280,6 @@ namespace gh2::song_speed
             s_playing = s_percent;
             if (s_percent != 100)
                 runtime->callGuestFunction(rdram, ctx, s_addresses->beatMatchSetPracticeSpeed, {beatMatch});
-            pushSyncOffset(rdram, ctx, runtime);
             ctx->pc = returnTo;
         }
 
@@ -294,7 +292,6 @@ namespace gh2::song_speed
             runtime->callGuestFunction(rdram, ctx, s_addresses->beatMatchSetPracticeSpeed, {s_beatMatch});
             *ctx = saved;
             s_playing = s_percent;
-            pushSyncOffset(rdram, ctx, runtime);
         }
 
         // BeatMatch::SetPracticeSpeed(float) at our speed, the audio being
@@ -338,7 +335,7 @@ namespace gh2::song_speed
         }
 
         // BeatMatch reads its song's audio at the speed, practice's with
-        // the played part alone (ghc_practice_solo, ui/dta/game_settings.dta),
+        // the played part alone (ghc_practice_solo, ui/dta/practice_mode.dta),
         // and leaves the song as it was for the menus' previews. Only
         // quickplay, practice and multiplayer play at a speed: a career or
         // tutorial song reached past the menus that set it plays at 100%.

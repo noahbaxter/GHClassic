@@ -1,0 +1,54 @@
+; A disc song's board opens on the part INSTRUMENT picks: its bass or its
+; rhythm, whichever it has, guitar for one with neither. Offline, over the
+; stand-ins.
+#include common/first_boot.dta
+{gamecfg set mode quickplay}
+{{game get_player_config 0} set_difficulty expert}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen 30)
+(wait 2)
+{custom instrument bass}
+{game set_song shoutatthedevil}
+{ghc_board_open}
+(wait_screen leaderboards_screen 30)
+(wait_until {leaderboards read_done} 10)
+(wait 0.5)
+(expect {leaderboards label part_name} BASS)
+(shot bass)
+{leaderboards cycle board_part}
+(expect {leaderboards label part_name} GUITAR)
+{leaderboards cycle board_part}
+(expect {leaderboards label part_name} BASS)
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen 30)
+(wait 1)
+{game set_song mother}
+{ghc_board_open}
+(wait_screen leaderboards_screen 30)
+(wait_until {leaderboards read_done} 10)
+(wait 0.5)
+(expect {leaderboards label part_name} RHYTHM)
+(shot rhythm)
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen 30)
+(wait 1)
+{custom instrument guitar}
+{game set_song mother}
+{ghc_board_open}
+(wait_screen leaderboards_screen 30)
+(expect {leaderboards label part_name} GUITAR)
+{leaderboards cycle board_part}
+(expect {leaderboards label part_name} RHYTHM)
+; As many parts as a song has, whatever they are called.
+{leaderboards reset mother expert "guitar bass drums keys vocals" drums}
+(expect {leaderboards label part_name} DRUMS)
+{leaderboards cycle board_part}
+(expect {leaderboards label part_name} KEYS)
+{leaderboards cycle board_part}
+{leaderboards cycle board_part}
+(expect {leaderboards label part_name} GUITAR)
+; In a career a song is always its guitar.
+{custom instrument bass}
+{gamecfg set mode career}
+(expect {ghc_board_playing} guitar)
+(quit)

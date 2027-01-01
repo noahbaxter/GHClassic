@@ -1,0 +1,140 @@
+; The board from quick play's Start menu, by the buttons a player has: the
+; list always in focus, green to its top and back to your row, failed runs,
+; yellow's OPTIONS menu and what it sets on the scrap, an empty board, and a
+; long title on the song's card.
+#include common/first_boot.dta
+{gamecfg set mode quickplay}
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen 30)
+(wait 2)
+{ghc_board_open}
+(wait_until {== {ui current_screen} leaderboards_screen} 30)
+(wait_until {leaderboards read_done} 10)
+(wait 0.8)
+(expect {leaderboards_panel focus_name} leaderboard.lst)
+; The whole board is in the list, the selection on your row.
+(expect {{leaderboards_panel find leaderboard.lst} selected_pos} {leaderboards user_index})
+; The card's artist only ever narrowed to fit, a short one not widened (1).
+(expect {{leaderboards_panel find careerscore.lbl} get fit_text} 2)
+(shot 01_board)
+; Up it, then to the top.
+(press up)
+(wait 0.3)
+(expect {{leaderboards_panel find leaderboard.lst} selected_pos} {- {leaderboards user_index} 1})
+(press green)
+(wait 0.4)
+(expect {leaderboards_panel focus_name} leaderboard.lst)
+(expect {{leaderboards_panel find leaderboard.lst} selected_pos} 0)
+(shot 05_top)
+; Far enough down that your row shows with the highlighter on another.
+{{leaderboards_panel find leaderboard.lst} set_selected 4}
+(wait 0.4)
+(shot 05b_your_row_unselected)
+{{leaderboards_panel find leaderboard.lst} set_selected {- {leaderboards size} 1}}
+(wait 0.6)
+(shot 06_failed_runs)
+(press green)
+(wait 0.4)
+(expect {{leaderboards_panel find leaderboard.lst} selected_pos} {leaderboards user_index})
+; OPTIONS, yellow's: the highlighter onto the scrap, the instrument first, on
+; and back.
+(press yellow)
+(wait 0.5)
+(expect {leaderboards_panel get line} 0)
+(shot 08_options_menu)
+(press green)
+(wait 0.15)
+(expect {leaderboards read_done} 0)
+(shot 02_loading)
+(wait_until {leaderboards read_done} 10)
+(wait 0.4)
+(shot 03_other_part)
+(press green)
+(wait_until {leaderboards read_done} 10)
+; Down past the engine to what it was played on: round all three to every one
+; together, each row with its own.
+(press down)
+(wait 0.2)
+(expect {leaderboards_panel get line} 1)
+(press down)
+(wait 0.2)
+(expect {leaderboards_panel get line} 2)
+{set $was {leaderboards controller}}
+(expect {leaderboards row_controller 0} "")
+(press green)
+(wait_until {leaderboards read_done} 10)
+(expect {!= {leaderboards controller} $was} 1)
+(press green)
+(wait_until {leaderboards read_done} 10)
+{while {!= {leaderboards controller} guitar} {leaderboards cycle board_controller}}
+{leaderboards_panel option_changed}
+(wait_until {leaderboards read_done} 10)
+(wait 0.4)
+(shot 09a_guitar)
+{while {!= {leaderboards controller} all} {leaderboards cycle board_controller}}
+{leaderboards_panel option_changed}
+(wait_until {leaderboards read_done} 10)
+(wait 0.4)
+(expect {!= {leaderboards row_controller 0} ""} 1)
+(shot 09_every_controller)
+; Speed: the ones with runs alone, round to full speed.
+(press down)
+(press green)
+(expect {leaderboards speed} 125)
+(wait_until {leaderboards read_done} 10)
+; Failed runs off, their red rows gone, and round to the top line.
+(press down)
+(press green)
+(wait_until {leaderboards read_done} 10)
+(wait 0.4)
+(expect {leaderboards shows_failed} 0)
+(shot 10b_no_failed_runs)
+(press green)
+(wait_until {leaderboards read_done} 10)
+(expect {leaderboards shows_failed} 1)
+(press down)
+(wait 0.2)
+(expect {leaderboards_panel get line} 0)
+; Red is back to the list, not off the board.
+(press red)
+(wait 0.5)
+(expect {leaderboards_panel get line} -1)
+(expect {== {ui current_screen} leaderboards_screen} 1)
+(shot 10_speed_125)
+{leaderboards cycle board_speed}
+(expect {leaderboards speed} 100)
+(press red)
+(wait_screen qp_selsong_screen 30)
+(wait 0.5)
+; At 150, a board nobody is on yet.
+{song_speed set 150}
+{ghc_board_open}
+(wait_until {== {ui current_screen} leaderboards_screen} 30)
+(wait_until {leaderboards read_done} 10)
+(wait 0.8)
+(expect {leaderboards size} 0)
+(shot 11_empty)
+(press red)
+(wait_screen qp_selsong_screen 30)
+(wait 0.5)
+; A long title, back at 100%.
+{song_speed set 100}
+{game set_song_index 4}
+{ghc_board_open}
+(wait_until {== {ui current_screen} leaderboards_screen} 30)
+(wait_until {leaderboards read_done} 10)
+(wait 0.8)
+(expect {leaderboards speed} 100)
+(shot 12_long_title)
+; The other engine's ring.
+{leaderboards cycle board_engine}
+{leaderboards_panel option_changed}
+(wait_until {leaderboards read_done} 10)
+(wait 0.4)
+(shot 12b_gh1_engine)
+{leaderboards cycle board_engine}
+{leaderboards_panel option_changed}
+(wait_until {leaderboards read_done} 10)
+(press red)
+(wait_screen qp_selsong_screen 30)
+(quit)

@@ -1,0 +1,36 @@
+; Signing in from the question a new profile is asked (signin_question.dta):
+; signed in, it goes on by itself, and quickplay's hub says as whom. Against a
+; dev service (GHC_BOARD_URL) whose dev sign-in was finished beforehand for the
+; poll GHC_SIGNIN_POLL. The one after the service signs a player out is in
+; board_online_signed_out.dta.
+#include common/first_boot.dta
+(device guitar)
+(press down guitar)
+(wait 0.5)
+{ghc_profile make 0 "Alpha"}
+{ui goto_screen {ghc_signin_then main_screen}}
+(wait_screen ghc_signin_screen 10)
+(wait 1)
+(press up guitar)
+(wait 0.3)
+(press green guitar)
+(wait_screen main_screen 300)
+(wait 1)
+(expect {ghc_profile signed_in 0} 1)
+(expect {ghc_profile signin_ask 0} 0)
+{main_panel set_focus {main_panel find main_quickspin.btn}}
+(wait 0.2)
+(press green guitar)
+(wait_screen ghc_qp_setup_screen 10)
+(wait 2)
+(expect {ghc_players_panel get drawn} {sprint "000" {ghc_profile name 0} "|1||0"})
+(expect {{ghc_players_panel find seat_light0_left.mesh} showing} 1)
+(shot hub_signed_in)
+{ui goto_screen qp_selsong_screen}
+(wait_screen qp_selsong_screen 10)
+(wait 2)
+(press start guitar)
+(wait 0.6)
+(expect {ghc_qp_option_text scores} "LEADERBOARD")
+(shot options)
+(quit)

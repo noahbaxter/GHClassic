@@ -1,0 +1,91 @@
+; The ladder's rows on the pause menu's HUD page: LADDER and PIN MY BEST in a
+; quickplay song signed in, each changing the song's ladder at once; signed
+; out the page is its other three.
+#include common/first_boot.dta
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{leaderboards stand_in_percent 25}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {player0 score} 0} 60)
+(press start)
+(wait_screen pause_screen 20)
+(wait 1)
+{ui goto_screen pause_settings_screen}
+(wait_screen pause_settings_screen 10)
+(wait 1)
+{pause_settings_panel set_focus {pause_settings_panel find ghc_hud.btn}}
+(press green)
+(wait_screen pause_hud_screen 10)
+(wait 1)
+(expect {size {pause_hud_panel get rows}} 3)
+(shot signed_out)
+; Up from the first is the last.
+(press up)
+(wait 0.3)
+(expect {pause_hud_panel focus_name} hud_ms.btn)
+(press red)
+(wait_screen pause_settings_screen 10)
+(wait 1)
+; Signed in from here, before the song is taken up again: its next page.
+{run_overlay on}
+{pause_settings_panel set_focus {pause_settings_panel find ghc_hud.btn}}
+(press green)
+(wait_screen pause_hud_screen 10)
+(wait 1)
+(expect {size {pause_hud_panel get rows}} 5)
+(shot signed_in)
+(press red)
+(wait_screen pause_settings_screen 10)
+(wait 1)
+
+; A song signed in from its start, the ladder up.
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {player0 score} 5000} 180)
+(expect {video ladder} 2)
+(expect {{hud find ro_name8.lbl} showing} 1)
+(press start)
+(wait_screen pause_screen 20)
+(wait 1)
+{ui goto_screen pause_settings_screen}
+(wait_screen pause_settings_screen 10)
+(wait 1)
+{pause_settings_panel set_focus {pause_settings_panel find ghc_hud.btn}}
+(press green)
+(wait_screen pause_hud_screen 10)
+(wait 1)
+; Up from the first to the last, PIN MY BEST: green turns it over.
+(press up)
+(wait 0.3)
+(expect {pause_hud_panel focus_name} hud_pin.btn)
+{set $pin {video ladder_pin_best}}
+(press green)
+(wait 0.3)
+(expect {== {video ladder_pin_best} $pin} 0)
+(press green)
+(wait 0.3)
+(expect {== {video ladder_pin_best} $pin} 1)
+; LADDER: green takes its value up, down steps it to off, the ladder gone.
+(press up)
+(wait 0.3)
+(expect {pause_hud_panel focus_name} hud_ladder.btn)
+(press green)
+(wait 0.3)
+(expect {pause_hud_panel get picking} ladder)
+(press down)
+(wait 0.8)
+(expect {video ladder} 0)
+(expect {{hud find ro_name8.lbl} showing} 0)
+(shot ladder_off)
+; Red puts it back.
+(press red)
+(wait 0.8)
+(expect {video ladder} 2)
+(expect {{hud find ro_name8.lbl} showing} 1)
+(shot ladder_back)
+(quit)

@@ -10,6 +10,9 @@
 // poll), up and down held there a second repeat at a second, faster pace.
 // Every other screen, and a list the moment it stops asking, keeps the
 // game's own.
+//
+// Every list goes round: a strum past its last row is its first, and back.
+// One held stops at the end.
 
 #include "addresses.h"
 

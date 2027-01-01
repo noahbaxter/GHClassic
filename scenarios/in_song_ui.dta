@@ -3,6 +3,7 @@
 ; GH2's song in GH1's basement has GH1's loading, pause, results and
 ; highway. in_song_ui gh2 keeps the room GH1's and the rest GH2's. The note
 ; engine judges and changes none of it: GH1's in GH2's room is all GH2's.
+(setting song_loading true)
 (needs gh1)
 #include common/first_boot.dta
 {quickplay song_defaults 0}

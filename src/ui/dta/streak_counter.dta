@@ -6,8 +6,8 @@
 ; it back in.
 ;
 ; Single player: player 0's, under the score meter, which with the rock meter
-; sits higher all song to make room, the two kept level (raiseMeters,
-; counter_scene.h).
+; sits higher while the HUD is extended, the two kept level
+; (streak_counter_room).
 ; Face-off: each player's under their own meter. Co-op: the band's under the
 ; middle meter, a note either player hits, broken by a miss or a pass from
 ; either, as its popups count it (note_streak.dta).
@@ -33,12 +33,18 @@
 {set $streak_counter_display2 0}
 {set $streak_counter_band 0}
 
-; Counter <n>'s streak as `count`, its digits purple while `fc`.
+; Counter <n>'s streak as `count`, its digits coloured by `fc`: 0 none, 1 a
+; full combo still alive, 2 one all judgement 2 or better, 3 all judgement 1.
 {func streak_counter ($n $count $fc)
    {do
       ($display {if_else {== $n 1} $streak_counter_display1 $streak_counter_display2})
       {if $display
-         {ghc_streak_counter $display $count {>= $count $streak_counter_from} $fc}
+         {ghc_streak_counter $display $count
+            {&& {>= $count $streak_counter_from}
+               {if_else {streak_counter_coop} {ghc_hud extended} {== {ghc_hud mode {- $n 1}} 2}}
+            }
+            $fc
+         }
       }
    }
 }
@@ -49,13 +55,17 @@
 ; every gem hit so far in one streak. An overstrum ends the streak, which
 ; never again catches up with the gems hit, as {campaigns finished} keeps a
 ; full combo; a miss before the first hit leaves both at 0, so it is kept
-; as it comes.
+; as it comes. Then how it stands by its timing ({ghc_judgements run}).
 {set $streak_counter_broken0 FALSE}
 {set $streak_counter_broken1 FALSE}
 {func streak_counter_fc ($player)
-   {if_else {== $player 0}
-      {&& {! $streak_counter_broken0} {== {player0 current_streak} {player0 gems_hit}}}
-      {&& {! $streak_counter_broken1} {== {player1 current_streak} {player1 gems_hit}}}
+   {if_else
+      {if_else {== $player 0}
+         {&& {! $streak_counter_broken0} {== {player0 current_streak} {player0 gems_hit}}}
+         {&& {! $streak_counter_broken1} {== {player1 current_streak} {player1 gems_hit}}}
+      }
+      {ghc_judgements run $player}
+      0
    }
 }
 
@@ -63,7 +73,7 @@
    {if_else {streak_counter_coop}
       {do
          {set $streak_counter_band {+ $streak_counter_band 1}}
-         {streak_counter 1 $streak_counter_band {&& {streak_counter_fc 0} {streak_counter_fc 1}}}
+         {streak_counter 1 $streak_counter_band {min {streak_counter_fc 0} {streak_counter_fc 1}}}
       }
       {streak_counter {+ $player 1}
          {if_else {== $player 0} {player0 current_streak} {player1 current_streak}}
@@ -109,7 +119,8 @@
       {if {streak_counter_coop} {$display set_local_rot 0 0 0}}
       {$display set_local_scale $scale $scale $scale}
       {ghc_streak_counter_place $display {elem $pos 0} {elem $pos 1} {elem $pos 2} $drop}
-      {ghc_streak_counter_icon $display {$display find streak_icon.mat}}
+      {ghc_streak_counter_icon $display {$display find streak_icon.mat} {$display find streak_icon.tex}
+         {$display find streak_icon_1.tex} {$display find streak_icon_2.tex} {$display find streak_icon_3.tex}}
       ; Each wheel's own digits, so one turns alone.
       {foreach_int $w 0 4
          {foreach_int $d 0 10
@@ -120,10 +131,42 @@
    }
 }
 
-{func streak_counter_enter
+; Single player's score and rock meters up to make room for the counter while
+; the HUD is extended, else where retail has them. Each hangs from a Group of
+; its own, which the lift moves: their TransAnims (the slide in, the shake)
+; set their own places.
+{set $streak_counter_lift 20}
+{func streak_counter_room
+   {if {&& {hud find hud1_score_meter0.view FALSE} {hud find hud1_rock_meter.view FALSE}}
+      {do
+         {if {! {hud find ghc_score_lift.grp FALSE}} {ghc_with_this hud streak_counter_room_make}}
+         {foreach $group (ghc_score_lift.grp ghc_rock_lift.grp)
+            {{hud find $group} set_local_pos 0 0 {if_else {== {ghc_hud mode 0} 2} $streak_counter_lift 0}}
+         }
+      }
+   }
+}
+{func streak_counter_room_make
+   {foreach $meter ((hud1_score_meter0.view ghc_score_lift.grp) (hud1_rock_meter.view ghc_rock_lift.grp))
+      {do
+         ($view {hud find {elem $meter 0}})
+         {new Group {elem $meter 1}}
+         {{hud find {elem $meter 1}} set trans_parent {$view get trans_parent}}
+         {$view set trans_parent {hud find {elem $meter 1}}}
+      }
+   }
+}
+
+; No streak, and a full combo still possible: a song from its start.
+{func streak_counter_clear
    {set $streak_counter_band 0}
    {set $streak_counter_broken0 FALSE}
    {set $streak_counter_broken1 FALSE}
+}
+
+{func streak_counter_enter
+   {streak_counter_room}
+   {streak_counter_clear}
    {set $streak_counter_display1 {hud find streak_counter1}}
    ; A second only in Face-Off and Pro Face-Off, whatever else the HUD holds.
    {set $streak_counter_display2 {if_else {ghc_multi_mode} {hud find streak_counter2} 0}}
