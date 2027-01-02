@@ -246,6 +246,10 @@ namespace gh2::gh2x
             }
             else if (!noPs2Class(className))
                 made = toPs2(className, body);
+            // A venue's only: a guitar's Star Power flames get theirs in a song.
+            if (made && className == "Mesh" && source.path.starts_with("world/") && own != twin.end() &&
+                own->second.first == "Mesh")
+                emptyBareMesh(*made, *own->second.second);
             if (made && className == "ParticleSys" && source.spin)
                 if (const auto spin = particleSpin(body))
                     source.spin(name, *spin);

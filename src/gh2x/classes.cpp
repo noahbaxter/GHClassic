@@ -426,6 +426,31 @@ namespace gh2::gh2x
 
     }
 
+    void emptyBareMesh(Bytes &made, const Bytes &twin)
+    {
+        const auto matOf = [](Reader &r) -> std::optional<std::string>
+        {
+            r.rev(28u);
+            r.rev(0u); // Object, which has no note here
+            r.str();
+            props(r);
+            trans(r);
+            draw(r);
+            std::string mat = r.str();
+            return r.ok ? std::optional(std::move(mat)) : std::nullopt;
+        };
+        Reader r{made}, other{twin};
+        const auto mat = matOf(r);
+        const auto twinMat = matOf(other);
+        if (!mat || !mat->empty() || !twinMat || twinMat->empty())
+            return;
+        r.str();         // geometry owner
+        r.skip(4u + 4u); // mutable, volume
+        r.skip(1u);      // no BSP tree
+        made.resize(r.o);
+        made.resize(r.o + 16u); // no vertices, faces, groups or bones
+    }
+
     // The fields particleSys drops, read as it reads them: rotate, then rpm
     // low and high, rpm drag and drag (RB3's names for them; drag is 0 on
     // every system and rpm drag on all but one).

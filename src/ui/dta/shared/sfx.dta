@@ -37,4 +37,4 @@
    )
    (FOCUS_MSG {if {&& {ghc_strummed} {! {ui in_transition}}} {ghc_toggle}} kDataUnhandled)
    (SCREEN_BACK_MSG {if {meta is_up} {ghc_back}} kDataUnhandled)
-)
+}

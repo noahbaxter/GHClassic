@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.10.1
+
+### Changes
+- Boot logos are now enabled by default
+- Loading setting has been added to RecompLauncher
+- Leaderboard ladder options now show a sample ladder in game to make it more obvious what's changing
+- Tap notes now have a unique appearance to match GH1's flat style gems
+
+### Bugs
+- Streak sounds would play when the streak itself was not visible in attract mode
+- Names on the ladder could not render digits from 5 to 9
+- Fixed grey blocks appearing from a stage light in the GH2 Battle venue
+
 ## v0.10
 
 ### New

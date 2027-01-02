@@ -1,0 +1,47 @@
+; A streak message's sound comes with the message, and only where it is seen:
+; one as 50 shows on the extended HUD, none for one the HUD is hiding, none
+; until its turn for one waiting behind another, and none in attract mode,
+; which plays a whole song on a hidden HUD.
+#include common/first_boot.dta
+{set $slides 0}
+{func play_game_sfx_player ($one $multi $player) {if {== $one meter_slide} {set $slides {'+' $slides 1}}}}
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{{game get_player_config 0} set autoplay TRUE}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+{ghc_profile set_pref 0 hud 2}
+{ghc_hud_apply}
+(expect {ghc_hud mode 0} 2)
+(wait_until {>= {player0 current_streak} 50} 120)
+(wait 0.2)
+(expect $slides 1)
+(wait 5)
+{hud set_showing FALSE}
+{note_streak_show 0 note_streak_0}
+(wait 0.2)
+(expect $slides 1)
+(wait 5)
+{hud set_showing TRUE}
+{set $slides 0}
+{note_streak_show 0 note_streak_0}
+{note_streak_show 0 note_streak_0}
+(expect $slides 1)
+(wait 0.2)
+(expect $slides 1)
+(wait_until {== $slides 2} 10)
+{meta_loading_nosave_goto splash_screen}
+(wait_screen splash_screen 60)
+(wait 2)
+{set $slides 0}
+{splash_panel enter_attract_mode}
+(wait_screen game_screen 60)
+(expect {gamecfg get mode} attract)
+(wait_until {>= {player0 current_streak} 110} 180)
+(expect {hud showing} 0)
+(expect {ghc_hud mode 0} 2)
+(expect $slides 0)
+(shot attract)
+(quit)

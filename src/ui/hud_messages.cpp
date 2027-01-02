@@ -7,7 +7,9 @@
 // one player, and co-op's band, one.
 //
 // A message can have its own colour (setHudMessageColor), put on as it starts
-// and off as the next does: the letters all draw with one Mat.
+// and off as the next does: the letters all draw with one Mat. And a sound
+// (setHudMessageSound), played as it starts, if the HUD is showing it at all:
+// not in the attract mode, nor on a minimal HUD.
 //
 // SONG FAILED goes ahead of everything, and what was waiting is dropped. GH2
 // shows it in the band's place, wiping the players'.
@@ -45,7 +47,7 @@ namespace gh2
 
         constexpr float kGap = 0.15f;
 
-        std::map<std::string, std::string> s_colors; // by token
+        std::map<std::string, std::string> s_colors, s_sounds; // by token
 
         struct Waiting
         {
@@ -118,7 +120,8 @@ namespace gh2
             const uint32_t msg = message(rdram, hud, player);
             if (!msg)
                 return;
-            const auto color = s_colors.find(reinterpret_cast<const char *>(getMemPtr(rdram, symbol)));
+            const std::string token = reinterpret_cast<const char *>(getMemPtr(rdram, symbol));
+            const auto color = s_colors.find(token);
             script::run(rdram, ctx, runtime, color != s_colors.end() ? "{hud_message_tint " + color->second + "}" : "{hud_message_plain}");
             const float until = now(rdram) + lastKey(rdram, msg) * load<float>(rdram, msg + kSeconds) / kFrames + kGap;
             if (symbol == s_songFailed)
@@ -127,6 +130,8 @@ namespace gh2
                 s_freeAt[place(rdram, hud, player)] = until;
             runtime->callGuestFunction(rdram, ctx, s_addresses->hudPanelShowMessage,
                                        {hud, static_cast<uint32_t>(player), symbol}, s_original);
+            if (const auto sound = s_sounds.find(token); sound != s_sounds.end())
+                script::run(rdram, ctx, runtime, "{hud_message_sound " + sound->second + " " + std::to_string(std::max(player, 0)) + "}");
         }
 
         // HudPanel::ShowMessage(this, PlayerSetting, Symbol).
@@ -189,6 +194,7 @@ namespace gh2
     }
 
     void setHudMessageColor(const std::string &token, const std::string &color) { s_colors[token] = color; }
+    void setHudMessageSound(const std::string &token, const std::string &sound) { s_sounds[token] = sound; }
 
     void installHudMessages(PS2Runtime &runtime, const Addresses &addresses)
     {
@@ -212,6 +218,7 @@ namespace gh2
       {if {hud find rokk.mat FALSE} {{hud find rokk.mat} set color $hud_message_color}}
    }
 }
+{func hud_message_sound ($sfx $player) {if {hud showing} {play_game_sfx_player $sfx $sfx $player}}}
 )");
         replaceKeeping(runtime, addresses.hudPanelShowMessage, &onShowMessage, s_original);
         EntryHook<PollTag>::install(runtime, addresses.hudPanelPoll, onPoll);

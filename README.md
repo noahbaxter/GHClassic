@@ -13,6 +13,7 @@
 
 - Fully playable campaigns for Guitar Hero, Guitar Hero 2 (both on PS2 and Xbox 360) and GH80s
 - Swap between the note engine of GH2, or GH1 if you really hate yourself
+- Online leaderboards
 - Quickplay mixing featuring every song from every game, for every character skin, with every guitar, in every venue
 - Custom songs from Clone Hero charts, with taps, opens, extended sustains and a generated band and venue
 - Practice mode and song speedups for every song
@@ -86,6 +87,28 @@ Certain guitars with built-in profiles should auto detect: PS3, Wii (through a r
 There's also `input.ini` that lists every device's current bindings, which sits beside the game on Windows and Linux, and in `~/Library/Application Support/GHClassic` on macOS.
 Fullscreen is `Cmd+F` on macOS, `F11` elsewhere.
 
+## FAQ
+
+**Is this an emulator?**
+
+Nope, it's the original Guitar Hero II for PS2 recompiled to run natively on your computer, plus a mod that merges all the classic games into one. This repository does not contain any game assets so you must bring your legally ripped disc images.
+
+**Why is this better than an emulator?**
+
+Because GHC is a native executable for macOS, Windows and Linux, it can bypass many limitations of the PS2 hardware (even when emulated). Inputs are read every 1ms regardless of the now uncapped framerate, it supports any resolution, and most loading screens have been fully removed. It also enables me to create several features that would be impossible with a simple romhack like online leaderboards, drop in custom songs with automatic venue animations, the mixing and matching of songs, characters and venues from multiple games, and more.
+
+**Which games can you play? What games will you add?**
+
+GHC requires GH2 but it also supports GH1, GH2 for Xbox 360 and GH80s if you provide the extra disc images. In the future I plan to support GH3 and possibly Aerosmith. I have no plans to support GHWT and later or any of the Rock Band games at this time.
+
+**Did you use AI?**
+
+Yes, most of the code was written with coding agents. All of it has been reviewed by me and my goal is to keep a human readable and maintainable codebase. No art or audio assets are generative AI. All text that anyone would read here or in game was written by me.
+
+**How were new art assets created or modified?**
+
+The majority of art assets are read off the disc and left as is. Some new assets have been modified with GIMP, traced as SVGs, or generated/modified through PIL scripts.
+
 ## Building from source
 
 Needs Git, Python 3.11+, and Xcode Command Line Tools on macOS. Linux also needs a C++ compiler and SDL's build headers (Fedora below; on Bazzite or SteamOS, build in a distrobox).
@@ -104,14 +127,6 @@ sudo dnf install gcc-c++ libX11-devel libXext-devel libXrandr-devel libXcursor-d
 ```
 </details>
 
-## How Was AI Used?
-
-Generative AI was used to write code and nothing else. This README and any other text a user may see is 100% written by me (or the original developers).
-
-No texture, image, video, audio file or any other game asset was generated or AI upscaled. Some assets like fonts and glyphs were vectorized through tracing or modified through image manipulation tools like GIMP and PIL scripts, but the vast majority of what you see is what is on the discs, just rendered at a higher resolution and framerate. In some cases assets are converted at run time for inter-engine compatibility.
-
-The game is recompiled with my [fork](https://github.com/noahbaxter/PS2Recomp/tree/ghrecomp) of the [PS2Recomp](https://github.com/ran-j/PS2Recomp) project and runs original game code (mostly) unchanged. Everything built around that core recomp (renderer, audio, input, saves, etc.) was written with Claude Code. To be clear I've been a professional software developer since 2018 and while this is my first time playing around with emulation/graphics, I am not "vibe coding" something I have no understanding of. All code is reviewed, and all macro decisions are ultimately being painstakingly made by me.
-
 ## Credits
 
 This project is built on top of a lot of excellent work by others. Please give most of the credit to these fine folk.
@@ -128,6 +143,7 @@ This project is built on top of a lot of excellent work by others. Please give m
 - ["Silent Hill 3 Ps2 Game cover"](https://skfb.ly/oR9ZT) by eyewideasca, [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/): the campaign picker's game case
 - [generalrose](https://www.steamgriddb.com/grid/681069) and [David0Mario](https://www.steamgriddb.com/logo/59969) on SteamGridDB: the icon's GH2 cover art and GH1 logo
 - [Staszek Szybki Jest](https://commons.wikimedia.org/wiki/File:Simple_gold_crown.svg) on Wikimedia Commons: the full combo crown (public domain)
+- [TMS7-Production](https://www.deviantart.com/tms7-production/art/Project-DDR-Judgements-1372219855) on DeviantArt: inspiration for the DDR-like judgement popups
 
 ## License
 

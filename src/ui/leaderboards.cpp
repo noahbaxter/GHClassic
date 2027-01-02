@@ -721,12 +721,8 @@ namespace gh2
     std::string leaderboards::shortName(const std::string &name)
     {
         constexpr size_t kChars = 15u;
-        if (name.size() <= kChars)
-            return name;
-        size_t end = kChars - 3u;
-        while (end > 0u && (static_cast<uint8_t>(name[end]) & 0xc0u) == 0x80u) // not mid-letter
-            --end;
-        return name.substr(0u, end) + "...";
+        const std::string plain = custom::plain(name);
+        return plain.size() <= kChars ? plain : plain.substr(0u, kChars - 3u) + "...";
     }
 
     void installLeaderboards(PS2Runtime &runtime)

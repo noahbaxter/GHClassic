@@ -63,6 +63,12 @@ namespace gh2::gh2x
     };
     std::optional<Spin> particleSpin(const Bytes &body);
 
+    // Empties a converted Mesh with no Mat where the PS2's (twin) has one. The
+    // 360's artists took battle's cop lights' away and left the meshes, which
+    // the PS2 engine draws in its default Mat, solid white. The spotlight they
+    // go with sets their showing flag, and freezes the game if one is missing.
+    void emptyBareMesh(Bytes &made, const Bytes &twin);
+
     // Tex 10 on both. A regular one on the 360 holds its picture block
     // compressed, which the PS2 cannot draw: picture says so, with its size.
     // None when the body does not fit the layout.

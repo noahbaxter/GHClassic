@@ -5,6 +5,7 @@
 #include "custom/library.h"
 #include "custom/song_files.h"
 #include "custom/songs.h"
+#include "custom/text.h"
 #include "gameplay/engine/no_fail.h"
 #include "gameplay/engine/tally.h"
 #include "guest/beatmatch.h"
@@ -515,8 +516,10 @@ namespace gh2::run_log
                     s_icons[size_t(seat)] = {shown.theme, true};
             }
             // A play counts whether or not the run ranks or beats anything.
+            const auto custom = song.rfind("cs_", 0u) == 0u ? custom::catalog().find(song) : nullptr;
             if (profile && whole && !lost)
-                board_client::played(*profile, save::onlineKey(song, difficulty, part, controller));
+                board_client::played(*profile, save::onlineKey(song, difficulty, part, controller), custom ? custom::title(*custom) : "",
+                                     custom ? custom::plain(custom::tag(custom->tags, "artist").value_or("")) : "");
             const std::string unranked = mode + ", " + std::to_string(players) + "p" + (s_paused ? ", paused" : "") +
                                          (recorder.untimed != 0 ? ", untimed" : "") + (boardRules() ? "" : ", settings") + (lost ? ", failed" : "");
             if (!ranked)
@@ -535,7 +538,6 @@ namespace gh2::run_log
             // no meter to run out, so their log says No Fail and leaves whether
             // a solo song's would have to the judge.
             const bool noFailTicked = !solo || gh2::noFailTicked(), failed = solo && gh2::failedThisPlay();
-            const auto custom = song.rfind("cs_", 0u) == 0u ? custom::catalog().find(song) : nullptr;
             const tiers::Tally timing = tally::of(seat);
 
             std::ostringstream out;
